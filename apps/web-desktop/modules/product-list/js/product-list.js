@@ -515,7 +515,7 @@ export class ProductListApp extends AppWindow {
         return;
       }
 
-      const response = await fetch('/api/products/catalog/print-assets', {
+      const response = await fetch('/api/v1/products/catalog/print-assets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ format, baseUrl })
@@ -3524,7 +3524,7 @@ export class ProductListApp extends AppWindow {
       // 2. Server Rust Engine fetch
       if (!blobUrl) {
         modal.updateProgress('Compiling catalog via Backend Rust Engine...', 65);
-        const response = await fetch('/api/products/catalog/pdf', {
+        const response = await fetch('/api/v1/products/catalog/pdf', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

@@ -94,7 +94,7 @@ class SalesReportsView {
 
   async loadSalesData() {
     try {
-      const resp = await fetch(`/api/analytics/sales-deep-dive?period=${this.period}`);
+      const resp = await fetch(`/api/v1/analytics/sales-deep-dive?period=${this.period}`);
       const data = await resp.json();
 
       document.getElementById('salesReportLoading')?.classList.add('hidden');

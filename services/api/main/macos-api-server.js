@@ -1534,21 +1534,23 @@ app.get(['/public/product', '/public/product/:sku', '/public/batch/:batchId'], (
     return res.json(apiDocumentationDocument);
   });
 
-  // Debug endpoint - check notes database status
-  app.get('/api/debug/notes', (req, res) => {
-    try {
-      res.json({
-        message: 'Check /api/notes/health and /api/notes/debug/all for detailed database info',
-        endpoints: {
-          health: '/api/notes/health - Database connection and table status',
-          allNotes: '/api/notes/debug/all - All notes in database',
-          createTest: 'POST /api/notes - Try creating a test note'
-        }
-      });
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-    }
-  });
+  // Debug endpoint - gated out of production
+  if (process.env.NODE_ENV !== 'production') {
+    app.get('/api/debug/notes', (req, res) => {
+      try {
+        res.json({
+          message: 'Check /api/notes/health and /api/notes/debug/all for detailed database info',
+          endpoints: {
+            health: '/api/notes/health - Database connection and table status',
+            allNotes: '/api/notes/debug/all - All notes in database',
+            createTest: 'POST /api/notes - Try creating a test note'
+          }
+        });
+      } catch (error) {
+        res.status(500).json({ error: error.message });
+      }
+    });
+  }
 
   // Start server
   const BASE_PORT = Number(process.env.PORT) || 3002;

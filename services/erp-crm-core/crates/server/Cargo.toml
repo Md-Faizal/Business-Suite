@@ -1,0 +1,36 @@
+[package]
+name = "erp_server"
+version.workspace = true
+edition.workspace = true
+description = "Headless Axum /api/v1/* server for the ERP+CRM modular monolith (Turso/libSQL ready)"
+
+[[bin]]
+name = "erp-crm-server"
+path = "src/main.rs"
+
+[dependencies]
+erp_shared_kernel = { path = "../shared-kernel" }
+erp_crm = { path = "../crm" }
+erp_catalog = { path = "../catalog" }
+erp_billing = { path = "../billing" }
+erp_manufacturing = { path = "../manufacturing" }
+erp_directory = { path = "../directory" }
+erp_analytics = { path = "../analytics" }
+erp_settings = { path = "../settings" }
+erp_documents = { path = "../documents" }
+axum.workspace = true
+futures-core = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+tokio.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

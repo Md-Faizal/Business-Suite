@@ -277,7 +277,7 @@ class AnalyticsApp extends AppWindow {
 
   async refreshCustomerList() {
     try {
-      const resp = await fetch('/api/contacts');
+      const resp = await fetch('/api/v1/contacts');
       const payload = await resp.json();
       const list = this.normalizeContactsList(payload);
       this.customers = list.filter(c => (!c.type || c.type === 'Customer' || c.type === 'customer') && !this.isExcludedCustomer(c));

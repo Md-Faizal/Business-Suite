@@ -82,7 +82,7 @@
         if (stored) localItemStates = JSON.parse(stored);
       } catch (_) { }
 
-      const res = await fetch(`/api/orders/public/manifest/${encodeURIComponent(currentToken)}`);
+      const res = await fetch(`/api/v1/orders/public/manifest/${encodeURIComponent(currentToken)}`);
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || 'Failed to fetch plant manifest details.');
@@ -461,7 +461,7 @@
       btnSubmitPacking.textContent = 'SUBMITTING TO OFFICE...';
 
       try {
-        const res = await fetch(`/api/orders/public/manifest/${encodeURIComponent(currentToken)}/submit`, {
+        const res = await fetch(`/api/v1/orders/public/manifest/${encodeURIComponent(currentToken)}/submit`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

@@ -27,7 +27,7 @@ class ContactsApp extends AppWindow {
     super(config);
 
     // Try to use backend API, fallback to localStorage if not available
-    this.apiUrl = '/api/contacts';
+    this.apiUrl = '/api/v1/contacts';
     this.useAPI = true;
     this.contacts = [];
     this.isLoading = true;
@@ -787,7 +787,7 @@ class ContactsApp extends AppWindow {
 
   async loadAppSettings() {
     try {
-      const res = await fetch('/api/settings/app-settings');
+      const res = await fetch('/api/v1/settings');
       if (res.ok) {
         this.appSettings = await res.json();
       } else {

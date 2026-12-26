@@ -92,8 +92,8 @@ export class InwardProcurementView {
   async loadAllData() {
     try {
       const [suppRes, poRes] = await Promise.all([
-        fetch('/api/manufacturing/suppliers').then(r => r.json()),
-        fetch('/api/manufacturing/purchase-orders').then(r => r.json())
+        fetch('/api/v1/manufacturing/suppliers').then(r => r.json()),
+        fetch('/api/v1/manufacturing/purchase-orders').then(r => r.json())
       ]);
 
       this.suppliers = suppRes.suppliers || [];
@@ -260,7 +260,7 @@ export class InwardProcurementView {
 
   async renderPaymentsView(content) {
     try {
-      const res = await fetch('/api/manufacturing/supplier-payments');
+      const res = await fetch('/api/v1/manufacturing/supplier-payments');
       const data = await res.json();
       const payments = data.payments || [];
 

@@ -248,7 +248,7 @@ class AIAssistant {
           if (window.DocumentVaultExplorerInstance) {
             window.DocumentVaultExplorerInstance.openFileViewer(docId);
           } else {
-            window.open(`/api/compliance/vault/documents/${docId}/pdf`, '_blank');
+            window.open(`/api/v1/directory/documents/documents/${docId}/pdf`, '_blank');
           }
         }
       }

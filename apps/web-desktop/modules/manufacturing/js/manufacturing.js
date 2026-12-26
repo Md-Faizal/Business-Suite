@@ -197,11 +197,11 @@ class ManufacturingApp extends AppWindow {
   async updateSidebarBadges() {
     try {
       const [batchesRes, formulasRes, suppliersRes, materialsRes, staffRes] = await Promise.allSettled([
-        fetch('/api/manufacturing/batches').then(r => r.json()),
-        fetch('/api/manufacturing/master-formulas').then(r => r.json()),
-        fetch('/api/manufacturing/suppliers').then(r => r.json()),
-        fetch('/api/manufacturing/raw-materials').then(r => r.json()),
-        fetch('/api/manufacturing/technical-staff').then(r => r.json())
+        fetch('/api/v1/manufacturing/bmr').then(r => r.json()),
+        fetch('/api/v1/manufacturing/formulas').then(r => r.json()),
+        fetch('/api/v1/manufacturing/suppliers').then(r => r.json()),
+        fetch('/api/v1/manufacturing/raw-materials').then(r => r.json()),
+        fetch('/api/v1/manufacturing/technical-staff').then(r => r.json())
       ]);
 
       const contentArea = this.getContentArea();
@@ -416,8 +416,8 @@ class ManufacturingApp extends AppWindow {
   // 1. + New Batch (BMR) Modal
   async openNewBatchModal() {
     const [productsRes, formulasRes] = await Promise.all([
-      fetch('/api/products').then(r => r.json()).catch(() => ({ products: [] })),
-      fetch('/api/manufacturing/master-formulas').then(r => r.json()).catch(() => ({ formulas: [] }))
+      fetch('/api/v1/products').then(r => r.json()).catch(() => ({ products: [] })),
+      fetch('/api/v1/manufacturing/formulas').then(r => r.json()).catch(() => ({ formulas: [] }))
     ]);
 
     const products = productsRes.products || [];
@@ -505,7 +505,7 @@ class ManufacturingApp extends AppWindow {
     }
 
     try {
-      const res = await fetch('/api/manufacturing/batches', {
+      const res = await fetch('/api/v1/manufacturing/bmr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -600,7 +600,7 @@ class ManufacturingApp extends AppWindow {
       const planned = parseFloat(document.getElementById('mfgReconcilePlanned')?.value) || 100;
       const actual = parseFloat(actualInput?.value) || planned;
       try {
-        const res = await fetch('/api/manufacturing/batches/reconcile-yield', {
+        const res = await fetch('/api/v1/manufacturing/bmr/reconcile-yield', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ planned_qty: planned, actual_output_qty: actual })
@@ -630,7 +630,7 @@ class ManufacturingApp extends AppWindow {
     const yieldNum = parseFloat(yieldText.replace('%', ''));
 
     try {
-      await fetch(`/api/manufacturing/batches/${batchId}/status`, {
+      await fetch(`/api/v1/manufacturing/bmr/${batchId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -725,7 +725,7 @@ class ManufacturingApp extends AppWindow {
     }
 
     try {
-      const res = await fetch(`/api/manufacturing/batches/${batchId}/release`, {
+      const res = await fetch(`/api/v1/manufacturing/bmr/${batchId}/release`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -758,7 +758,7 @@ class ManufacturingApp extends AppWindow {
       const btn = event?.target;
       if (btn) btn.textContent = '⏳ Rendering...';
 
-      const res = await fetch(`/api/manufacturing/batches/${batchId}/pdf`);
+      const res = await fetch(`/api/v1/manufacturing/bmr/${batchId}/pdf`);
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to render PDF dossier');
 
@@ -789,7 +789,7 @@ class ManufacturingApp extends AppWindow {
 
   // 5. Receive Consignment (GRN Inward) Modal
   async openReceiveGrnModal() {
-    const res = await fetch('/api/manufacturing/raw-materials');
+    const res = await fetch('/api/v1/manufacturing/raw-materials');
     const data = await res.json();
     const materials = data.materials || [];
     const today = new Date().toISOString().split('T')[0];
@@ -867,7 +867,7 @@ class ManufacturingApp extends AppWindow {
     }
 
     try {
-      const res = await fetch('/api/manufacturing/raw-materials/inward', {
+      const res = await fetch('/api/v1/manufacturing/raw-materials/inward', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -897,8 +897,8 @@ class ManufacturingApp extends AppWindow {
   // 6. + New Master Formula Modal
   async openNewFormulaModal() {
     const [prodRes, rmRes] = await Promise.all([
-      fetch('/api/products').then(r => r.json()).catch(() => ({ products: [] })),
-      fetch('/api/manufacturing/raw-materials').then(r => r.json()).catch(() => ({ materials: [] }))
+      fetch('/api/v1/products').then(r => r.json()).catch(() => ({ products: [] })),
+      fetch('/api/v1/manufacturing/raw-materials').then(r => r.json()).catch(() => ({ materials: [] }))
     ]);
 
     const products = prodRes.products || [];
@@ -1000,7 +1000,7 @@ class ManufacturingApp extends AppWindow {
     }
 
     try {
-      const res = await fetch('/api/manufacturing/master-formulas', {
+      const res = await fetch('/api/v1/manufacturing/formulas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1101,7 +1101,7 @@ class ManufacturingApp extends AppWindow {
     if (!listEl) return;
 
     try {
-      const res = await fetch(`/api/manufacturing/attachments/${entityType}/${entityId}`);
+      const res = await fetch(`/api/v1/manufacturing/attachments/${entityType}/${entityId}`);
       const data = await res.json();
       const items = data.attachments || [];
 
@@ -1173,7 +1173,7 @@ class ManufacturingApp extends AppWindow {
     reader.onload = async () => {
       try {
         const file_data = reader.result;
-        const res = await fetch('/api/manufacturing/attachments', {
+        const res = await fetch('/api/v1/manufacturing/attachments', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1210,7 +1210,7 @@ class ManufacturingApp extends AppWindow {
   async deleteAttachment(id) {
     if (!confirm('Are you sure you want to delete this documented photo/record?')) return;
     try {
-      const res = await fetch(`/api/manufacturing/attachments/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/v1/manufacturing/attachments/${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to delete');
       await this.loadAttachmentsList(this._attachContext.entityType, this._attachContext.entityId);
@@ -1224,7 +1224,7 @@ class ManufacturingApp extends AppWindow {
   // ==========================================
   async openSupplierLedgerModal(supplierId) {
     try {
-      const res = await fetch(`/api/manufacturing/suppliers/${supplierId}/ledger`);
+      const res = await fetch(`/api/v1/manufacturing/suppliers/${supplierId}/ledger`);
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to load supplier ledger');
 
@@ -1392,7 +1392,7 @@ class ManufacturingApp extends AppWindow {
     }
 
     try {
-      const res = await fetch('/api/manufacturing/supplier-payments', {
+      const res = await fetch('/api/v1/manufacturing/supplier-payments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1496,7 +1496,7 @@ class ManufacturingApp extends AppWindow {
     }
 
     try {
-      const res = await fetch('/api/manufacturing/suppliers', {
+      const res = await fetch('/api/v1/manufacturing/suppliers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1527,8 +1527,8 @@ class ManufacturingApp extends AppWindow {
 
   async openNewPoModal() {
     const [supRes, rmRes] = await Promise.all([
-      fetch('/api/manufacturing/suppliers').then(r => r.json()).catch(() => ({ suppliers: [] })),
-      fetch('/api/manufacturing/raw-materials').then(r => r.json()).catch(() => ({ materials: [] }))
+      fetch('/api/v1/manufacturing/suppliers').then(r => r.json()).catch(() => ({ suppliers: [] })),
+      fetch('/api/v1/manufacturing/raw-materials').then(r => r.json()).catch(() => ({ materials: [] }))
     ]);
 
     const suppliers = supRes.suppliers || [];
@@ -1677,7 +1677,7 @@ class ManufacturingApp extends AppWindow {
     }
 
     try {
-      const res = await fetch('/api/manufacturing/purchase-orders', {
+      const res = await fetch('/api/v1/manufacturing/purchase-orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1773,7 +1773,7 @@ class ManufacturingApp extends AppWindow {
 
   async updatePoStatus(poId, newStatus) {
     try {
-      const res = await fetch(`/api/manufacturing/purchase-orders/${poId}/status`, {
+      const res = await fetch(`/api/v1/manufacturing/purchase-orders/${poId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
@@ -1869,7 +1869,7 @@ class ManufacturingApp extends AppWindow {
     }
 
     try {
-      const url = this._editingStaffId ? `/api/manufacturing/technical-staff/${this._editingStaffId}` : '/api/manufacturing/technical-staff';
+      const url = this._editingStaffId ? `/api/v1/manufacturing/technical-staff/${this._editingStaffId}` : '/api/v1/manufacturing/technical-staff';
       const method = this._editingStaffId ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -2007,7 +2007,7 @@ class ManufacturingApp extends AppWindow {
 
     try {
       if (this._editingMaterialId) {
-        const res = await fetch(`/api/manufacturing/raw-materials/${this._editingMaterialId}`, {
+        const res = await fetch(`/api/v1/manufacturing/raw-materials/${this._editingMaterialId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -2027,7 +2027,7 @@ class ManufacturingApp extends AppWindow {
         const initial_stock = parseFloat(document.getElementById('mfgMatInitStock')?.value) || 0;
         const unit_cost = parseFloat(document.getElementById('mfgMatUnitCost')?.value) || 0;
 
-        const res = await fetch('/api/manufacturing/raw-materials', {
+        const res = await fetch('/api/v1/manufacturing/raw-materials', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -2139,7 +2139,7 @@ class ManufacturingApp extends AppWindow {
     `;
 
     try {
-      const res = await fetch('/api/manufacturing/ai/formulation-advice', {
+      const res = await fetch('/api/v1/manufacturing/ai/formulation-advice', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

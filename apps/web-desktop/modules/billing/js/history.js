@@ -269,7 +269,7 @@ class HistoryView {
     } else {
       try {
         const response = await Promise.race([
-          fetch('/api/contacts'),
+          fetch('/api/v1/contacts'),
           new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout fetching contacts')), 4000))
         ]);
         if (response.ok) {
@@ -485,7 +485,7 @@ class HistoryView {
       }
 
       if (openingBalance === undefined) {
-        const response = await fetch(`/api/contacts?search=${encodeURIComponent(customerName)}`);
+        const response = await fetch(`/api/v1/contacts?search=${encodeURIComponent(customerName)}`);
         if (response.ok) {
           const result = await response.json();
           const contacts = result.data || result;

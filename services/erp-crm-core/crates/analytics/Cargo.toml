@@ -1,0 +1,10 @@
+[package]
+name = "erp_analytics"
+version.workspace = true
+edition.workspace = true
+description = "wasm32-clean Analytics domain crate (KPIs, aging, customer health)"
+
+[dependencies]
+erp_shared_kernel = { path = "../shared-kernel" }
+suite_core.workspace = true
+serde.workspace = true

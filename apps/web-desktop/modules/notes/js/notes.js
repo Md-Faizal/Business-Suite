@@ -186,7 +186,7 @@ class NotesApp extends AppWindow {
     super(config);
 
     // API configuration
-    this.apiEndpoint = '/api/notes';
+    this.apiEndpoint = '/api/v1/notes';
     this.notes = [];
     this.currentNoteId = null;
 

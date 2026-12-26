@@ -119,7 +119,7 @@ export class BmrPipelineView {
 
   async loadBatches() {
     try {
-      const res = await fetch('/api/manufacturing/batches');
+      const res = await fetch('/api/v1/manufacturing/bmr');
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to load batches');
       this.batches = data.batches || [];

@@ -66,8 +66,8 @@ export class StatutoryAuditView {
   async loadData() {
     try {
       const [inwardRes, batchRes] = await Promise.all([
-        fetch('/api/manufacturing/raw-materials/inward'),
-        fetch('/api/manufacturing/batches')
+        fetch('/api/v1/manufacturing/raw-materials/inward'),
+        fetch('/api/v1/manufacturing/bmr')
       ]);
 
       const inwardData = await inwardRes.json();

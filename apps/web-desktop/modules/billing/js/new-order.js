@@ -1392,11 +1392,11 @@ class OrdersView {
       if (scoped && scoped.contacts && scoped.contacts.length > 0) {
         this.customers = scoped.contacts;
       } else {
-        const customersRes = await fetch('/api/contacts');
+        const customersRes = await fetch('/api/v1/contacts');
         const custData = customersRes.ok ? await customersRes.json() : [];
         this.customers = normalizeCollection(custData);
       }
-      const productsRes = await fetch('/api/products');
+      const productsRes = await fetch('/api/v1/products');
       const prodData = productsRes.ok ? await productsRes.json() : [];
       this.products = normalizeCollection(prodData);
     } catch (error) {

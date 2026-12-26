@@ -683,7 +683,7 @@ function initializeDock() {
 
   function syncAppOrderToServer(order) {
     try {
-      fetch('/api/settings/bulk', {
+      fetch('/api/v1/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ appBarOrder: order })

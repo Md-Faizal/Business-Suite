@@ -1,0 +1,36 @@
+name: shell-workspace-core
+
+services:
+  shell-workspace-blue:
+    build:
+      context: ../..
+      dockerfile: services/shell-workspace-core/Dockerfile
+    container_name: shell-workspace-blue
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4201:4200"
+    environment:
+      - SHELL_HOST=0.0.0.0
+      - SHELL_PORT=4200
+      - SHELL_DATABASE_URL=file:/app/database/shell_workspace.db
+    volumes:
+      - ../../database:/app/database
+    mem_limit: 48m
+    cpus: 0.25
+
+  shell-workspace-green:
+    build:
+      context: ../..
+      dockerfile: services/shell-workspace-core/Dockerfile
+    container_name: shell-workspace-green
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4202:4200"
+    environment:
+      - SHELL_HOST=0.0.0.0
+      - SHELL_PORT=4200
+      - SHELL_DATABASE_URL=file:/app/database/shell_workspace.db
+    volumes:
+      - ../../database:/app/database
+    mem_limit: 48m
+    cpus: 0.25

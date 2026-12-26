@@ -64,7 +64,7 @@ class OrderAnalyticsView {
 
   async loadOrderData() {
     try {
-      const resp = await fetch('/api/analytics/order-funnel');
+      const resp = await fetch('/api/v1/analytics/order-funnel');
       const data = await resp.json();
 
       document.getElementById('orderAnalyticsLoading')?.classList.add('hidden');

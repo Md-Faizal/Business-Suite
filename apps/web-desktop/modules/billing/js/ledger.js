@@ -742,7 +742,7 @@ class LedgerView {
       fetch('/api/billing/invoices/ledger/recalculate', { method: 'POST' })
         .catch(e => log.warn('Background recalculate failed:', e));
         
-      fetch('/api/contacts/activity/update-all', { method: 'POST' })
+      fetch('/api/v1/contacts/activity/update-all', { method: 'POST' })
         .catch(e => log.warn('Background activity update failed:', e));
 
       // 2. Immediate Data Load
@@ -1305,7 +1305,7 @@ class LedgerView {
                if (token) {
                  renderShareMenu(`${window.location.origin}/ledger/${token}`);
                } else {
-                 fetch(`/api/contacts/${customerId}`, { credentials: 'same-origin' })
+                 fetch(`/api/v1/contacts/${customerId}`, { credentials: 'same-origin' })
                    .then(res => res.json())
                    .then(data => {
                      const contact = data.data || data;
@@ -1724,7 +1724,7 @@ class LedgerView {
 
   async fetchAndDisplayOpeningBalanceUnified(customerName, container) {
     try {
-      const response = await fetch(`/api/contacts?search=${encodeURIComponent(customerName)}`);
+      const response = await fetch(`/api/v1/contacts?search=${encodeURIComponent(customerName)}`);
       if (response.ok) {
         const result = await response.json();
         const contacts = result.data || result;
@@ -1762,7 +1762,7 @@ class LedgerView {
   async fetchAndDisplayOpeningBalance(customerName, container) {
     try {
       // Fetch customer opening balance from contacts API
-      const response = await fetch(`/api/contacts?search=${encodeURIComponent(customerName)}`);
+      const response = await fetch(`/api/v1/contacts?search=${encodeURIComponent(customerName)}`);
       if (response.ok) {
         const result = await response.json();
         const contacts = result.data || result;
@@ -3488,7 +3488,7 @@ class LedgerView {
   async editOpeningBalance(customerName) {
     try {
       // Prompt user for new opening balance value
-      const response = await fetch(`/api/contacts?search=${encodeURIComponent(customerName)}`);
+      const response = await fetch(`/api/v1/contacts?search=${encodeURIComponent(customerName)}`);
       if (!response.ok) throw new Error('Failed to fetch customer data');
       
       const result = await response.json();
@@ -3509,7 +3509,7 @@ class LedgerView {
       }
 
       // Update opening balance via contacts API
-      const updateResponse = await fetch(`/api/contacts/${customer.id}`, {
+      const updateResponse = await fetch(`/api/v1/contacts/${customer.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ opening_balance: newValue })

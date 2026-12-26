@@ -1047,7 +1047,7 @@ export class DesktopManager {
           .catch(err => log.error('✗ Failed to delete note from server:', err));
       } else if (shortcut.widgetType === 'reminders') {
         log.debug(`🗑️ Deleting reminders data for: ${appId}`);
-        fetch(`/api/reminders/${appId}`, { method: 'DELETE' })
+        fetch(`/api/v1/reminders/${appId}`, { method: 'DELETE' })
           .then(res => res.json())
           .then(data => {
             if (data.success) log.debug(`✓ Reminders ${appId} deleted from server`);

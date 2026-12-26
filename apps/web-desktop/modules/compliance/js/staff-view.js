@@ -74,7 +74,7 @@ export class StaffView {
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch('/api/compliance/staff', { headers, credentials: 'same-origin' });
+      const res = await fetch('/api/v1/directory/staff', { headers, credentials: 'same-origin' });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.staff)) {
@@ -753,7 +753,7 @@ export class StaffView {
           : null;
         const headers = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
-        const res = await fetch('/api/compliance/staff/next-emp-code', { headers, credentials: 'same-origin' });
+        const res = await fetch('/api/v1/directory/staff/next-emp-code', { headers, credentials: 'same-origin' });
         if (res.ok) {
           const data = await res.json();
           if (data && data.employee_code) nextEmpCode = data.employee_code;
@@ -941,7 +941,7 @@ export class StaffView {
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const url = staffId ? `/api/compliance/staff/${staffId}` : '/api/compliance/staff';
+      const url = staffId ? `/api/v1/directory/staff/${staffId}` : '/api/v1/directory/staff';
       const method = staffId ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -993,7 +993,7 @@ export class StaffView {
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      await fetch(`/api/compliance/staff/${staffId}`, { method: 'DELETE', headers, credentials: 'same-origin' });
+      await fetch(`/api/v1/directory/staff/${staffId}`, { method: 'DELETE', headers, credentials: 'same-origin' });
     } catch (err) {
       console.warn('[StaffView] Delete API error:', err.message);
     }
@@ -1225,7 +1225,7 @@ export class StaffView {
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch(`/api/compliance/staff/${staffId}/signature`, {
+      const res = await fetch(`/api/v1/directory/staff/${staffId}/signature`, {
         method: 'POST',
         headers,
         body: JSON.stringify(data),

@@ -152,7 +152,7 @@
 
     // Fetch tracking data
     try {
-      const apiUrl = `/api/contacts/${encodeURIComponent(identifier)}/tracking`;
+      const apiUrl = `/api/v1/contacts/${encodeURIComponent(identifier)}/tracking`;
       let res = await fetch(apiUrl, { credentials: 'same-origin' });
       if (!res.ok) {
         // Fallback to billing ledger route

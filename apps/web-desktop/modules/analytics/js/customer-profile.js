@@ -16,7 +16,7 @@ class CustomerProfileView {
     }
 
     try {
-      const contResp = await fetch(`/api/contacts/${customerId}`);
+      const contResp = await fetch(`/api/v1/contacts/${customerId}`);
       if (!contResp.ok) {
         throw new Error(`Contact fetch failed: ${contResp.status}`);
       }
@@ -45,7 +45,7 @@ class CustomerProfileView {
         return;
       }
 
-      const statsResp = await fetch(`/api/analytics/customer/${customerId}/stats`);
+      const statsResp = await fetch(`/api/v1/analytics/customer/${customerId}/stats`);
       if (!statsResp.ok) {
         throw new Error(`Stats fetch failed: ${statsResp.status}`);
       }

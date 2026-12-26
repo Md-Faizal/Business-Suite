@@ -154,7 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ========================================================
     async function fetchProductData(productSku, scannedBatch = null, strictCatalogLookup = false) {
         try {
-            const response = await fetch(`/api/products/public/${productSku}`);
+            const response = await fetch(`/api/v1/products/public/${productSku}`);
             let product = null;
 
             if (response.ok) {
@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } else {
                 // Fallback attempt: fetch from list if public sku direct route returns 404
-                const listResp = await fetch('/api/products/public/catalog');
+                const listResp = await fetch('/api/v1/products/public/catalog');
                 if (listResp.ok) {
                     const allProducts = await listResp.json();
                     allCatalogProducts = allProducts.map(p => {
@@ -180,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Ensure catalog is populated for search & dynamic tags
             if (allCatalogProducts.length === 0) {
                 try {
-                    const catResp = await fetch('/api/products/public/catalog');
+                    const catResp = await fetch('/api/v1/products/public/catalog');
                     if (catResp.ok) {
                         const rawCats = await catResp.json();
                         allCatalogProducts = rawCats.map(p => {
@@ -434,7 +434,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ========================================================
     async function initSearchEngine() {
         try {
-            const resp = await fetch('/api/products/public/catalog');
+            const resp = await fetch('/api/v1/products/public/catalog');
             if (resp.ok) {
                 const data = await resp.json();
                 if (data && data.length > 0) {

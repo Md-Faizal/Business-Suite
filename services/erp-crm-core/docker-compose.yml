@@ -1,0 +1,40 @@
+name: erp-crm-core
+
+services:
+  erp-crm-blue:
+    build:
+      context: ../..
+      dockerfile: services/erp-crm-core/Dockerfile
+    container_name: erp-crm-blue
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4101:4100"
+    environment:
+      - NODE_ENV=production
+      - ERP_HOST=0.0.0.0
+      - ERP_PORT=4100
+      - TURSO_DATABASE_URL=file:/app/database/erp_core.db
+      - ERP_JWT_SECRET=${ERP_JWT_SECRET:?ERP_JWT_SECRET is required}
+    volumes:
+      - ../../database:/app/database
+    mem_limit: 64m
+    cpus: 0.5
+
+  erp-crm-green:
+    build:
+      context: ../..
+      dockerfile: services/erp-crm-core/Dockerfile
+    container_name: erp-crm-green
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4102:4100"
+    environment:
+      - NODE_ENV=production
+      - ERP_HOST=0.0.0.0
+      - ERP_PORT=4100
+      - TURSO_DATABASE_URL=file:/app/database/erp_core.db
+      - ERP_JWT_SECRET=${ERP_JWT_SECRET:?ERP_JWT_SECRET is required}
+    volumes:
+      - ../../database:/app/database
+    mem_limit: 64m
+    cpus: 0.5

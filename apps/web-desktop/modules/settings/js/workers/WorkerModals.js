@@ -352,7 +352,7 @@ export class WorkerModals {
     const root = this.getRoot(container);
     if (!this.allContacts || this.allContacts.length === 0) {
       try {
-        const res = await fetch('/api/contacts');
+        const res = await fetch('/api/v1/contacts');
         if (res.ok) {
           const data = await res.json();
           const normalizeCollection = payload => {

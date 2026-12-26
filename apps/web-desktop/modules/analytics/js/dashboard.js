@@ -63,9 +63,9 @@ class AnalyticsDashboard {
   async loadDashboardData() {
     try {
       const [kpiResp, prodResp, custResp] = await Promise.all([
-        fetch('/api/analytics/executive-kpi'),
-        fetch('/api/analytics/top-products'),
-        fetch('/api/analytics/top-customers')
+        fetch('/api/v1/analytics/summary'),
+        fetch('/api/v1/analytics/top-products'),
+        fetch('/api/v1/analytics/top-customers')
       ]);
 
       const kpis = await kpiResp.json();

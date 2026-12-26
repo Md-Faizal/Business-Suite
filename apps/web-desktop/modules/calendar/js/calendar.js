@@ -20,7 +20,7 @@ class CalendarApp extends AppWindow {
     super(config);
 
     this.events = this.loadEvents();
-    this.apiUrl = '/api/calendar';
+    this.apiUrl = '/api/v1/calendar';
     this._syncGeneration = 0;
     // Allow initialDate from callbacks
     this.currentDate = (callbacks && callbacks.initialDate) ? new Date(callbacks.initialDate) : new Date();

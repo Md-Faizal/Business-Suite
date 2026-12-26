@@ -1,0 +1,12 @@
+[package]
+name = "erp_billing"
+version.workspace = true
+edition.workspace = true
+description = "wasm32-clean Billing & Sales domain crate (estimates, orders, invoices, payments, ledger)"
+
+[dependencies]
+erp_shared_kernel = { path = "../shared-kernel" }
+erp_crm = { path = "../crm" }
+erp_catalog = { path = "../catalog" }
+suite_core.workspace = true
+serde.workspace = true

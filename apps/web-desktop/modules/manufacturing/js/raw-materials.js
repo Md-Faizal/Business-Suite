@@ -124,7 +124,7 @@ export class RawMaterialsView {
 
   async loadRawMaterials() {
     try {
-      const res = await fetch('/api/manufacturing/raw-materials');
+      const res = await fetch('/api/v1/manufacturing/raw-materials');
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to load materials');
       this.materials = data.materials || [];

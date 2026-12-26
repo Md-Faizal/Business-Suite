@@ -83,8 +83,8 @@ class ProductMetricsView {
   async loadProductData() {
     try {
       const [velResp, catResp] = await Promise.all([
-        fetch('/api/analytics/product-velocity'),
-        fetch('/api/analytics/category-performance')
+        fetch('/api/v1/analytics/product-velocity'),
+        fetch('/api/v1/analytics/category-performance')
       ]);
 
       const velData = await velResp.json();

@@ -678,7 +678,7 @@ export class BillingSettingsComponent {
 
     async loadSettings() {
         try {
-            const res = await fetch('/api/settings/app-settings');
+            const res = await fetch('/api/v1/settings');
             if (res.ok) {
                 this.settings = await res.json();
             } else {
@@ -1251,7 +1251,7 @@ export class BillingSettingsComponent {
         };
 
         try {
-            const res = await fetch('/api/settings/app-settings', {
+            const res = await fetch('/api/v1/settings', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ settings: newSettings })

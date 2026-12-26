@@ -152,7 +152,7 @@ class EditBillsPayments {
           if (normalizedApi && normalizedApi.length > 0) return normalizedApi;
         } catch (_) { }
       }
-      const response = await fetch(`${this.getApiBaseUrl()}/api/contacts`);
+      const response = await fetch(`${this.getApiBaseUrl()}/api/v1/contacts`);
       if (response.ok) {
         const result = await response.json();
         const normalized = Array.isArray(result)
@@ -169,7 +169,7 @@ class EditBillsPayments {
 
   async fetchProductsList() {
     try {
-      const response = await fetch(`${this.getApiBaseUrl()}/api/products`);
+      const response = await fetch(`${this.getApiBaseUrl()}/api/v1/products`);
       if (response.ok) {
         const result = await response.json();
         const normalized = Array.isArray(result)
@@ -210,7 +210,7 @@ class EditBillsPayments {
         // Fallback: If not found in contacts array, attempt direct single contact lookup
         if (!customer) {
           try {
-            const singleRes = await fetch(`${this.getApiBaseUrl()}/api/contacts/${billData.customer_id}`);
+            const singleRes = await fetch(`${this.getApiBaseUrl()}/api/v1/contacts/${billData.customer_id}`);
             if (singleRes.ok) {
               const singleData = await singleRes.json();
               customer = singleData?.data?.item || singleData?.data || singleData?.item || singleData;
@@ -457,7 +457,7 @@ class EditBillsPayments {
    */
   async fetchCustomersList() {
     try {
-      const apiUrl = `${this.getApiBaseUrl()}/api/contacts`;
+      const apiUrl = `${this.getApiBaseUrl()}/api/v1/contacts`;
       const response = await fetch(apiUrl);
 
       if (response.ok) {
@@ -491,7 +491,7 @@ class EditBillsPayments {
   async fetchProductsList(search = '') {
     try {
       const trimmed = (search || '').trim();
-      const apiUrl = `${this.getApiBaseUrl()}/api/products${trimmed ? `?search=${encodeURIComponent(trimmed)}` : ''}`;
+      const apiUrl = `${this.getApiBaseUrl()}/api/v1/products${trimmed ? `?search=${encodeURIComponent(trimmed)}` : ''}`;
       const response = await fetch(apiUrl);
 
       if (response.ok) {
@@ -516,7 +516,7 @@ class EditBillsPayments {
 
     try {
       const trimmed = productName.trim();
-      const apiUrl = `${this.getApiBaseUrl()}/api/products?search=${encodeURIComponent(trimmed)}`;
+      const apiUrl = `${this.getApiBaseUrl()}/api/v1/products?search=${encodeURIComponent(trimmed)}`;
       const response = await fetch(apiUrl);
 
       if (response.ok) {
@@ -2276,7 +2276,7 @@ class EditBillsPayments {
 
       // Otherwise, fetch product details from API to get variants
       const pName = (product.name || product.product_name || '').trim();
-      const response = await fetch(`/api/products?search=${encodeURIComponent(pName)}`);
+      const response = await fetch(`/api/v1/products?search=${encodeURIComponent(pName)}`);
       if (response.ok) {
         const result = await response.json();
         const products = this.normalizeProducts(result);
@@ -3152,7 +3152,7 @@ class EditBillsPayments {
           // CREATE missing metadata via API
           if (!variantId) {
             log.debug('🆕 Creating new variant...');
-            const varRes = await fetch('/api/products/variants', {
+            const varRes = await fetch('/api/v1/products/variants', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -3169,7 +3169,7 @@ class EditBillsPayments {
 
           if (!batchId || !batchNo) {
             log.debug('🆕 Creating new batch...');
-            const batRes = await fetch('/api/products/batches', {
+            const batRes = await fetch('/api/v1/products/batches', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -3309,7 +3309,7 @@ class EditBillsPayments {
           return;
         }
 
-        const response = await fetch('/api/products/update-mrp', {
+        const response = await fetch('/api/v1/products/update-mrp', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'

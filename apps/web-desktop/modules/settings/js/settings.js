@@ -1577,8 +1577,8 @@ export class SettingsApp extends AppWindow {
         }
 
         try {
-          const productsRes = await fetch('/api/products');
-          const contactsRes = await fetch('/api/contacts');
+          const productsRes = await fetch('/api/v1/products');
+          const contactsRes = await fetch('/api/v1/contacts');
           const endpointCount = 13;
           const resourceList = ['billing', 'products', 'contacts', 'notes', 'calendar', 'analytics', 'settings', 'payments', 'orders', 'variants', 'batches', 'creditnotes', 'suggestions'];
           const apiStatus = document.getElementById('apiStatus');
@@ -2031,7 +2031,7 @@ export class SettingsApp extends AppWindow {
 
   async fetchSettings() {
     try {
-      const res = await fetch('/api/settings');
+      const res = await fetch('/api/v1/settings');
       if (res.ok) {
         const data = await res.json();
         this.settings = { ...this.settings, ...data };
@@ -2125,7 +2125,7 @@ export class SettingsApp extends AppWindow {
       this.applyTheme();
 
       // Save to backend database
-      await fetch('/api/settings/bulk', {
+      await fetch('/api/v1/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(this.settings)

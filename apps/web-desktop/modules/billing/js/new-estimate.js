@@ -1048,7 +1048,7 @@ class EstimateEditor {
       if (scoped && scoped.contacts && scoped.contacts.length > 0) {
         this.allContacts = scoped.contacts;
       } else {
-        const resp = await fetch('/api/contacts');
+        const resp = await fetch('/api/v1/contacts');
         if (resp.ok) {
           const data = await resp.json();
           this.allContacts = this.normalizeCollection(data);
@@ -1076,7 +1076,7 @@ class EstimateEditor {
   }
 
   async refreshContactsFromApi() {
-    const response = await fetch('/api/contacts');
+    const response = await fetch('/api/v1/contacts');
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
       throw new Error(result.error || `Unable to refresh contacts (${response.status}).`);
@@ -1097,7 +1097,7 @@ class EstimateEditor {
       if (this.billingApp?.cachedProducts && this.billingApp.cachedProducts.length > 0) {
         this.cachedProducts = this.billingApp.cachedProducts;
       } else {
-        const resp = await fetch('/api/products');
+        const resp = await fetch('/api/v1/products');
         if (resp.ok) {
           const data = await resp.json();
           this.cachedProducts = this.normalizeCollection(data);
@@ -2180,7 +2180,7 @@ class EstimateEditor {
           let productInfo = this.cachedProducts.find(p => p.name && p.name.toLowerCase() === pName.toLowerCase());
           if (!productInfo) {
             try {
-              const prodRes = await fetch(`/api/products?search=${encodeURIComponent(pName)}`);
+              const prodRes = await fetch(`/api/v1/products?search=${encodeURIComponent(pName)}`);
               if (prodRes.ok) {
                 const prodData = await prodRes.json();
                 const products = this.normalizeCollection(prodData);

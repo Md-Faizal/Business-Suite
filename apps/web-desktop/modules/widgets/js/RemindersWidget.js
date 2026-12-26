@@ -15,7 +15,7 @@ export function createRemindersWidget(id) {
 
   const fetchReminders = async () => {
     try {
-      const response = await fetch(`/api/reminders/${id}`);
+      const response = await fetch(`/api/v1/reminders/${id}`);
       const data = await response.json();
       if (data.success && Array.isArray(data.reminders)) {
         if (data.reminders.length > 0) {
@@ -134,7 +134,7 @@ export function createRemindersWidget(id) {
       const headers = { 'Content-Type': 'application/json' };
       if (csrfToken) headers['X-CSRF-Token'] = decodeURIComponent(csrfToken);
 
-      await fetch(`/api/reminders/${id}`, {
+      await fetch(`/api/v1/reminders/${id}`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ reminders })

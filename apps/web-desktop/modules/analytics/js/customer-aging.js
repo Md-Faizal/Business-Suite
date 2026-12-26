@@ -81,8 +81,8 @@ class CustomerAgingView {
   async loadAgingAndRFM() {
     try {
       const [agingResp, rfmResp] = await Promise.all([
-        fetch('/api/analytics/ar-aging'),
-        fetch('/api/analytics/rfm-segmentation')
+        fetch('/api/v1/analytics/aging'),
+        fetch('/api/v1/analytics/rfm-segmentation')
       ]);
 
       const agingData = await agingResp.json();

@@ -64,7 +64,7 @@ class ComparativeAnalyticsView {
 
   // ===== 1. YEAR-ON-YEAR (YoY) =====
   async loadYoY() {
-    const resp = await fetch('/api/analytics/comparative-analysis?type=yoy');
+    const resp = await fetch('/api/v1/analytics/comparative-analysis?type=yoy');
     const data = await resp.json();
 
     document.getElementById('compLoading')?.classList.add('hidden');
@@ -173,7 +173,7 @@ class ComparativeAnalyticsView {
 
   // ===== 2. MONTH-ON-MONTH (MoM) =====
   async loadMoM() {
-    const resp = await fetch('/api/analytics/comparative-analysis?type=mom');
+    const resp = await fetch('/api/v1/analytics/comparative-analysis?type=mom');
     const data = await resp.json();
 
     document.getElementById('compLoading')?.classList.add('hidden');
@@ -269,7 +269,7 @@ class ComparativeAnalyticsView {
 
   // ===== 3. QUARTER-ON-QUARTER (QoQ) =====
   async loadQoQ() {
-    const resp = await fetch('/api/analytics/comparative-analysis?type=qoq');
+    const resp = await fetch('/api/v1/analytics/comparative-analysis?type=qoq');
     const data = await resp.json();
 
     document.getElementById('compLoading')?.classList.add('hidden');
@@ -408,7 +408,7 @@ class ComparativeAnalyticsView {
     if (area) area.innerHTML = '<div class="analytics-loading"><div class="spinner"></div> Comparing Period A and Period B...</div>';
 
     try {
-      const resp = await fetch(`/api/analytics/comparative-analysis?type=custom&startDateA=${sA}&endDateA=${eA}&startDateB=${sB}&endDateB=${eB}`);
+      const resp = await fetch(`/api/v1/analytics/comparative-analysis?type=custom&startDateA=${sA}&endDateA=${eA}&startDateB=${sB}&endDateB=${eB}`);
       const data = await resp.json();
 
       const pA = data.periodA;

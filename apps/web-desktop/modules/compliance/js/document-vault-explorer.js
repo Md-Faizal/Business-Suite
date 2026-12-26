@@ -707,8 +707,8 @@ export class DocumentVaultExplorer {
   async loadData() {
     try {
       const [dirsRes, docsRes] = await Promise.all([
-        fetch('/api/compliance/vault/directories', { headers: this.getAuthHeaders(), credentials: 'same-origin' }),
-        fetch('/api/compliance/vault/documents', { headers: this.getAuthHeaders(), credentials: 'same-origin' })
+        fetch('/api/v1/directory/documents/directories', { headers: this.getAuthHeaders(), credentials: 'same-origin' }),
+        fetch('/api/v1/directory/documents/documents', { headers: this.getAuthHeaders(), credentials: 'same-origin' })
       ]);
 
       if (dirsRes.ok) {
@@ -858,7 +858,7 @@ export class DocumentVaultExplorer {
   async renderWordDocumentCreatorView(viewport) {
     let nextRef = 'UCA/COR/2026/0001';
     try {
-      const res = await fetch('/api/compliance/vault/next-ref', {
+      const res = await fetch('/api/v1/directory/documents/next-ref', {
         headers: this.getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -872,7 +872,7 @@ export class DocumentVaultExplorer {
     let signatories = [];
     let allStaff = [];
     try {
-      const sRes = await fetch('/api/compliance/staff/signatories');
+      const sRes = await fetch('/api/v1/directory/staff/signatories');
       if (sRes.ok) {
         const sData = await sRes.json();
         signatories = sData.signatories || [];
@@ -880,7 +880,7 @@ export class DocumentVaultExplorer {
     } catch (_) {}
 
     try {
-      const staffRes = await fetch('/api/compliance/staff');
+      const staffRes = await fetch('/api/v1/directory/staff');
       if (staffRes.ok) {
         const staffData = await staffRes.json();
         allStaff = staffData.staff || [];
@@ -904,7 +904,7 @@ export class DocumentVaultExplorer {
       proprietor_signature_data: ''
     };
     try {
-      const appSetRes = await fetch('/api/settings/app-settings');
+      const appSetRes = await fetch('/api/v1/settings');
       if (appSetRes.ok) {
         const appSet = await appSetRes.json();
         if (appSet.company_legal_name) companySettings.company_name = appSet.company_legal_name;
@@ -2759,7 +2759,7 @@ export class DocumentVaultExplorer {
     const saveAsNewCopy = async () => {
       try {
         let copyRef = 'UCA/COR/2026/0001';
-        const res = await fetch('/api/compliance/vault/next-ref', {
+        const res = await fetch('/api/v1/directory/documents/next-ref', {
           headers: this.getAuthHeaders(),
           credentials: 'same-origin'
         });
@@ -2820,7 +2820,7 @@ export class DocumentVaultExplorer {
         return null;
       }
 
-      const url = isUpdate ? `/api/compliance/vault/documents/${this.activeEditingDraftId}` : '/api/compliance/vault/documents';
+      const url = isUpdate ? `/api/v1/directory/documents/documents/${this.activeEditingDraftId}` : '/api/v1/directory/documents/documents';
       const method = isUpdate ? 'PUT' : 'POST';
 
       try {
@@ -2913,7 +2913,7 @@ export class DocumentVaultExplorer {
 
     const loadDraftsList = async () => {
       try {
-        const res = await fetch('/api/compliance/vault/drafts', {
+        const res = await fetch('/api/v1/directory/documents/drafts', {
           headers: this.getAuthHeaders(),
           credentials: 'same-origin'
         });
@@ -2977,7 +2977,7 @@ export class DocumentVaultExplorer {
             const draftId = Number(btn.dataset.deleteId);
             if (confirm(`Permanently delete draft record #${draftId}?`)) {
               try {
-                const dRes = await fetch(`/api/compliance/vault/documents/${draftId}`, {
+                const dRes = await fetch(`/api/v1/directory/documents/documents/${draftId}`, {
                   method: 'DELETE',
                   headers: this.getAuthHeaders(),
                   credentials: 'same-origin'
@@ -3250,7 +3250,7 @@ export class DocumentVaultExplorer {
         }
 
         // Direct Server-Side Rust Export Route
-        const res = await fetch(`/api/compliance/vault/export/${format}`, {
+        const res = await fetch(`/api/v1/directory/documents/export/${format}`, {
           method: 'POST',
           headers: this.getAuthHeaders(),
           credentials: 'same-origin',
@@ -3577,7 +3577,7 @@ export class DocumentVaultExplorer {
       genIcon.style.display = 'none';
 
       try {
-        const res = await fetch('/api/compliance/vault/ai/generate-document', {
+        const res = await fetch('/api/v1/directory/documents/ai/generate-document', {
           method: 'POST',
           headers: this.getAuthHeaders(),
           credentials: 'same-origin',
@@ -3928,7 +3928,7 @@ export class DocumentVaultExplorer {
              data-item-kind="file"
              data-item-id="${doc.id}"
              title="${doc.title} (Click for Cover Flow)">
-          <img src="/api/compliance/vault/documents/${doc.id}/thumbnail" 
+          <img src="/api/v1/directory/documents/documents/${doc.id}/thumbnail" 
                alt="${doc.title}" 
                class="folder-sheet-thumb-img" 
                loading="lazy" 
@@ -3950,7 +3950,7 @@ export class DocumentVaultExplorer {
       <div class="file-card ${isChecked ? 'selected' : ''}" data-file-id="${doc.id}">
         <!-- Full-bleed Document Thumbnail Image (The file thumbnail itself IS the card) -->
         <div class="file-card-thumb-bg">
-          <img src="/api/compliance/vault/documents/${doc.id}/thumbnail" 
+          <img src="/api/v1/directory/documents/documents/${doc.id}/thumbnail" 
                alt="${doc.title}" 
                class="file-card-full-img" 
                loading="lazy" 
@@ -4344,7 +4344,7 @@ export class DocumentVaultExplorer {
             <td>
               <div class="vault-list-name-cell" style="padding-left: ${level * 22}px;">
                 <div class="vault-list-doc-thumb-preview" data-quick-pdf="${doc.id}" title="Quick Look: ${doc.title}">
-                  <img src="/api/compliance/vault/documents/${doc.id}/thumbnail" 
+                  <img src="/api/v1/directory/documents/documents/${doc.id}/thumbnail" 
                        class="vault-list-mini-thumb" 
                        loading="lazy" 
                        onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';" />
@@ -4491,7 +4491,7 @@ export class DocumentVaultExplorer {
               return `
                 <div class="vault-col-item ${isSelected ? 'active' : ''}" data-col-file="${doc.id}">
                   <span class="vault-col-thumb-wrapper">
-                    <img src="/api/compliance/vault/documents/${doc.id}/thumbnail" 
+                    <img src="/api/v1/directory/documents/documents/${doc.id}/thumbnail" 
                          class="vault-col-mini-thumb" 
                          loading="lazy" 
                          onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
@@ -4516,7 +4516,7 @@ export class DocumentVaultExplorer {
           <div class="vault-inspector-hero">
             <div class="vault-inspector-sheet-stage" data-quick-pdf="${doc.id}" title="Click to view full PDF">
               <div class="vault-inspector-sheet">
-                <img src="/api/compliance/vault/documents/${doc.id}/thumbnail" 
+                <img src="/api/v1/directory/documents/documents/${doc.id}/thumbnail" 
                      alt="${doc.title}" 
                      class="vault-inspector-thumb-img" 
                      loading="lazy"
@@ -4577,7 +4577,7 @@ export class DocumentVaultExplorer {
             <button class="vault-pill-btn" data-edit-in-studio="${doc.id}" style="justify-content: center; width: 100%; padding: 10px; background: rgba(2, 132, 199, 0.08); color: #0284c7; border: 1px solid rgba(2, 132, 199, 0.25); font-weight: 700;">
               <span>✏️ Edit in Studio</span>
             </button>
-            <a href="/api/compliance/vault/documents/${doc.id}/pdf" target="_blank" class="vault-pill-btn" style="text-decoration: none; justify-content: center; width: 100%; padding: 10px;">
+            <a href="/api/v1/directory/documents/documents/${doc.id}/pdf" target="_blank" class="vault-pill-btn" style="text-decoration: none; justify-content: center; width: 100%; padding: 10px;">
               <span>Download File ⤓</span>
             </a>
           </div>
@@ -4814,7 +4814,7 @@ export class DocumentVaultExplorer {
 
     let data = { nodes: [], links: [], matters: [] };
     try {
-      const res = await fetch('/api/compliance/vault/trails/timeline', {
+      const res = await fetch('/api/v1/directory/documents/trails/timeline', {
         headers: this.getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -4922,7 +4922,7 @@ export class DocumentVaultExplorer {
     const stepsHtml = orderedDocs.map(({ doc, incomingLink }, idx) => {
       const stepNum = String(idx + 1).padStart(2, '0');
       const role = getRoleInfo(doc, idx, orderedDocs.length);
-      const thumbUrl = `/api/compliance/vault/documents/${doc.id}/thumbnail`;
+      const thumbUrl = `/api/v1/directory/documents/documents/${doc.id}/thumbnail`;
 
       // Card HTML
       const cardHtml = `
@@ -5132,7 +5132,7 @@ export class DocumentVaultExplorer {
     if (action === 'DELETE' && !confirm(`Delete ${docIds.length} selected document(s)?`)) return;
 
     try {
-      const res = await fetch('/api/compliance/vault/documents/batch', {
+      const res = await fetch('/api/v1/directory/documents/documents/batch', {
         method: 'POST',
         headers: this.getAuthHeaders(),
         credentials: 'same-origin',
@@ -5219,7 +5219,7 @@ export class DocumentVaultExplorer {
 
       try {
         if (documentIds.length) {
-          const res = await fetch('/api/compliance/vault/documents/batch', {
+          const res = await fetch('/api/v1/directory/documents/documents/batch', {
             method: 'POST',
             headers: this.getAuthHeaders(),
             credentials: 'same-origin',
@@ -5233,7 +5233,7 @@ export class DocumentVaultExplorer {
         }
 
         for (const dirId of directoryIds) {
-          const res = await fetch(`/api/compliance/vault/directories/${dirId}`, {
+          const res = await fetch(`/api/v1/directory/documents/directories/${dirId}`, {
             method: 'PUT',
             headers: this.getAuthHeaders(),
             credentials: 'same-origin',
@@ -5307,7 +5307,7 @@ export class DocumentVaultExplorer {
     if (!newName || !newName.trim() || newName.trim() === dir.name) return;
 
     try {
-      const res = await fetch(`/api/compliance/vault/directories/${dir.id}`, {
+      const res = await fetch(`/api/v1/directory/documents/directories/${dir.id}`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
         credentials: 'same-origin',
@@ -5344,7 +5344,7 @@ export class DocumentVaultExplorer {
 
     try {
       for (const dirId of directoryIds) {
-        const res = await fetch(`/api/compliance/vault/directories/${dirId}`, {
+        const res = await fetch(`/api/v1/directory/documents/directories/${dirId}`, {
           method: 'DELETE',
           headers: this.getAuthHeaders(),
           credentials: 'same-origin'
@@ -5410,7 +5410,7 @@ export class DocumentVaultExplorer {
 
     let autoRef = 'UCA/INW/2026/0001';
     try {
-      const res = await fetch('/api/compliance/vault/next-ref?dept_code=INW', {
+      const res = await fetch('/api/v1/directory/documents/next-ref?dept_code=INW', {
         headers: this.getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -5595,7 +5595,7 @@ export class DocumentVaultExplorer {
       submitButton.textContent = 'Uploading…';
 
       try {
-        const res = await fetch('/api/compliance/vault/documents/upload', {
+        const res = await fetch('/api/v1/directory/documents/documents/upload', {
           method: 'POST',
           headers,
           credentials: 'same-origin',
@@ -5626,7 +5626,7 @@ export class DocumentVaultExplorer {
 
     if (!isEdit) {
       try {
-        const res = await fetch('/api/compliance/vault/next-ref', {
+        const res = await fetch('/api/v1/directory/documents/next-ref', {
           headers: this.getAuthHeaders(),
           credentials: 'same-origin'
         });
@@ -5733,7 +5733,7 @@ export class DocumentVaultExplorer {
       };
 
       try {
-        const url = isEdit ? `/api/compliance/vault/documents/${existingDoc.id}` : '/api/compliance/vault/documents';
+        const url = isEdit ? `/api/v1/directory/documents/documents/${existingDoc.id}` : '/api/v1/directory/documents/documents';
         const method = isEdit ? 'PUT' : 'POST';
 
         const res = await fetch(url, {
@@ -5825,11 +5825,11 @@ export class DocumentVaultExplorer {
       const isImage = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tiff'].includes(rawExt);
       const isWord = ['docx', 'doc'].includes(rawExt);
 
-      const downloadUrl = `/api/compliance/vault/documents/${targetDoc.id}/download`;
-      const pdfUrl = `/api/compliance/vault/documents/${targetDoc.id}/pdf`;
-      const docxUrl = `/api/compliance/vault/documents/${targetDoc.id}/docx`;
-      const jpegUrl = `/api/compliance/vault/documents/${targetDoc.id}/jpeg`;
-      const thumbUrl = `/api/compliance/vault/documents/${targetDoc.id}/thumbnail`;
+      const downloadUrl = `/api/v1/directory/documents/documents/${targetDoc.id}/download`;
+      const pdfUrl = `/api/v1/directory/documents/documents/${targetDoc.id}/pdf`;
+      const docxUrl = `/api/v1/directory/documents/documents/${targetDoc.id}/docx`;
+      const jpegUrl = `/api/v1/directory/documents/documents/${targetDoc.id}/jpeg`;
+      const thumbUrl = `/api/v1/directory/documents/documents/${targetDoc.id}/thumbnail`;
       const baseFilename = (targetDoc.doc_ref_no || targetDoc.title || 'document').replace(/[/\\?%*:|"<>]/g, '_');
       const originalFileName = (targetDoc.file_name || (rawExt ? `${baseFilename}.${rawExt}` : `${baseFilename}.pdf`)).replace(/[/\\?%*:|"<>]/g, '_');
 
@@ -6186,7 +6186,7 @@ export class DocumentVaultExplorer {
           const btn = contentEl.querySelector('#viewerReanalyzeAiBtn');
           if (btn) btn.textContent = '⏳ Analyzing...';
           try {
-            const res = await fetch(`/api/compliance/vault/documents/${doc.id}/ai-analyze`, {
+            const res = await fetch(`/api/v1/directory/documents/documents/${doc.id}/ai-analyze`, {
               method: 'POST',
               headers: this.getAuthHeaders(),
               credentials: 'same-origin'
@@ -6207,7 +6207,7 @@ export class DocumentVaultExplorer {
         // Auto-sort move button handler
         contentEl.querySelector('#viewerAutoSortBtn')?.addEventListener('click', async () => {
           try {
-            const res = await fetch(`/api/compliance/vault/documents/${doc.id}/auto-sort`, {
+            const res = await fetch(`/api/v1/directory/documents/documents/${doc.id}/auto-sort`, {
               method: 'POST',
               headers: this.getAuthHeaders(),
               credentials: 'same-origin'
@@ -6277,7 +6277,7 @@ export class DocumentVaultExplorer {
           if (messagesBox) messagesBox.scrollTop = messagesBox.scrollHeight;
 
           try {
-            const res = await fetch(`/api/compliance/vault/documents/${doc.id}/chat`, {
+            const res = await fetch(`/api/v1/directory/documents/documents/${doc.id}/chat`, {
               method: 'POST',
               headers: this.getAuthHeaders(),
               credentials: 'same-origin',
@@ -6363,7 +6363,7 @@ export class DocumentVaultExplorer {
         });
 
         try {
-          const res = await fetch(`/api/compliance/vault/documents/${doc.id}/trail`, {
+          const res = await fetch(`/api/v1/directory/documents/documents/${doc.id}/trail`, {
             headers: this.getAuthHeaders(),
             credentials: 'same-origin'
           });
@@ -6471,7 +6471,7 @@ export class DocumentVaultExplorer {
             const tagToDelete = pill.dataset.tagName;
             currentTags = currentTags.filter(t => t !== tagToDelete);
             doc.tags_json = JSON.stringify(currentTags);
-            await fetch(`/api/compliance/vault/documents/${doc.id}`, {
+            await fetch(`/api/v1/directory/documents/documents/${doc.id}`, {
               method: 'PUT',
               headers: this.getAuthHeaders(),
               credentials: 'same-origin',
@@ -6491,7 +6491,7 @@ export class DocumentVaultExplorer {
             if (newTag && !currentTags.includes(newTag)) {
               currentTags.push(newTag);
               doc.tags_json = JSON.stringify(currentTags);
-              await fetch(`/api/compliance/vault/documents/${doc.id}`, {
+              await fetch(`/api/v1/directory/documents/documents/${doc.id}`, {
                 method: 'PUT',
                 headers: this.getAuthHeaders(),
                 credentials: 'same-origin',
@@ -6512,7 +6512,7 @@ export class DocumentVaultExplorer {
           }
           currentContent.notes = notesText;
           doc.content_json = JSON.stringify(currentContent);
-          await fetch(`/api/compliance/vault/documents/${doc.id}`, {
+          await fetch(`/api/v1/directory/documents/documents/${doc.id}`, {
             method: 'PUT',
             headers: this.getAuthHeaders(),
             credentials: 'same-origin',
@@ -6524,7 +6524,7 @@ export class DocumentVaultExplorer {
     };
 
     const attachViewerEvents = (doc) => {
-      const pdfUrl = `/api/compliance/vault/documents/${doc.id}/pdf`;
+      const pdfUrl = `/api/v1/directory/documents/documents/${doc.id}/pdf`;
       // Stream PDF via Blob URL to bypass browser iframe cross-origin / header quirks
       const loadPdfStream = async () => {
         const frame = overlay.querySelector('#viewerPdfFrame');
@@ -6765,7 +6765,7 @@ export class DocumentVaultExplorer {
 
     let trailData = { current: null, parents: [], children: [] };
     try {
-      const res = await fetch(`/api/compliance/vault/documents/${docId}/trail`, {
+      const res = await fetch(`/api/v1/directory/documents/documents/${docId}/trail`, {
         headers: this.getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -6915,7 +6915,7 @@ export class DocumentVaultExplorer {
       }
 
       try {
-        const res = await fetch('/api/compliance/vault/trail', {
+        const res = await fetch('/api/v1/directory/documents/trail', {
           method: 'POST',
           headers: this.getAuthHeaders(),
           credentials: 'same-origin',
@@ -6950,7 +6950,7 @@ export class DocumentVaultExplorer {
     const name = prompt(promptMsg);
     if (!name || !name.trim()) return;
 
-    fetch('/api/compliance/vault/directories', {
+    fetch('/api/v1/directory/documents/directories', {
       method: 'POST',
       headers: this.getAuthHeaders(),
       credentials: 'same-origin',
@@ -7093,7 +7093,7 @@ export class DocumentVaultExplorer {
         return `
           <div class="coverflow-card" data-cover-idx="${idx}">
             <div class="coverflow-card-inner">
-              <img src="/api/compliance/vault/documents/${doc.id}/thumbnail" 
+              <img src="/api/v1/directory/documents/documents/${doc.id}/thumbnail" 
                    alt="${doc.title}" 
                    class="coverflow-thumb-img" 
                    loading="lazy" 
@@ -7224,7 +7224,7 @@ export class DocumentVaultExplorer {
           actionsEl.innerHTML = `
             <button class="coverflow-action-btn primary" id="coverflowOpenActiveBtn">Quick Look ↗</button>
             <button class="coverflow-action-btn secondary" id="coverflowEditActiveBtn" style="color: #0284c7; font-weight: 700;">Edit in Studio ✏️</button>
-            <a href="/api/compliance/vault/documents/${activeItem.id}/download" download class="coverflow-action-btn secondary" style="text-decoration: none;">Download ⬇</a>
+            <a href="/api/v1/directory/documents/documents/${activeItem.id}/download" download class="coverflow-action-btn secondary" style="text-decoration: none;">Download ⬇</a>
           `;
         }
 

@@ -1,0 +1,9 @@
+[package]
+name = "erp_crm"
+version.workspace = true
+edition.workspace = true
+description = "wasm32-clean CRM domain crate (contacts, access scoping)"
+
+[dependencies]
+erp_shared_kernel = { path = "../shared-kernel" }
+serde.workspace = true

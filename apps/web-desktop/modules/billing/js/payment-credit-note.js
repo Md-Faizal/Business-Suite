@@ -1535,7 +1535,7 @@ class PaymentCreditNote {
 
   async fetchAndDisplayOpeningBalanceForCustomer(customerName, container) {
     try {
-      const response = await fetch(`/api/contacts?search=${encodeURIComponent(customerName)}`);
+      const response = await fetch(`/api/v1/contacts?search=${encodeURIComponent(customerName)}`);
       if (response.ok) {
         const result = await response.json();
         const contacts = result.data || result;
@@ -1806,7 +1806,7 @@ class PaymentCreditNote {
 
     // 5. Search contacts API directly
     try {
-      const res = await fetch(`/api/contacts?search=${encodeURIComponent(customerName)}`);
+      const res = await fetch(`/api/v1/contacts?search=${encodeURIComponent(customerName)}`);
       if (res.ok) {
         const data = await res.json();
         const list = Array.isArray(data) ? data : (data.contacts || []);

@@ -555,7 +555,7 @@ export class ComplianceApp extends AppWindow {
     // Load master company & proprietor settings
     let masterSettings = {};
     try {
-      const appSetRes = await fetch('/api/settings/app-settings');
+      const appSetRes = await fetch('/api/v1/settings');
       if (appSetRes.ok) {
         masterSettings = await appSetRes.json();
         if (masterSettings.company_legal_name) {
@@ -599,7 +599,7 @@ export class ComplianceApp extends AppWindow {
 
     // Populate signatories into dropdown
     try {
-      const res = await fetch('/api/compliance/staff/signatories');
+      const res = await fetch('/api/v1/directory/staff/signatories');
       const select = this.mainArea.querySelector('#cfgDefaultSignatory');
       if (select) {
         const propName = masterSettings.proprietor_name || 'MD  FAIZAL';
@@ -626,7 +626,7 @@ export class ComplianceApp extends AppWindow {
 
     // Load saved settings from backend if available
     try {
-      const res = await fetch('/api/compliance/settings');
+      const res = await fetch('/api/v1/directory/settings');
       if (res.ok) {
         const data = await res.json();
         const s = data.settings || {};
@@ -654,7 +654,7 @@ export class ComplianceApp extends AppWindow {
       };
 
       try {
-        const res = await fetch('/api/compliance/settings', {
+        const res = await fetch('/api/v1/directory/settings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ settings: payload })
@@ -695,11 +695,11 @@ export class ComplianceApp extends AppWindow {
 
   async loadComplianceData() {
     const [overview, deadlines, licenses, staff, documents] = await Promise.all([
-      this.requestComplianceApi('/api/compliance/overview'),
-      this.requestComplianceApi('/api/compliance/deadlines'),
-      this.requestComplianceApi('/api/compliance/licenses'),
-      this.requestComplianceApi('/api/compliance/staff?status=ACTIVE'),
-      this.requestComplianceApi('/api/compliance/vault/document-options')
+      this.requestComplianceApi('/api/v1/directory/overview'),
+      this.requestComplianceApi('/api/v1/directory/deadlines'),
+      this.requestComplianceApi('/api/v1/directory/licenses'),
+      this.requestComplianceApi('/api/v1/directory/staff?status=ACTIVE'),
+      this.requestComplianceApi('/api/v1/directory/documents/document-options')
     ]);
     this.complianceData = {
       overview,
@@ -1067,7 +1067,7 @@ export class ComplianceApp extends AppWindow {
     if (!record) return;
     const status = record.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
     try {
-      await this.requestComplianceApi(`/api/compliance/deadlines/${encodeURIComponent(id)}/status`, {
+      await this.requestComplianceApi(`/api/v1/directory/deadlines/${encodeURIComponent(id)}/status`, {
         method: 'PATCH', body: JSON.stringify({ status })
       });
       await this.loadComplianceData();
@@ -1090,7 +1090,7 @@ export class ComplianceApp extends AppWindow {
     if (!window.confirm('Delete this saved record? This cannot be undone.')) return;
     const path = type === 'license' ? 'licenses' : 'deadlines';
     try {
-      await this.requestComplianceApi(`/api/compliance/${path}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await this.requestComplianceApi(`/api/v1/directory/${path}/${encodeURIComponent(id)}`, { method: 'DELETE' });
       await this.loadComplianceData();
       if (this.currentView === 'dashboard') this.renderDashboard();
       else this.renderComplianceView();
@@ -1149,7 +1149,7 @@ export class ComplianceApp extends AppWindow {
       }
       const endpoint = isLicense ? 'licenses' : 'deadlines';
       try {
-        await this.requestComplianceApi(`/api/compliance/${endpoint}${record ? `/${encodeURIComponent(record.id)}` : ''}`, {
+        await this.requestComplianceApi(`/api/v1/directory/${endpoint}${record ? `/${encodeURIComponent(record.id)}` : ''}`, {
           method: record ? 'PUT' : 'POST', body: JSON.stringify(payload)
         });
         close();

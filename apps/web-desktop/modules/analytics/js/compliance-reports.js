@@ -632,7 +632,7 @@ export class ComplianceReportsView {
 
     try {
       const dates = this.getDateRangeForPeriod();
-      let url = `/api/analytics/reports/${this.selectedReport}`;
+      let url = `/api/v1/analytics/reports/${this.selectedReport}`;
       const params = new URLSearchParams();
       if (dates.startDate) params.append('startDate', dates.startDate);
       if (dates.endDate) params.append('endDate', dates.endDate);

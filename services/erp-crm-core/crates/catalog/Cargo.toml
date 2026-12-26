@@ -1,0 +1,10 @@
+[package]
+name = "erp_catalog"
+version.workspace = true
+edition.workspace = true
+description = "wasm32-clean Catalog & Inventory domain crate (products, batches, variants, depletion)"
+
+[dependencies]
+erp_shared_kernel = { path = "../shared-kernel" }
+suite_core.workspace = true
+serde.workspace = true

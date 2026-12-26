@@ -54,7 +54,7 @@ export class TechnicalStaffView {
 
   async loadStaff() {
     try {
-      const res = await fetch('/api/manufacturing/technical-staff');
+      const res = await fetch('/api/v1/manufacturing/technical-staff');
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to load staff');
       this.staff = data.staff || [];

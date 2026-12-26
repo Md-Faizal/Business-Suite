@@ -60,7 +60,7 @@ export class EmailRemindersSettingsComponent {
 
   async _loadSettings() {
     try {
-      const res = await fetch('/api/settings/app-settings');
+      const res = await fetch('/api/v1/settings');
       if (res.ok) {
         const data = await res.json();
         // Merge: db values > defaults
@@ -421,7 +421,7 @@ export class EmailRemindersSettingsComponent {
 
     try {
       console.log('[EmailSettings] Saving email reminder settings to backend...', newSettings);
-      const res = await fetch('/api/settings/app-settings', {
+      const res = await fetch('/api/v1/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ settings: newSettings }),

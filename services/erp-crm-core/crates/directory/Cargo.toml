@@ -1,0 +1,9 @@
+[package]
+name = "erp_directory"
+version.workspace = true
+edition.workspace = true
+description = "wasm32-clean Directory & Compliance domain crate (staff, licenses, deadlines, documents)"
+
+[dependencies]
+erp_shared_kernel = { path = "../shared-kernel" }
+serde.workspace = true

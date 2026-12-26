@@ -579,7 +579,7 @@ class BillEditor {
     // Load from API
     if (this.apiEnabled) {
       try {
-        const response = await fetch('/api/contacts');
+        const response = await fetch('/api/v1/contacts');
         if (response.ok) {
           const result = await response.json();
           const normalizeCollection = payload => {
@@ -757,7 +757,7 @@ class BillEditor {
 
     this.autoFillDebounceTimer = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/products?search=${encodeURIComponent(trimmedQuery)}`);
+        const response = await fetch(`/api/v1/products?search=${encodeURIComponent(trimmedQuery)}`);
         if (response.ok) {
           const result = await response.json();
           const products = this.normalizeProducts(result);
@@ -777,7 +777,7 @@ class BillEditor {
   async preloadProductsCatalog() {
     if (this.cachedProducts && this.cachedProducts.length > 0) return;
     try {
-      const response = await fetch('/api/products');
+      const response = await fetch('/api/v1/products');
       if (response.ok) {
         const result = await response.json();
         this.cachedProducts = this.normalizeProducts(result);
@@ -789,7 +789,7 @@ class BillEditor {
 
   async addCatalogQrToBill(value) {
     if (!this.cachedProducts.length) {
-      const response = await fetch('/api/products');
+      const response = await fetch('/api/v1/products');
       if (!response.ok) throw new Error(`Product catalog request failed (${response.status}).`);
       this.cachedProducts = this.normalizeProducts(await response.json());
     }
@@ -2197,7 +2197,7 @@ class BillEditor {
             const pName = (item.product_name || '').trim();
             let productInfo = null;
             try {
-              const prodRes = await fetch(`/api/products?search=${encodeURIComponent(pName)}`);
+              const prodRes = await fetch(`/api/v1/products?search=${encodeURIComponent(pName)}`);
               if (prodRes.ok) {
                 const prodData = await prodRes.json();
                 const products = this.normalizeProducts(prodData);
@@ -2721,7 +2721,7 @@ class BillEditor {
       }
 
       // Otherwise, fetch product details from API to get variants
-      const response = await fetch(`/api/products?search=${encodeURIComponent(product.name || product.product_name)}`);
+      const response = await fetch(`/api/v1/products?search=${encodeURIComponent(product.name || product.product_name)}`);
       if (response.ok) {
         const result = await response.json();
         const products = this.normalizeProducts(result);
@@ -2982,7 +2982,7 @@ class BillEditor {
           this.showNotification('This bill item has no product identifier to load batch options.', 'warning');
           return;
         }
-        const response = await fetch(`/api/products?search=${encodeURIComponent(searchKey)}`);
+        const response = await fetch(`/api/v1/products?search=${encodeURIComponent(searchKey)}`);
         if (!response.ok) throw new Error(`Product catalog request failed (${response.status}).`);
         const products = this.normalizeProducts(await response.json());
         catalogProduct = products.find(item =>
@@ -4470,7 +4470,7 @@ class BillEditor {
           // CREATE missing metadata via API
           if (!variantId) {
             log.debug('🆕 Creating new variant...');
-            const varRes = await fetch('/api/products/variants', {
+            const varRes = await fetch('/api/v1/products/variants', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -4487,7 +4487,7 @@ class BillEditor {
 
           if (!batchId || !batchNo) {
             log.debug('🆕 Creating new batch...');
-            const batRes = await fetch('/api/products/batches', {
+            const batRes = await fetch('/api/v1/products/batches', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -4628,8 +4628,8 @@ class BillEditor {
         }
 
         // Use the correct API endpoint as confirmed in routes.js
-        // POST /api/products/update-mrp expects { product_id, variant_id, batch_no, mrp }
-        const response = await fetch('/api/products/update-mrp', {
+        // POST /api/v1/products/update-mrp expects { product_id, variant_id, batch_no, mrp }
+        const response = await fetch('/api/v1/products/update-mrp', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'

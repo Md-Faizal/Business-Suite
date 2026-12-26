@@ -1,0 +1,423 @@
+//! Standalone Rust server for MacOS web shell state & non-business workspace apps.
+//! Strictly separated from `services/erp-crm-core/`.
+
+use std::net::SocketAddr;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use axum::extract::{Path as AxumPath, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{delete, get, put};
+use axum::{Json, Router};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use tower_http::compression::CompressionLayer;
+use tower_http::cors::CorsLayer;
+use tower_http::trace::TraceLayer;
+
+#[derive(Clone)]
+struct AppState {
+    conn: Arc<Mutex<Connection>>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct NoteRecord {
+    id: String,
+    title: String,
+    content: Option<String>,
+    updated_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct NoteInput {
+    id: Option<String>,
+    title: String,
+    content: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct CalendarEventRecord {
+    id: String,
+    title: String,
+    date: String,
+    time: Option<String>,
+    description: Option<String>,
+    category: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CalendarEventInput {
+    id: Option<String>,
+    title: String,
+    date: String,
+    time: Option<String>,
+    description: Option<String>,
+    category: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ShellPrefInput {
+    pub key: String,
+    pub value: String,
+}
+
+fn open_db(url: &str) -> Result<Connection, String> {
+    let path_str = url.strip_prefix("file:").unwrap_or(url);
+    let conn = if path_str == ":memory:" {
+        Connection::open_in_memory().map_err(|e| e.to_string())?
+    } else {
+        if let Some(parent) = Path::new(path_str).parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+        }
+        Connection::open(path_str).map_err(|e| e.to_string())?
+    };
+    conn.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         CREATE TABLE IF NOT EXISTS notes (
+             id TEXT PRIMARY KEY,
+             title TEXT NOT NULL,
+             content TEXT,
+             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+         );
+         CREATE TABLE IF NOT EXISTS calendar_events (
+             id TEXT PRIMARY KEY,
+             title TEXT NOT NULL,
+             date TEXT NOT NULL,
+             time TEXT,
+             description TEXT,
+             category TEXT,
+             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+         );
+         CREATE TABLE IF NOT EXISTS reminders (
+             id TEXT PRIMARY KEY,
+             title TEXT NOT NULL,
+             due_date TEXT,
+             completed INTEGER DEFAULT 0,
+             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+         );
+         CREATE TABLE IF NOT EXISTS shell_preferences (
+             pref_key TEXT PRIMARY KEY,
+             pref_value TEXT NOT NULL,
+             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+         );",
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(conn)
+}
+
+fn make_id(prefix: &str) -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("{prefix}_{nanos}")
+}
+
+fn err_resp(status: StatusCode, msg: impl Into<String>) -> Response {
+    (status, Json(json!({ "ok": false, "error": msg.into() }))).into_response()
+}
+
+async fn health() -> Json<serde_json::Value> {
+    Json(json!({
+        "ok": true,
+        "service": "shell-workspace-core",
+        "owns": ["notes", "calendar", "reminders", "desktop_state", "wallpapers", "shell_preferences"]
+    }))
+}
+
+async fn list_notes(State(s): State<AppState>) -> Response {
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    let mut stmt = match conn.prepare(
+        "SELECT id, title, content, COALESCE(updated_at, '') FROM notes ORDER BY updated_at DESC",
+    ) {
+        Ok(st) => st,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    };
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(NoteRecord {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                content: r.get(2)?,
+                updated_at: r.get(3)?,
+            })
+        })
+        .and_then(|iter| iter.collect::<Result<Vec<_>, _>>());
+    match rows {
+        Ok(data) => (StatusCode::OK, Json(json!({ "ok": true, "data": data }))).into_response(),
+        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn create_note(State(s): State<AppState>, Json(input): Json<NoteInput>) -> Response {
+    if input.title.trim().is_empty() {
+        return err_resp(StatusCode::BAD_REQUEST, "title is required");
+    }
+    let id = input.id.unwrap_or_else(|| make_id("note"));
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    if let Err(e) = conn.execute(
+        "INSERT INTO notes (id, title, content) VALUES (?1, ?2, ?3)
+         ON CONFLICT(id) DO UPDATE SET title = excluded.title, content = excluded.content, updated_at = CURRENT_TIMESTAMP",
+        params![id, input.title.trim(), input.content],
+    ) {
+        return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+    }
+    (
+        StatusCode::CREATED,
+        Json(json!({ "ok": true, "data": { "id": id, "title": input.title.trim(), "content": input.content } })),
+    )
+        .into_response()
+}
+
+async fn delete_note(State(s): State<AppState>, AxumPath(id): AxumPath<String>) -> Response {
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    match conn.execute("DELETE FROM notes WHERE id = ?1", params![id]) {
+        Ok(n) if n > 0 => (StatusCode::OK, Json(json!({ "ok": true, "deleted_id": id }))).into_response(),
+        Ok(_) => err_resp(StatusCode::NOT_FOUND, "Note not found"),
+        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn list_events(State(s): State<AppState>) -> Response {
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    let mut stmt = match conn.prepare(
+        "SELECT id, title, date, time, description, category FROM calendar_events ORDER BY date ASC",
+    ) {
+        Ok(st) => st,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    };
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(CalendarEventRecord {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                date: r.get(2)?,
+                time: r.get(3)?,
+                description: r.get(4)?,
+                category: r.get(5)?,
+            })
+        })
+        .and_then(|iter| iter.collect::<Result<Vec<_>, _>>());
+    match rows {
+        Ok(data) => (StatusCode::OK, Json(json!({ "ok": true, "data": data }))).into_response(),
+        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn create_event(State(s): State<AppState>, Json(input): Json<CalendarEventInput>) -> Response {
+    if input.title.trim().is_empty() || input.date.trim().is_empty() {
+        return err_resp(StatusCode::BAD_REQUEST, "title and date are required");
+    }
+    let id = input.id.unwrap_or_else(|| make_id("evt"));
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    if let Err(e) = conn.execute(
+        "INSERT INTO calendar_events (id, title, date, time, description, category)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![id, input.title.trim(), input.date.trim(), input.time, input.description, input.category],
+    ) {
+        return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+    }
+    (
+        StatusCode::CREATED,
+        Json(json!({ "ok": true, "data": { "id": id, "title": input.title.trim(), "date": input.date.trim() } })),
+    )
+        .into_response()
+}
+
+async fn get_shell_pref(State(s): State<AppState>, AxumPath(key): AxumPath<String>) -> Response {
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    let val: Result<Option<String>, _> = conn
+        .query_row(
+            "SELECT pref_value FROM shell_preferences WHERE pref_key = ?1",
+            params![key],
+            |r| r.get(0),
+        )
+        .optional();
+    match val {
+        Ok(Some(v)) => (StatusCode::OK, Json(json!({ "ok": true, "data": { "key": key, "value": v } }))).into_response(),
+        Ok(None) => err_resp(StatusCode::NOT_FOUND, "Preference not found"),
+        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn upsert_shell_pref(State(s): State<AppState>, Json(input): Json<ShellPrefInput>) -> Response {
+    if input.key.trim().is_empty() {
+        return err_resp(StatusCode::BAD_REQUEST, "key is required");
+    }
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    if let Err(e) = conn.execute(
+        "INSERT INTO shell_preferences (pref_key, pref_value) VALUES (?1, ?2)
+         ON CONFLICT(pref_key) DO UPDATE SET pref_value = excluded.pref_value, updated_at = CURRENT_TIMESTAMP",
+        params![input.key.trim(), input.value],
+    ) {
+        return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+    }
+    (StatusCode::OK, Json(json!({ "ok": true, "data": { "key": input.key.trim(), "value": input.value } }))).into_response()
+}
+
+fn build_router(state: AppState) -> Router {
+    let api = Router::new()
+        .route("/health", get(health))
+        .route("/notes", get(list_notes).post(create_note))
+        .route("/notes/:id", delete(delete_note))
+        .route("/calendar/events", get(list_events).post(create_event))
+        .route("/shell/preferences", put(upsert_shell_pref))
+        .route("/shell/preferences/:key", get(get_shell_pref));
+
+    Router::new()
+        .route("/health", get(health))
+        .nest("/api/v1", api)
+        .layer(CompressionLayer::new())
+        .layer(CorsLayer::permissive())
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
+}
+
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "shell_workspace_core=info,tower_http=info".into()),
+        )
+        .init();
+
+    let host = std::env::var("SHELL_HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
+    let port: u16 = std::env::var("SHELL_PORT")
+        .unwrap_or_else(|_| "4200".to_string())
+        .parse()
+        .expect("valid SHELL_PORT");
+    let db_url = std::env::var("SHELL_DATABASE_URL")
+        .unwrap_or_else(|_| "file:./database/shell_workspace.db".to_string());
+
+    let conn = open_db(&db_url).expect("open shell workspace db");
+    let app = build_router(AppState {
+        conn: Arc::new(Mutex::new(conn)),
+    });
+
+    let addr: SocketAddr = format!("{host}:{port}").parse().expect("valid bind addr");
+    tracing::info!(%addr, "Starting standalone shell-workspace-core server");
+    let listener = tokio::net::TcpListener::bind(addr).await.expect("bind");
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await
+        .expect("serve");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::Request;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    fn test_app() -> Router {
+        build_router(AppState {
+            conn: Arc::new(Mutex::new(open_db("file::memory:").unwrap())),
+        })
+    }
+
+    #[tokio::test]
+    async fn notes_calendar_and_shell_prefs_roundtrip() {
+        let app = test_app();
+
+        let n = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/notes")
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"title":"Release Notes","content":"All green"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(n.status(), StatusCode::CREATED);
+        let nj: serde_json::Value =
+            serde_json::from_slice(&n.into_body().collect().await.unwrap().to_bytes()).unwrap();
+        let nid = nj["data"]["id"].as_str().unwrap().to_string();
+
+        let e = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/calendar/events")
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"title":"Maintenance Window","date":"2026-12-27"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(e.status(), StatusCode::CREATED);
+
+        let p = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri("/api/v1/shell/preferences")
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"key":"dock_auto_hide","value":"true"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(p.status(), StatusCode::OK);
+
+        let gp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/shell/preferences/dock_auto_hide")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(gp.status(), StatusCode::OK);
+
+        let dn = app
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri(format!("/api/v1/notes/{nid}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(dn.status(), StatusCode::OK);
+    }
+}

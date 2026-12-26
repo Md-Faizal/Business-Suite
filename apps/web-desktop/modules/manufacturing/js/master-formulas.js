@@ -74,7 +74,7 @@ export class MasterFormulasView {
 
   async loadFormulas() {
     try {
-      const res = await fetch('/api/manufacturing/master-formulas');
+      const res = await fetch('/api/v1/manufacturing/formulas');
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to load master formulas');
       this.formulas = data.formulas || [];
@@ -223,7 +223,7 @@ export class MasterFormulasView {
 
     try {
       // Call Rust scaling API
-      const res = await fetch('/api/manufacturing/recipes/scale', {
+      const res = await fetch('/api/v1/manufacturing/recipes/scale', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

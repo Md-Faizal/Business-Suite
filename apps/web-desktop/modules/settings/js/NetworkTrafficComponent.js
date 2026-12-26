@@ -394,7 +394,7 @@ export class NetworkTrafficComponent {
         regenBtn.disabled = true;
         regenBtn.textContent = '💾 Committing WAL...';
         try {
-          await fetch('/api/settings/bulk', {
+          await fetch('/api/v1/settings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 'last_cluster_recup_pulse': Date.now() })

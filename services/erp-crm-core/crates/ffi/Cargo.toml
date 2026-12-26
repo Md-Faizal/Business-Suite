@@ -1,0 +1,21 @@
+[package]
+name = "erp_ffi"
+version.workspace = true
+edition.workspace = true
+description = "Offline-first, OS-independent WASM facade bundling all pure ERP+CRM domain crates"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+erp_shared_kernel = { path = "../shared-kernel" }
+erp_crm = { path = "../crm" }
+erp_catalog = { path = "../catalog" }
+erp_billing = { path = "../billing" }
+erp_manufacturing = { path = "../manufacturing" }
+erp_directory = { path = "../directory" }
+erp_analytics = { path = "../analytics" }
+erp_settings = { path = "../settings" }
+erp_documents = { path = "../documents" }
+serde.workspace = true
+serde_json.workspace = true

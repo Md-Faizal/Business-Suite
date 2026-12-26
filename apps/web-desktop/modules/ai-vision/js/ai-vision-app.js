@@ -674,7 +674,7 @@ class AIVisionApp extends AppWindow {
 
   async fetchProductsCatalog() {
     try {
-      const res = await fetch('/api/products?compact=true');
+      const res = await fetch('/api/v1/products?compact=true');
       const data = await res.json();
       if (data.success) {
         this.products = Array.isArray(data)
