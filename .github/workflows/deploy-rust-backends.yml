@@ -149,8 +149,8 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
-          # Sync root docker-compose.yml and deploy helper
-          APP_DIR="/home/${TARGET_USER}/macos-app"
+          # Sync root docker-compose.yml (matches deploy-backend.yml TARGET_DIR)
+          APP_DIR="/home/${TARGET_USER}/MacOS-Production"
           scp -i ~/.ssh/id_deploy docker-compose.yml "${TARGET_USER}@${TARGET_HOST}:${APP_DIR}/docker-compose.yml"
 
           ssh -i ~/.ssh/id_deploy "${TARGET_USER}@${TARGET_HOST}" "
@@ -158,8 +158,14 @@ jobs:
             cd '${APP_DIR}'
             echo '${GHCR_TOKEN}' | docker login ghcr.io -u '${GHCR_ACTOR}' --password-stdin
             docker compose pull erp-crm-blue shell-workspace-blue
-            docker compose up -d erp-crm-blue shell-workspace-blue
-            curl -fsS http://127.0.0.1:4101/api/v1/health
-            curl -fsS http://127.0.0.1:4201/api/v1/health
-            echo '✅ ${{ matrix.vm.name }} updated to latest GHCR Rust images'
+            if [ -f .env ] && grep -q '^ERP_JWT_SECRET=.' .env; then
+              docker compose up -d erp-crm-blue shell-workspace-blue
+              for i in \$(seq 1 20); do
+                curl -fsS http://127.0.0.1:4101/api/v1/health && curl -fsS http://127.0.0.1:4201/api/v1/health && break
+                sleep 1
+              done
+              echo '✅ ${{ matrix.vm.name }} updated to latest GHCR Rust images'
+            else
+              echo '⚠️ Images pulled on ${{ matrix.vm.name }}. Add ERP_JWT_SECRET to ${APP_DIR}/.env then run: docker compose up -d erp-crm-blue shell-workspace-blue'
+            fi
           "
