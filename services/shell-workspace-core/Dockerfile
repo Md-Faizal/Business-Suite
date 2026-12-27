@@ -7,7 +7,7 @@ WORKDIR /web
 COPY package.json package-lock.json vite.config.js ./
 COPY apps/web-desktop ./apps/web-desktop
 COPY packages ./packages
-RUN npm ci && npm run build
+RUN PUPPETEER_SKIP_DOWNLOAD=true npm ci && npm run build
 
 FROM rust:1-slim-bookworm AS rust-builder
 WORKDIR /src
