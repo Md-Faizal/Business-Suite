@@ -83,6 +83,28 @@ jobs:
           cache-from: type=gha,scope=shell-workspace-core
           cache-to: type=gha,mode=max,scope=shell-workspace-core
 
+  nexus-store-rollout:
+    name: 📦 Nexus Store Fleet Rollout (All Nodes)
+    needs: [test-and-publish-ghcr]
+    if: ${{ !inputs.skip_deploy }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Nexus Store Rolling Update for macos-server
+        env:
+          NEXUS_CI_PAT: ${{ secrets.NEXUS_CI_PAT }}
+        run: |
+          if [ -z "$NEXUS_CI_PAT" ]; then
+            echo "SKIP: NEXUS_CI_PAT secret not set in this repo. Add it in GitHub Secrets to enable Nexus Store auto-rollout across my-mac, cos, and pro."
+            exit 0
+          fi
+          SHORT_SHA="${GITHUB_SHA::8}"
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${NEXUS_CI_PAT}" \
+            -H "Content-Type: application/json" \
+            -d "{\"version\":\"${SHORT_SHA}\",\"docker_image\":\"ghcr.io/md-faizal/erp-crm-core:${GITHUB_SHA}\"}" \
+            "https://faizal.uk/api/store/apps/macos-server/rollout"
+          echo "✅ Dispatched Nexus Store rollout for macos-server @ ${SHORT_SHA}"
+
   deploy-vms:
     name: 🚀 Rollout to ${{ matrix.vm.name }}
     needs: [test-and-publish-ghcr]
