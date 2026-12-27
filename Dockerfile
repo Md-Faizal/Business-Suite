@@ -2,6 +2,7 @@
 # Replaces the legacy Node.js backend image.
 FROM rust:1-slim-bookworm AS builder
 
+RUN apt-get update && apt-get install -y --no-install-recommends cmake pkg-config clang libclang-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY packages/suite-core ./packages/suite-core
 COPY services/erp-crm-core ./services/erp-crm-core

@@ -8,6 +8,10 @@ description = "Headless Axum /api/v1/* server for the ERP+CRM modular monolith (
 name = "erp-crm-server"
 path = "src/main.rs"
 
+[features]
+default = []
+db-libsql = ["dep:libsql"]
+
 [dependencies]
 erp_shared_kernel = { path = "../shared-kernel" }
 erp_crm = { path = "../crm" }
@@ -20,6 +24,7 @@ erp_settings = { path = "../settings" }
 erp_documents = { path = "../documents" }
 axum.workspace = true
 futures-core = "0.3"
+libsql = { version = "0.9", optional = true }
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 tokio.workspace = true

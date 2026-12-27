@@ -7,6 +7,7 @@ mod db;
 mod rate_limit;
 mod routes;
 mod seed;
+mod turso;
 
 use std::convert::Infallible;
 use std::net::SocketAddr;

@@ -43,8 +43,10 @@ jobs:
       - name: 🦀 Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: 🧪 Test erp-crm-core
-        run: cargo test --workspace --manifest-path services/erp-crm-core/Cargo.toml
+      - name: 🧪 Test erp-crm-core (with Turso libsql)
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake pkg-config clang libclang-dev
+          cargo test --workspace --manifest-path services/erp-crm-core/Cargo.toml --features erp_server/db-libsql
 
       - name: 🧪 Test shell-workspace-core
         run: cargo test --manifest-path services/shell-workspace-core/Cargo.toml
