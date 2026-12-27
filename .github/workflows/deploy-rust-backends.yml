@@ -46,7 +46,8 @@ jobs:
       - name: 🧪 Test erp-crm-core (with Turso libsql)
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake pkg-config clang libclang-dev
-          cargo test --workspace --manifest-path services/erp-crm-core/Cargo.toml --features erp_server/db-libsql
+          cargo test --workspace --manifest-path services/erp-crm-core/Cargo.toml --features erp_server/db-libsql -- --skip turso::tests::libsql_local_in_memory_roundtrip
+          cargo test --manifest-path services/erp-crm-core/Cargo.toml -p erp_server --features db-libsql -- --exact turso::tests::libsql_local_in_memory_roundtrip
 
       - name: 🧪 Test shell-workspace-core
         run: cargo test --manifest-path services/shell-workspace-core/Cargo.toml
