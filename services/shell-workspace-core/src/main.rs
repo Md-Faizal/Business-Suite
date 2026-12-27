@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::CorsLayer;
+use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
 #[derive(Clone)]
@@ -291,9 +292,14 @@ fn build_router(state: AppState) -> Router {
         .route("/shell/preferences", put(upsert_shell_pref))
         .route("/shell/preferences/:key", get(get_shell_pref));
 
+    let static_dir = std::env::var("SHELL_STATIC_DIR").unwrap_or_else(|_| "/app/public".to_string());
+    let index_file = format!("{static_dir}/index.html");
+    let static_service = ServeDir::new(&static_dir).not_found_service(ServeFile::new(index_file));
+
     Router::new()
         .route("/health", get(health))
         .nest("/api/v1", api)
+        .fallback_service(static_service)
         .layer(CompressionLayer::new())
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
