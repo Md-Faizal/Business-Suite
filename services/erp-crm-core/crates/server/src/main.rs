@@ -4,6 +4,7 @@
 mod auth;
 mod config;
 mod db;
+mod rate_limit;
 mod routes;
 mod seed;
 
@@ -15,13 +16,15 @@ use axum::extract::State;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::routing::get;
 use axum::{Json, Router};
+use axum::http::{header, HeaderValue, Method};
 use config::AppConfig;
 use db::Database;
 use erp_shared_kernel::{ApiEnvelope, DomainEvent, API_VERSION};
+use rate_limit::RateLimiter;
 use serde::Serialize;
 use tokio::sync::broadcast;
 use tower_http::compression::CompressionLayer;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 #[derive(Clone)]
@@ -120,7 +123,29 @@ async fn events_sse(
     Sse::new(ChannelStream(mpsc_rx)).keep_alive(KeepAlive::default())
 }
 
+fn build_cors_layer(origins: &[String]) -> CorsLayer {
+    let allowed: Vec<HeaderValue> = origins
+        .iter()
+        .filter_map(|o| HeaderValue::from_str(o).ok())
+        .collect();
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::list(allowed))
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::ACCEPT])
+        .allow_credentials(true)
+}
+
 fn build_router(state: AppState) -> Router {
+    let auth_limiter = RateLimiter::new(state.config.auth_rpm);
+    let cors_layer = build_cors_layer(&state.config.cors_origins);
+
     let protected_v1 = Router::new()
         .route("/events", get(events_sse))
         .nest("/auth", routes::auth::protected_router())
@@ -142,12 +167,19 @@ fn build_router(state: AppState) -> Router {
             auth::require_auth_if_configured,
         ));
 
+    let rate_limited_auth = Router::new()
+        .nest("/auth", routes::auth::public_router())
+        .nest("/auth/nexus", routes::nexus::router())
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_limiter,
+            rate_limit::middleware,
+        ));
+
     let api_v1 = Router::new()
         .route("/health", get(health))
         .route("/meta", get(meta))
         .route("/openapi.json", get(routes::openapi::openapi_json))
-        .nest("/auth", routes::auth::public_router())
-        .nest("/auth/nexus", routes::nexus::router())
+        .merge(rate_limited_auth)
         .merge(routes::parity::public_router())
         .merge(routes::final_parity::public_router())
         .merge(protected_v1);
@@ -156,7 +188,7 @@ fn build_router(state: AppState) -> Router {
         .route("/health", get(health))
         .nest("/api/v1", api_v1)
         .layer(CompressionLayer::new())
-        .layer(CorsLayer::permissive())
+        .layer(cors_layer)
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
@@ -245,6 +277,11 @@ mod tests {
                 nexus_auth_hub_url: "https://faizal.uk/api/auth".to_string(),
                 nexus_internal_key: None,
                 nexus_app_id: "app_erp_crm_core".to_string(),
+                turso_local_replica_path: None,
+                turso_sync_interval_secs: 10,
+                cors_origins: vec!["https://mac.faizal.uk".to_string(), "https://uca.faizal.uk".to_string()],
+                auth_rpm: 20,
+                webhook_rpm: 60,
             }),
             db,
             events_tx,
@@ -267,6 +304,11 @@ mod tests {
                 nexus_auth_hub_url: "https://faizal.uk/api/auth".to_string(),
                 nexus_internal_key: None,
                 nexus_app_id: "app_erp_crm_core".to_string(),
+                turso_local_replica_path: None,
+                turso_sync_interval_secs: 10,
+                cors_origins: vec!["https://mac.faizal.uk".to_string(), "https://uca.faizal.uk".to_string()],
+                auth_rpm: 20,
+                webhook_rpm: 60,
             }),
             db,
             events_tx,
@@ -706,6 +748,11 @@ mod tests {
                 nexus_auth_hub_url: "https://faizal.uk/api/auth".to_string(),
                 nexus_internal_key: None,
                 nexus_app_id: "app_erp_crm_core".to_string(),
+                turso_local_replica_path: None,
+                turso_sync_interval_secs: 10,
+                cors_origins: vec!["https://mac.faizal.uk".to_string(), "https://uca.faizal.uk".to_string()],
+                auth_rpm: 20,
+                webhook_rpm: 60,
             }),
             db,
             events_tx,
@@ -1034,6 +1081,11 @@ mod tests {
                 nexus_auth_hub_url: "https://faizal.uk/api/auth".to_string(),
                 nexus_internal_key: None,
                 nexus_app_id: "app_erp_crm_core".to_string(),
+                turso_local_replica_path: None,
+                turso_sync_interval_secs: 10,
+                cors_origins: vec!["https://mac.faizal.uk".to_string(), "https://uca.faizal.uk".to_string()],
+                auth_rpm: 20,
+                webhook_rpm: 60,
             }),
             db,
             events_tx,
@@ -1209,5 +1261,65 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(range.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn strict_cors_allows_configured_origin_and_blocks_unknown() {
+        let app = build_router(test_state());
+
+        let allowed = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/health")
+                    .header("origin", "https://mac.faizal.uk")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            allowed
+                .headers()
+                .get("access-control-allow-origin")
+                .and_then(|v| v.to_str().ok()),
+            Some("https://mac.faizal.uk")
+        );
+
+        let blocked = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/health")
+                    .header("origin", "https://evil.example.com")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert!(blocked.headers().get("access-control-allow-origin").is_none());
+    }
+
+    #[tokio::test]
+    async fn auth_rate_limiter_returns_429_when_exceeded() {
+        let mut state = test_state();
+        let mut cfg = (*state.config).clone();
+        cfg.auth_rpm = 2;
+        state.config = Arc::new(cfg);
+        let app = build_router(state);
+
+        for expected in [StatusCode::OK, StatusCode::OK, StatusCode::TOO_MANY_REQUESTS] {
+            let resp = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri("/api/v1/auth/nexus/status")
+                        .header("x-real-ip", "203.0.113.10")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(resp.status(), expected);
+        }
     }
 }

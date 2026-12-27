@@ -18,6 +18,16 @@ pub struct AppConfig {
     pub nexus_internal_key: Option<String>,
     /// App identifier sent to Nexus Central Auth.
     pub nexus_app_id: String,
+    /// Optional local replica path for Turso embedded replica sync (`TURSO_LOCAL_REPLICA_PATH`).
+    pub turso_local_replica_path: Option<String>,
+    /// Sync interval in seconds for Turso embedded replicas (`TURSO_SYNC_INTERVAL_SECS`).
+    pub turso_sync_interval_secs: u64,
+    /// Explicit CORS allowed origins (`ERP_CORS_ORIGINS`, comma-separated).
+    pub cors_origins: Vec<String>,
+    /// Per-IP requests per minute allowed on `/api/v1/auth/*` (`ERP_AUTH_RPM`).
+    pub auth_rpm: u32,
+    /// Per-IP requests per minute allowed on `/api/v1/billing/webhooks/*` (`ERP_WEBHOOK_RPM`).
+    pub webhook_rpm: u32,
 }
 
 impl AppConfig {
@@ -55,6 +65,32 @@ impl AppConfig {
         let nexus_app_id = env::var("NEXUS_APP_ID")
             .unwrap_or_else(|_| "app_erp_crm_core".to_string());
 
+        let turso_local_replica_path = env::var("TURSO_LOCAL_REPLICA_PATH")
+            .ok()
+            .filter(|s| !s.trim().is_empty());
+        let turso_sync_interval_secs = env::var("TURSO_SYNC_INTERVAL_SECS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(10);
+
+        let default_origins = "https://mac.faizal.uk,https://uca.faizal.uk,http://localhost:5173,http://127.0.0.1:5173";
+        let cors_origins = env::var("ERP_CORS_ORIGINS")
+            .unwrap_or_else(|_| default_origins.to_string())
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+            .collect();
+
+        let auth_rpm = env::var("ERP_AUTH_RPM")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(20);
+        let webhook_rpm = env::var("ERP_WEBHOOK_RPM")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(60);
+
         Ok(Self {
             host,
             port,
@@ -65,6 +101,11 @@ impl AppConfig {
             nexus_auth_hub_url,
             nexus_internal_key,
             nexus_app_id,
+            turso_local_replica_path,
+            turso_sync_interval_secs,
+            cors_origins,
+            auth_rpm,
+            webhook_rpm,
         })
     }
 }
