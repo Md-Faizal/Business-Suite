@@ -86,7 +86,6 @@ jobs:
           tags: |
             ghcr.io/md-faizal/erp-crm-core:latest
             ghcr.io/md-faizal/erp-crm-core:${{ github.sha }}
-            ghcr.io/md-faizal/macos-server:latest
           cache-from: type=gha,scope=erp-crm-core
           cache-to: type=gha,mode=max,scope=erp-crm-core
 
@@ -99,7 +98,6 @@ jobs:
           tags: |
             ghcr.io/md-faizal/macos-shell:latest
             ghcr.io/md-faizal/macos-shell:${{ github.sha }}
-            ghcr.io/md-faizal/shell-workspace-core:latest
           cache-from: type=gha,scope=macos-shell
           cache-to: type=gha,mode=max,scope=macos-shell
 
@@ -112,7 +110,6 @@ jobs:
           tags: |
             ghcr.io/md-faizal/customer-portal:latest
             ghcr.io/md-faizal/customer-portal:${{ github.sha }}
-            ghcr.io/md-faizal/portal-gateway:latest
           cache-from: type=gha,scope=customer-portal
           cache-to: type=gha,mode=max,scope=customer-portal
 
