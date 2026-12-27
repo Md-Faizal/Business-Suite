@@ -52,7 +52,7 @@ jobs:
       - name: 🧪 Test shell-workspace-core
         run: cargo test --manifest-path services/shell-workspace-core/Cargo.toml
 
-      - name: 🧪 Test portal-gateway
+      - name: 🧪 Test customer-portal
         run: cargo test --manifest-path services/portal-gateway/Cargo.toml
 
       - name: 🕸️ Build Offline WASM Core Artifact
@@ -103,17 +103,18 @@ jobs:
           cache-from: type=gha,scope=macos-shell
           cache-to: type=gha,mode=max,scope=macos-shell
 
-      - name: 🐳 Build & Push portal-gateway
+      - name: 🐳 Build & Push customer-portal
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./services/portal-gateway/Dockerfile
           push: true
           tags: |
+            ghcr.io/md-faizal/customer-portal:latest
+            ghcr.io/md-faizal/customer-portal:${{ github.sha }}
             ghcr.io/md-faizal/portal-gateway:latest
-            ghcr.io/md-faizal/portal-gateway:${{ github.sha }}
-          cache-from: type=gha,scope=portal-gateway
-          cache-to: type=gha,mode=max,scope=portal-gateway
+          cache-from: type=gha,scope=customer-portal
+          cache-to: type=gha,mode=max,scope=customer-portal
 
   nexus-store-rollout:
     name: 📦 Nexus Store Fleet Rollout (All Nodes)
@@ -189,15 +190,15 @@ jobs:
             set -euo pipefail
             cd '${APP_DIR}'
             echo '${GHCR_TOKEN}' | docker login ghcr.io -u '${GHCR_ACTOR}' --password-stdin
-            docker compose pull erp-crm-blue macos-shell-blue portal-gateway-blue
+            docker compose pull erp-crm-blue macos-shell-blue customer-portal-blue
             if [ -f .env ] && grep -q '^ERP_JWT_SECRET=.' .env; then
-              docker compose up -d erp-crm-blue macos-shell-blue portal-gateway-blue
+              docker compose up -d erp-crm-blue macos-shell-blue customer-portal-blue
               for i in \$(seq 1 20); do
                 curl -fsS http://127.0.0.1:4101/api/v1/health && curl -fsS http://127.0.0.1:4201/api/v1/health && curl -fsS http://127.0.0.1:3005/health && break
                 sleep 1
               done
-              echo '✅ ${{ matrix.vm.name }} updated to latest GHCR Rust images (erp-crm, macos-shell, portal-gateway)'
+              echo '✅ ${{ matrix.vm.name }} updated to latest GHCR Rust images (erp-crm, macos-shell, customer-portal)'
             else
-              echo '⚠️ Images pulled on ${{ matrix.vm.name }}. Add ERP_JWT_SECRET to ${APP_DIR}/.env then run: docker compose up -d erp-crm-blue macos-shell-blue portal-gateway-blue'
+              echo '⚠️ Images pulled on ${{ matrix.vm.name }}. Add ERP_JWT_SECRET to ${APP_DIR}/.env then run: docker compose up -d erp-crm-blue macos-shell-blue customer-portal-blue'
             fi
           "

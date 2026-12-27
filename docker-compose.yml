@@ -93,9 +93,9 @@ services:
       timeout: 3s
       retries: 5
 
-  portal-gateway-blue:
-    image: ${PORTAL_GATEWAY_IMAGE:-ghcr.io/md-faizal/portal-gateway:latest}
-    container_name: portal-gateway-blue
+  customer-portal-blue:
+    image: ${CUSTOMER_PORTAL_IMAGE:-ghcr.io/md-faizal/customer-portal:latest}
+    container_name: customer-portal-blue
     restart: unless-stopped
     ports:
       - "127.0.0.1:3005:3005"
