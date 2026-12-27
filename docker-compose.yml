@@ -66,16 +66,17 @@ services:
       timeout: 3s
       retries: 5
 
-  shell-workspace-blue:
-    image: ${SHELL_WORKSPACE_IMAGE:-ghcr.io/md-faizal/shell-workspace-core:latest}
-    container_name: shell-workspace-blue
+  macos-shell-blue:
+    image: ${MACOS_SHELL_IMAGE:-ghcr.io/md-faizal/macos-shell:latest}
+    container_name: macos-shell-blue
     restart: unless-stopped
     ports:
       - "127.0.0.1:4201:4200"
     environment:
       - SHELL_HOST=0.0.0.0
       - SHELL_PORT=4200
-      - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/shell_workspace.db}
+      - SHELL_STATIC_DIR=/app/public
+      - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/macos_shell.db}
     volumes:
       - ./database:/app/database
       - ./logs:/app/logs
