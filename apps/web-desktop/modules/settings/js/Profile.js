@@ -114,7 +114,7 @@ export class ProfileComponent {
     async fetchStatus() {
         try {
             const [statusRes, devicesRes, verifyRes, profileRes] = await Promise.all([
-                fetch('/api/auth/status'),
+                fetch('/api/v1/auth/nexus/status'),
                 fetch('/api/auth/devices'),
                 fetch('/api/auth/verify'),
                 fetch('/api/profile')

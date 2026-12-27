@@ -109,7 +109,7 @@ class LogoDisplay {
       altText: options.altText || 'Logo',
       onClick: options.onClick || (async () => {
         try {
-          await fetch('/api/auth/logout', { method: 'POST' });
+          await fetch('https://faizal.uk/api/auth/logout', { method: 'POST', credentials: 'include' });
         } finally {
           window.location.href = './index.html';
         }

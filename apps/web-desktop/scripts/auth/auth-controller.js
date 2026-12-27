@@ -369,9 +369,11 @@ export class AuthController {
 
   async checkSecurityStatus() {
     try {
-      const res = await fetch('/api/auth/status');
-      const data = await res.json();
-      this.passwordProtectionEnabled = data.passwordSet === true;
+      const res = await fetch('/api/v1/auth/nexus/status');
+      if (!res.ok) return;
+      const payload = await res.json();
+      const data = payload?.data || payload || {};
+      this.passwordProtectionEnabled = data.passwordSet === true || data.auth_provider === 'nexus-central-auth';
 
       const passwordSection = document.getElementById('passwordProtectionSection');
       const noPasswordSection = document.getElementById('noPasswordSection');
@@ -582,7 +584,7 @@ export class AuthController {
 
   async loadAuthenticatedProfile() {
     try {
-      const response = await fetch('/api/profile');
+      const response = await fetch('https://faizal.uk/api/auth/me', { credentials: 'include' });
       if (!response.ok) return null;
       const data = await response.json();
       return data.profile || null;
@@ -612,7 +614,7 @@ export class AuthController {
     const { deviceName, deviceType, clientType } = await this.getDeviceInfo();
 
     try {
-      const response = await fetch('/api/auth/login', {
+      const response = await fetch('https://faizal.uk/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier, password, deviceName, deviceType, clientType })
@@ -1153,6 +1155,7 @@ export class AuthController {
   }
 
   base64UrlToBytes(value) {
+    if (!value || typeof value !== 'string') return new Uint8Array(0);
     const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((value.length + 3) % 4);
     return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
   }
@@ -1213,8 +1216,9 @@ export class AuthController {
       const isAvailable = await PublicKeyCredential.isConditionalMediationAvailable();
       if (!isAvailable) return;
 
-      const optionsRes = await fetch('/api/auth/webauthn/authentication-options');
-      if (!optionsRes.ok) return;
+      const optionsRes = await fetch('https://faizal.uk/api/auth/webauthn/authentication-options');
+      const optionsCt = optionsRes.headers.get('content-type') || '';
+      if (!optionsRes.ok || !optionsCt.includes('application/json')) return;
       const optionsData = await optionsRes.json();
       const challengeKey = optionsData.challengeKey;
       const options = this.prepareAuthenticationOptions(optionsData);
@@ -1230,7 +1234,7 @@ export class AuthController {
 
       if (assertion) {
         const { deviceName, deviceType, clientType } = await this.getDeviceInfo();
-        const response = await fetch('/api/auth/webauthn/authentication-verify', {
+        const response = await fetch('https://faizal.uk/api/auth/webauthn/authentication-verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1291,7 +1295,7 @@ export class AuthController {
     this.touchIdRegistrationInFlight = true;
 
     try {
-      const authRes = await fetch('/api/auth/login', {
+      const authRes = await fetch('https://faizal.uk/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: this.loginIdentifierInput?.value.trim(), password })
@@ -1308,7 +1312,7 @@ export class AuthController {
         return;
       }
 
-      const optionsRes = await fetch('/api/auth/webauthn/registration-options');
+      const optionsRes = await fetch('https://faizal.uk/api/auth/webauthn/registration-options');
       if (!optionsRes.ok) throw new Error('Unable to prepare Passkey setup');
       const options = this.prepareRegistrationOptions(await optionsRes.json());
       const credential = await navigator.credentials.create({
@@ -1323,7 +1327,7 @@ export class AuthController {
                              navigator.userAgent.includes('iPhone') ? 'iCloud Keychain (iPhone)' :
                              navigator.userAgent.includes('Android') ? 'Android Passkey' : (deviceName || 'Passkey');
 
-        const verifyRes = await fetch('/api/auth/webauthn/registration-verify', {
+        const verifyRes = await fetch('https://faizal.uk/api/auth/webauthn/registration-verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1361,8 +1365,8 @@ export class AuthController {
 
       const identifier = autoIdentifier || localStorage.getItem('macos_user_identifier') || this.loginIdentifierInput?.value?.trim() || null;
       const url = identifier
-        ? `/api/auth/webauthn/authentication-options?identifier=${encodeURIComponent(identifier)}`
-        : '/api/auth/webauthn/authentication-options';
+        ? `https://faizal.uk/api/auth/webauthn/authentication-options?identifier=${encodeURIComponent(identifier)}`
+        : 'https://faizal.uk/api/auth/webauthn/authentication-options';
 
       const optionsRes = await fetch(url);
       if (!optionsRes.ok) throw new Error('Passkey sign-in is not configured');
@@ -1376,7 +1380,7 @@ export class AuthController {
 
       if (assertion) {
         const { deviceName, deviceType, clientType } = await this.getDeviceInfo();
-        const response = await fetch('/api/auth/webauthn/authentication-verify', {
+        const response = await fetch('https://faizal.uk/api/auth/webauthn/authentication-verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1424,8 +1428,10 @@ export class AuthController {
     }
     try {
       const configResponse = await fetch('/api/auth/google/config');
+      const configCt = configResponse.headers.get('content-type') || '';
+      if (!configResponse.ok || !configCt.includes('application/json')) return;
       const config = await configResponse.json();
-      if (!configResponse.ok) return;
+      if (!config?.clientId) return;
 
       window.google.accounts.id.initialize({
         client_id: config.clientId,
@@ -1620,7 +1626,7 @@ export class AuthController {
 
           if (isRecoveryKey) {
             // Verify recovery key via auth endpoint
-            const recRes = await fetch('/api/auth/login', {
+            const recRes = await fetch('https://faizal.uk/api/auth/login', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ identifier, password: answer })
@@ -1784,7 +1790,7 @@ export class AuthController {
       }
       sessionStorage.removeItem('macos_session_active');
       if (this.profileMenu) this.profileMenu.classList.remove('active');
-      try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+      try { await fetch('https://faizal.uk/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch (e) {}
       await this.syncProfile();
       this.updateLoginHint();
     });
@@ -1926,7 +1932,7 @@ export class AuthController {
     let deviceType = isPWA ? 'Mobile (PWA)' : (/Mobi|Android/i.test(userAgent) ? 'Mobile' : 'Desktop');
 
     try {
-      const res = await fetch('/api/system/info');
+      const res = await fetch('/api/v1/meta');
       if (res.ok) {
         const data = await res.json();
         const clientPlatform = (navigator.userAgentData?.platform || navigator.platform || '').toLowerCase();

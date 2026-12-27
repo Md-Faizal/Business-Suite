@@ -25,6 +25,36 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/status", get(nexus_status))
         .route("/login", post(nexus_login))
+        .route("/logout", post(nexus_logout))
+        .route("/google/config", get(google_config_stub))
+        .route(
+            "/webauthn/authentication-options",
+            get(webauthn_options_stub),
+        )
+}
+
+async fn nexus_logout() -> Response {
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({ "logged_out": true }))),
+    )
+        .into_response()
+}
+
+async fn google_config_stub() -> Response {
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "success": true, "enabled": false, "clientId": null })),
+    )
+        .into_response()
+}
+
+async fn webauthn_options_stub() -> Response {
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "success": true, "enabled": false, "options": null })),
+    )
+        .into_response()
 }
 
 async fn nexus_status(State(state): State<AppState>) -> Response {
