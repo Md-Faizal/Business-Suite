@@ -15,7 +15,7 @@ services:
       - ERP_HOST=0.0.0.0
       - ERP_PORT=4100
       - TURSO_DATABASE_URL=${TURSO_DATABASE_URL:-file:/app/database/erp_core.db}
-      - ERP_JWT_SECRET=${ERP_JWT_SECRET:?ERP_JWT_SECRET is required}
+      - ERP_JWT_SECRET=${ERP_JWT_SECRET:-}
       - NEXUS_AUTH_HUB_URL=${NEXUS_AUTH_HUB_URL:-https://faizal.uk/api/auth}
       - NEXUS_INTERNAL_KEY=${NEXUS_INTERNAL_KEY:-}
       - ERP_AUTO_SEED=${ERP_AUTO_SEED:-true}
@@ -46,7 +46,7 @@ services:
       - ERP_HOST=0.0.0.0
       - ERP_PORT=4100
       - TURSO_DATABASE_URL=${TURSO_DATABASE_URL:-file:/app/database/erp_core.db}
-      - ERP_JWT_SECRET=${ERP_JWT_SECRET:?ERP_JWT_SECRET is required}
+      - ERP_JWT_SECRET=${ERP_JWT_SECRET:-}
       - NEXUS_AUTH_HUB_URL=${NEXUS_AUTH_HUB_URL:-https://faizal.uk/api/auth}
       - NEXUS_INTERNAL_KEY=${NEXUS_INTERNAL_KEY:-}
       - ERP_AUTO_SEED=${ERP_AUTO_SEED:-true}
