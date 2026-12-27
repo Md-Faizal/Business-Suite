@@ -1,5 +1,5 @@
 # Minimal multi-stage image for shell-workspace-core (notes, calendar, reminders, desktop state)
-FROM rust:1.85-slim-bookworm AS builder
+FROM rust:1-slim-bookworm AS builder
 WORKDIR /src
 COPY services/shell-workspace-core ./services/shell-workspace-core
 RUN cargo build --release --manifest-path services/shell-workspace-core/Cargo.toml --bin shell-workspace-server

@@ -1,6 +1,6 @@
 # Root production image: Headless Rust ERP + CRM Modular Monolith (`erp-crm-core`)
 # Replaces the legacy Node.js backend image.
-FROM rust:1.85-slim-bookworm AS builder
+FROM rust:1-slim-bookworm AS builder
 
 WORKDIR /src
 COPY packages/suite-core ./packages/suite-core

@@ -1,5 +1,5 @@
 # Multi-stage minimal production image for the headless ERP+CRM Rust backend
-FROM rust:1.85-slim-bookworm AS builder
+FROM rust:1-slim-bookworm AS builder
 
 WORKDIR /src
 COPY packages/suite-core ./packages/suite-core
