@@ -1,79 +1,93 @@
-name: macos-stack
+name: macos-rust-stack
 
-# Base configuration shared across all container instances
-x-macos-base: &macos-base
-  image: ${MACOS_SERVER_IMAGE:-ghcr.io/md-faizal/macos-server:latest}
-  restart: unless-stopped
-  command: ["sh", "infra/scripts/start-container.sh"]
-  environment:
-    - NODE_ENV=production
-    - HOST=0.0.0.0
-    - NODE_OPTIONS=--max-old-space-size=96
-    - PORTAL_STATIC_DIR=/app/apps/customer-portal/dist
-  env_file:
-    - .env
-  volumes:
-    - ./database:/app/database
-    - ./database-litefs:/app/database-litefs:rshared
-    - ./CloudStorage:/app/CloudStorage
-    - ./Wallpapers:/app/Wallpapers
-    - ./storage:/app/storage
-    - ./services/api/uploads:/app/services/api/uploads
-    - ./services/api:/app/services/api
-    - ./apps/web-desktop:/app/apps/web-desktop
-    - ./dist:/app/dist
-    - ./tools:/app/tools
-    # Zentra Analytics Dashboard built SPA (erp.faizal.uk)
-    # Built on CI, rsync'd to VM — no Docker restart needed for Zentra frontend changes
-    - ./apps/zentra/dist:/app/apps/zentra/dist
-    - ./bin:/app/bin
-    - ./apps/customer-portal/dist:/app/apps/customer-portal/dist
-    - ./infra/scripts:/app/infra/scripts
-    - ./logs:/app/logs
-  mem_limit: ${MACOS_MEM_LIMIT:-128m}
-  memswap_limit: ${MACOS_MEM_LIMIT:-128m}
-  cpus: ${MACOS_CPUS:-0.5}
-  logging:
-    driver: "json-file"
-    options:
-      max-size: "10m"
-      max-file: "3"
-  healthcheck:
-    test: ["CMD", "sh", "-c", "curl -f http://127.0.0.1:3001/health && curl -f http://127.0.0.1:3005/health"]
-    interval: 10s
-    timeout: 5s
-    retries: 5
-    start_period: 120s
+# Multi-VM GHCR-based Rust backend stack (replaces legacy Node.js macos-server containers).
+# Pulls pre-built images from GitHub Container Registry for fast, low-RAM deploys on my-mac, cos, and pro.
 
 services:
-  # Blue Instance (Listens on port 3001)
-  macos-server-blue:
-    <<: *macos-base
-    container_name: macos-server-blue
+  erp-crm-blue:
+    image: ${ERP_CRM_IMAGE:-ghcr.io/md-faizal/erp-crm-core:latest}
+    container_name: erp-crm-blue
+    restart: unless-stopped
     ports:
-      - "127.0.0.1:3001:3001"
-      - "127.0.0.1:3005:3005"
+      - "127.0.0.1:4101:4100"
     environment:
       - NODE_ENV=production
-      - PORT=3001
-      - PORTAL_PORT=3005
-      - HOST=0.0.0.0
-      - DOCKER_SLOT=blue
-      - NODE_OPTIONS=--max-old-space-size=96
-      - PORTAL_STATIC_DIR=/app/apps/customer-portal/dist
+      - ERP_HOST=0.0.0.0
+      - ERP_PORT=4100
+      - TURSO_DATABASE_URL=${TURSO_DATABASE_URL:-file:/app/database/erp_core.db}
+      - ERP_JWT_SECRET=${ERP_JWT_SECRET:?ERP_JWT_SECRET is required}
+      - NEXUS_AUTH_HUB_URL=${NEXUS_AUTH_HUB_URL:-https://faizal.uk/api/auth}
+      - NEXUS_INTERNAL_KEY=${NEXUS_INTERNAL_KEY:-}
+      - ERP_AUTO_SEED=${ERP_AUTO_SEED:-true}
+    volumes:
+      - ./database:/app/database
+      - ./logs:/app/logs
+    mem_limit: ${ERP_MEM_LIMIT:-64m}
+    cpus: ${ERP_CPUS:-0.5}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4100/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
-  # Green Instance (Listens on port 3004)
-  macos-server-green:
-    <<: *macos-base
-    container_name: macos-server-green
+  erp-crm-green:
+    image: ${ERP_CRM_IMAGE:-ghcr.io/md-faizal/erp-crm-core:latest}
+    container_name: erp-crm-green
+    restart: unless-stopped
     ports:
-      - "127.0.0.1:3004:3001"
-      - "127.0.0.1:3006:3005"
+      - "127.0.0.1:4102:4100"
     environment:
       - NODE_ENV=production
-      - PORT=3001
-      - PORTAL_PORT=3005
-      - HOST=0.0.0.0
-      - DOCKER_SLOT=green
-      - NODE_OPTIONS=--max-old-space-size=96
-      - PORTAL_STATIC_DIR=/app/apps/customer-portal/dist
+      - ERP_HOST=0.0.0.0
+      - ERP_PORT=4100
+      - TURSO_DATABASE_URL=${TURSO_DATABASE_URL:-file:/app/database/erp_core.db}
+      - ERP_JWT_SECRET=${ERP_JWT_SECRET:?ERP_JWT_SECRET is required}
+      - NEXUS_AUTH_HUB_URL=${NEXUS_AUTH_HUB_URL:-https://faizal.uk/api/auth}
+      - NEXUS_INTERNAL_KEY=${NEXUS_INTERNAL_KEY:-}
+      - ERP_AUTO_SEED=${ERP_AUTO_SEED:-true}
+    volumes:
+      - ./database:/app/database
+      - ./logs:/app/logs
+    mem_limit: ${ERP_MEM_LIMIT:-64m}
+    cpus: ${ERP_CPUS:-0.5}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4100/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  shell-workspace-blue:
+    image: ${SHELL_WORKSPACE_IMAGE:-ghcr.io/md-faizal/shell-workspace-core:latest}
+    container_name: shell-workspace-blue
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4201:4200"
+    environment:
+      - SHELL_HOST=0.0.0.0
+      - SHELL_PORT=4200
+      - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/shell_workspace.db}
+    volumes:
+      - ./database:/app/database
+      - ./logs:/app/logs
+    mem_limit: ${SHELL_MEM_LIMIT:-48m}
+    cpus: ${SHELL_CPUS:-0.25}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4200/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5

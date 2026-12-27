@@ -1,105 +1,28 @@
-# ==========================================================
-# STAGE 1: Build Frontend Assets & Native Backend Dependencies
-# ==========================================================
-FROM node:22-bookworm-slim AS builder
+# Root production image: Headless Rust ERP + CRM Modular Monolith (`erp-crm-core`)
+# Replaces the legacy Node.js backend image.
+FROM rust:1.85-slim-bookworm AS builder
 
+WORKDIR /src
+COPY packages/suite-core ./packages/suite-core
+COPY services/erp-crm-core ./services/erp-crm-core
+
+RUN cargo build --release --manifest-path services/erp-crm-core/Cargo.toml --bin erp-crm-server
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
-# Install native build tools required for better-sqlite3 compilation
-RUN (grep -q "nameserver 8.8.8.8" /etc/resolv.conf 2>/dev/null || printf 'nameserver 8.8.8.8\nnameserver 1.1.1.1\nnameserver 1.0.0.1\n' >> /etc/resolv.conf || true) \
-    && printf '%s\n' \
-       'Acquire::Retries "3";' \
-       'Acquire::http::Timeout "10";' \
-       'Acquire::https::Timeout "10";' \
-       'Acquire::ForceIPv4 "true";' \
-       > /etc/apt/apt.conf.d/80-retries \
-    && ( \
-       apt-get update -o Acquire::http::Timeout=10 && apt-get install -y --no-install-recommends python3 make g++ \
-       || echo "Warning: Native build tools installation skipped or timed out, continuing..." \
-    ) \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy package manifests first for optimal Docker layer caching
-COPY package*.json ./
-
-# Skip Puppeteer browser binary download to keep image slim and avoid extraction errors
-ENV PUPPETEER_SKIP_DOWNLOAD=true
-
-# Install all dependencies (including devDependencies for Vite build)
-RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000 \
-    || (echo "Retrying npm ci..." && sleep 5 && npm ci --fetch-retries=5)
-
-# Copy frontend & source code needed for Vite build
-COPY vite.config.js ./
-COPY apps/web-desktop/ ./apps/web-desktop/
-COPY services/api/ ./services/api/
-
-# Build static distribution bundles into dist/
-RUN npm run build
-
-# Prune devDependencies and remove heavyweight unnecessary test/coverage folders
-RUN npm prune --omit=dev \
-    && node -e "require.resolve('pdf-parse')" \
-    && (rm -rf node_modules/fluent-ffmpeg/coverage node_modules/**/test node_modules/**/tests 2>/dev/null || true)
-
-
-# ==========================================================
-# STAGE 2: Lightweight Production Runtime
-# ==========================================================
-FROM node:22-bookworm-slim AS runner
-
-WORKDIR /app
-
-# Install dumb-init for proper PID 1 signal forwarding and zombie reaping,
-# curl for health checks, and python3 + pip for invoice/credit-note PDF generation
-RUN (grep -q "nameserver 8.8.8.8" /etc/resolv.conf 2>/dev/null || printf 'nameserver 8.8.8.8\nnameserver 1.1.1.1\nnameserver 1.0.0.1\n' >> /etc/resolv.conf || true) \
-    && printf '%s\n' \
-       'Acquire::Retries "3";' \
-       'Acquire::http::Timeout "10";' \
-       'Acquire::https::Timeout "10";' \
-       'Acquire::ForceIPv4 "true";' \
-       > /etc/apt/apt.conf.d/80-retries \
-    && ( \
-       apt-get update -o Acquire::http::Timeout=10 && apt-get install -y --no-install-recommends dumb-init curl python3 python3-pip \
-       || echo "Warning: Optional runtime packages installation skipped or timed out, continuing..." \
-    ) \
-    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /src/services/erp-crm-core/target/release/erp-crm-server /usr/local/bin/erp-crm-server
 
 ENV NODE_ENV=production \
-    PORT=3001 \
-    HOST=0.0.0.0 \
-    NODE_OPTIONS="--max-old-space-size=512"
+    ERP_HOST=0.0.0.0 \
+    ERP_PORT=4100 \
+    TURSO_DATABASE_URL=file:/app/database/erp_core.db
 
-# Install Python dependencies required for PDF generation (invoice, payment/credit notes, etc.)
-COPY tools/python/requirements.txt /tmp/requirements.txt
-RUN (pip3 install --no-cache-dir --break-system-packages -r /tmp/requirements.txt 2>/dev/null || echo "Warning: pip install skipped or timed out, continuing...") \
-    && rm -f /tmp/requirements.txt
+VOLUME ["/app/database"]
+EXPOSE 4100
 
-# Create required mount point directories before copying app files
-RUN mkdir -p database database/backups CloudStorage Wallpapers services/api/uploads logs \
-    storage/wallpapers/builtin storage/wallpapers/marketplace storage/wallpapers/custom storage/temp_uploads storage/android-updates/archive tools \
-    && chown -R node:node /app \
-    && chmod -R 777 storage logs services/api/uploads CloudStorage Wallpapers 2>/dev/null || true
+HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
+  CMD curl -fsS http://127.0.0.1:4100/health || exit 1
 
-# Copy files directly with node:node ownership to prevent layer duplication and save disk space
-COPY --chown=node:node --from=builder /app/node_modules ./node_modules
-COPY --chown=node:node --from=builder /app/dist ./dist
-COPY --chown=node:node infra/scripts/start-container.sh ./infra/scripts/start-container.sh
-COPY --chown=node:node package.json ./
-COPY --chown=node:node services/api/ ./services/api/
-COPY --chown=node:node apps/web-desktop/ ./apps/web-desktop/
-COPY --chown=node:node tools/ ./tools/
-
-RUN chmod +x ./infra/scripts/start-container.sh ./bin/portal-gateway 2>/dev/null || true
-
-# Switch to non-root user for security
-USER node
-
-# Health check against unified /health endpoint (Node + Rust Portal Gateway)
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD curl -f http://127.0.0.1:${PORT}/health && curl -f http://127.0.0.1:${PORTAL_PORT:-3005}/health || exit 1
-
-EXPOSE 3001 3005
-
-ENTRYPOINT ["sh", "-c", "if [ -x /usr/bin/dumb-init ]; then exec /usr/bin/dumb-init -- \"$@\"; else exec \"$@\"; fi", "--"]
-CMD ["sh", "infra/scripts/start-container.sh"]
+CMD ["erp-crm-server"]

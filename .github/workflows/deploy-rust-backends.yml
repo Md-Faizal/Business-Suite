@@ -1,0 +1,137 @@
+name: 🦀 Deploy — Rust Backends (GHCR Multi-VM)
+
+# Builds & pushes both Rust backend images to GHCR and deploys across all 3 VMs:
+#   • VM1 (my-mac): SSH_HOST / SSH_USER / SSH_KEY
+#   • VM2 (cos):    SSH_HOST_VM2 / SSH_USER_VM2 / SSH_KEY_VM2
+#   • VM3 (pro):    SSH_HOST_VM3 / SSH_USER_VM3 / SSH_KEY_VM3
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'services/erp-crm-core/**'
+      - 'services/shell-workspace-core/**'
+      - 'packages/suite-core/**'
+      - 'Dockerfile'
+      - 'docker-compose.yml'
+      - '.github/workflows/deploy-rust-backends.yml'
+
+  workflow_dispatch:
+    inputs:
+      skip_deploy:
+        description: 'Build & push GHCR images only (skip VM SSH deploy)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: rust-backends-ghcr-deploy
+  cancel-in-progress: false
+
+jobs:
+  test-and-publish-ghcr:
+    name: 🧪 Test & Push GHCR Images
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 🦀 Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 🧪 Test erp-crm-core
+        run: cargo test --workspace --manifest-path services/erp-crm-core/Cargo.toml
+
+      - name: 🧪 Test shell-workspace-core
+        run: cargo test --manifest-path services/shell-workspace-core/Cargo.toml
+
+      - name: 🐳 Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 🐳 Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 🐳 Build & Push erp-crm-core
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./services/erp-crm-core/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/md-faizal/erp-crm-core:latest
+            ghcr.io/md-faizal/erp-crm-core:${{ github.sha }}
+            ghcr.io/md-faizal/macos-server:latest
+          cache-from: type=gha,scope=erp-crm-core
+          cache-to: type=gha,mode=max,scope=erp-crm-core
+
+      - name: 🐳 Build & Push shell-workspace-core
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./services/shell-workspace-core/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/md-faizal/shell-workspace-core:latest
+            ghcr.io/md-faizal/shell-workspace-core:${{ github.sha }}
+          cache-from: type=gha,scope=shell-workspace-core
+          cache-to: type=gha,mode=max,scope=shell-workspace-core
+
+  deploy-vms:
+    name: 🚀 Rollout to ${{ matrix.vm.name }}
+    needs: [test-and-publish-ghcr]
+    if: ${{ !inputs.skip_deploy }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        vm:
+          - { name: 'my-mac (VM1)', host_secret: 'SSH_HOST', user_secret: 'SSH_USER', key_secret: 'SSH_KEY' }
+          - { name: 'cos (VM2)',    host_secret: 'SSH_HOST_VM2', user_secret: 'SSH_USER_VM2', key_secret: 'SSH_KEY_VM2' }
+          - { name: 'pro (VM3)',    host_secret: 'SSH_HOST_VM3', user_secret: 'SSH_USER_VM3', key_secret: 'SSH_KEY_VM3' }
+    steps:
+      - name: 📥 Checkout compose file
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            docker-compose.yml
+            services/erp-crm-core/deploy
+
+      - name: Deploy GHCR Rust stack to ${{ matrix.vm.name }}
+        env:
+          TARGET_HOST: ${{ secrets[matrix.vm.host_secret] }}
+          TARGET_USER: ${{ secrets[matrix.vm.user_secret] }}
+          TARGET_KEY:  ${{ secrets[matrix.vm.key_secret] }}
+          GHCR_ACTOR:  ${{ github.actor }}
+          GHCR_TOKEN:  ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$TARGET_HOST" ] || [ -z "$TARGET_USER" ] || [ -z "$TARGET_KEY" ]; then
+            echo "SKIP: Secrets for ${{ matrix.vm.name }} are not configured."
+            exit 0
+          fi
+
+          mkdir -p ~/.ssh
+          echo "$TARGET_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          # Sync root docker-compose.yml and deploy helper
+          APP_DIR="/home/${TARGET_USER}/macos-app"
+          scp -i ~/.ssh/id_deploy docker-compose.yml "${TARGET_USER}@${TARGET_HOST}:${APP_DIR}/docker-compose.yml"
+
+          ssh -i ~/.ssh/id_deploy "${TARGET_USER}@${TARGET_HOST}" "
+            set -euo pipefail
+            cd '${APP_DIR}'
+            echo '${GHCR_TOKEN}' | docker login ghcr.io -u '${GHCR_ACTOR}' --password-stdin
+            docker compose pull erp-crm-blue shell-workspace-blue
+            docker compose up -d erp-crm-blue shell-workspace-blue
+            curl -fsS http://127.0.0.1:4101/api/v1/health
+            curl -fsS http://127.0.0.1:4201/api/v1/health
+            echo '✅ ${{ matrix.vm.name }} updated to latest GHCR Rust images'
+          "
