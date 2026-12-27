@@ -139,7 +139,13 @@ jobs:
           fi
 
           mkdir -p ~/.ssh
-          echo "$TARGET_KEY" > ~/.ssh/id_deploy
+          if echo "$TARGET_KEY" | grep -q "^LS0t"; then
+            echo "$TARGET_KEY" | base64 -d > ~/.ssh/id_deploy
+          elif echo "$TARGET_KEY" | grep -q "BEGIN"; then
+            echo "$TARGET_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          else
+            echo "$TARGET_KEY" | base64 -d > ~/.ssh/id_deploy 2>/dev/null || echo "$TARGET_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          fi
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
