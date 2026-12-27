@@ -1,4 +1,4 @@
-name: 🦀 Deploy — ERP + CRM API
+name: 🦀 [BACKEND] ERP + CRM API (erp-crm-core)
 
 on:
   push:

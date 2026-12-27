@@ -1,4 +1,4 @@
-name: 🖥️ Deploy — MacOS Shell (Frontend + Backend)
+name: 🖥️ [FRONTEND + BACKEND] MacOS Shell (macos-shell)
 
 on:
   push:

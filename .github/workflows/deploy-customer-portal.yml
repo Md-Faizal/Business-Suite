@@ -1,4 +1,4 @@
-name: 🌐 Deploy — Customer Portal
+name: 🌐 [FRONTEND + BACKEND] Customer Portal (customer-portal)
 
 on:
   push:
