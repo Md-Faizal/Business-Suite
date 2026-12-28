@@ -21,6 +21,15 @@ export default defineConfig(({ mode }) => {
             if (entry.isFile() && /\.test\.(m?js|cjs)$/.test(entry.name)) continue;
             cpSync(resolve(srcDir, entry.name), resolve(destDir, entry.name), { recursive: true });
           }
+          // Copy classic (non-module) billing scripts that Vite does not bundle
+          const billingSrc = resolve(__dirname, 'apps/web-desktop/modules/billing/js');
+          const billingDest = resolve(__dirname, 'dist/modules/billing/js');
+          for (const file of ['ledger-file-utils.js', 'order-fulfillment.js', 'payment-gateway.js']) {
+            const from = resolve(billingSrc, file);
+            if (!existsSync(from)) continue;
+            mkdirSync(billingDest, { recursive: true });
+            cpSync(from, resolve(billingDest, file));
+          }
         }
       },
       {
