@@ -59,8 +59,10 @@ export class BillingAPI {
   }
 
   resolveUrl(endpoint, useRootUrl = false) {
-    if (useRootUrl) return endpoint;
     const ep = String(endpoint || '');
+    if (useRootUrl) {
+      return ep === '/health' ? '/api/v1/health' : ep;
+    }
     const batchListMatch = ep.match(/^\/products\/variants\/([^/]+)\/batches(?:\?|$)/);
     if (batchListMatch) {
       return `${this.baseURL}/v1/variants/${encodeURIComponent(batchListMatch[1])}/batches`;
@@ -75,6 +77,9 @@ export class BillingAPI {
       ['/billing/invoices/payments/next-reference', '/v1/payments/next-reference'],
       ['/billing/invoices/payments', '/v1/payments'],
       ['/billing/invoices/invoices', '/v1/invoices'],
+      ['/billing/payments', '/v1/payments'],
+      ['/billing/creditnotes', '/v1/invoices/creditnotes'],
+      ['/billing/ledger/recalculate', '/v1/billing/ledger/recalculate'],
       ['/billing/payment-links', '/v1/billing/payment-links'],
       ['/billing/preference', '/v1/billing/preference'],
       ['/billing/orders/next-number', '/v1/orders/next-number'],
@@ -83,6 +88,7 @@ export class BillingAPI {
       ['/billing/orders/manifests', '/v1/orders/manifests'],
       ['/billing/orders', '/v1/orders'],
       ['/billing/estimates', '/v1/estimates'],
+      ['/billing', '/v1/invoices'],
       ['/products/categories', '/v1/categories'],
       ['/products/variants', '/v1/products/variants'],
       ['/products', '/v1/products'],
@@ -122,7 +128,14 @@ export class BillingAPI {
         const response = await fetch(url, { ...options, headers });
         if (!response.ok) {
           const errorBody = await response.json().catch(() => null);
-          throw new Error(errorBody?.error || `API Error: ${response.status} ${response.statusText}`);
+          const errorValue = errorBody?.error;
+          const message = typeof errorValue === 'string'
+            ? errorValue
+            : (errorValue?.message || errorBody?.message || `API Error: ${response.status} ${response.statusText}`);
+          const requestError = new Error(message);
+          requestError.status = response.status;
+          requestError.code = errorValue?.code;
+          throw requestError;
         }
         return await response.json();
       } catch (error) {
@@ -312,6 +325,13 @@ export class BillingAPI {
   async createPayment(payment) {
     return this.request('/billing/payments', {
       method: 'POST',
+      body: JSON.stringify(payment)
+    });
+  }
+
+  async updatePayment(id, payment) {
+    return this.request(`/billing/invoices/payments/${id}`, {
+      method: 'PUT',
       body: JSON.stringify(payment)
     });
   }
@@ -670,8 +690,9 @@ export class BillingApp extends AppWindow {
 
   async checkBackendConnection() {
     try {
-      const health = await this.api.health();
-      if (health.status === 'healthy') {
+      const healthResponse = await this.api.health();
+      const health = healthResponse?.data || healthResponse;
+      if (health?.status === 'ok' || health?.status === 'healthy') {
         this.apiEnabled = true;
         log.debug('✅ Backend connected successfully');
         // Load billing data from API when backend is available

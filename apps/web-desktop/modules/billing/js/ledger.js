@@ -3157,7 +3157,7 @@ class LedgerView {
           const safeCust = String(documentId || 'Customer').replace(/\s+/g, '_');
           downloadFileName = `Ledger_${safeCust}.pdf`;
         }
-        return `/api/billing/ledger/export-pdf?${params.toString()}`;
+        return `/api/v1/billing/ledger/export-pdf?${params.toString()}`;
       };
 
       if (type === 'invoice') {

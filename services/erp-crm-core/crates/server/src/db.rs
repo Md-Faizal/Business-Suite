@@ -596,6 +596,46 @@ impl Database {
             .ok_or_else(|| DomainError::not_found("Invoice"))
     }
 
+    pub fn update_invoice(
+        &self,
+        id: i64,
+        input: &InvoiceInput,
+    ) -> Result<Option<InvoiceRecord>, DomainError> {
+        if self.get_invoice(id)?.is_none() {
+            return Ok(None);
+        }
+        let conn = self.lock()?;
+        let affected = conn
+            .execute(
+                "UPDATE invoices
+                 SET customer_id = ?1, invoice_no = ?2, invoice_date = ?3, due_date = ?4,
+                     total_amount = ?5, total_discount = ?6, total_gst = ?7, round_off = ?8,
+                     grand_total = ?9, previous_due = ?10, notes = ?11, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ?12",
+                params![
+                    input.customer_id,
+                    input.invoice_no.trim(),
+                    input.invoice_date.as_deref(),
+                    input.due_date.as_deref(),
+                    input.total_amount,
+                    input.total_discount,
+                    input.total_gst,
+                    input.round_off,
+                    input.grand_total,
+                    input.previous_due,
+                    input.notes.as_deref(),
+                    id,
+                ],
+            )
+            .map_err(db_err)?;
+        drop(conn);
+        if affected == 0 {
+            Ok(None)
+        } else {
+            self.get_invoice(id)
+        }
+    }
+
     pub fn delete_invoice(&self, id: i64) -> Result<bool, DomainError> {
         let conn = self.lock()?;
         let affected = conn
@@ -656,6 +696,164 @@ impl Database {
             )
             .map_err(db_err)?;
         stmt.query_row(params![id], map_payment_row).map_err(db_err)
+    }
+
+    pub fn update_payment(
+        &self,
+        id: i64,
+        input: &PaymentInput,
+    ) -> Result<Option<PaymentRecord>, DomainError> {
+        let conn = self.lock()?;
+        let existing = conn
+            .query_row(
+                "SELECT customer_id, type, amount, credit_amount, reason, payment_medium,
+                        reference_number, payment_date, invoice_id, notes
+                 FROM payments WHERE id = ?1",
+                params![id],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, f64>(2)?,
+                        r.get::<_, f64>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, Option<String>>(5)?,
+                        r.get::<_, Option<String>>(6)?,
+                        r.get::<_, Option<String>>(7)?,
+                        r.get::<_, Option<i64>>(8)?,
+                        r.get::<_, Option<String>>(9)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(db_err)?;
+        let Some((_customer_id, existing_type, existing_amount, existing_credit, existing_reason,
+            existing_medium, existing_reference, existing_date, existing_invoice, existing_notes)) = existing else {
+            return Ok(None);
+        };
+        let affected = conn
+            .execute(
+                "UPDATE payments
+                 SET customer_id = ?1, type = ?2, amount = ?3, credit_amount = ?4,
+                     reason = ?5, payment_medium = ?6, reference_number = ?7,
+                     payment_date = ?8, invoice_id = ?9, notes = ?10
+                 WHERE id = ?11",
+                params![
+                    input.customer_id,
+                    input.payment_type.as_deref().unwrap_or(existing_type.as_str()),
+                    if input.amount > 0.0 { input.amount } else { existing_amount },
+                    if input.credit_amount > 0.0 { input.credit_amount } else { existing_credit },
+                    input.reason.as_deref().or(existing_reason.as_deref()),
+                    input.payment_medium.as_deref().or(existing_medium.as_deref()),
+                    input.reference_number.as_deref().or(existing_reference.as_deref()),
+                    input.payment_date.as_deref().or(existing_date.as_deref()),
+                    input.invoice_id.or(existing_invoice),
+                    input.notes.as_deref().or(existing_notes.as_deref()),
+                    id,
+                ],
+            )
+            .map_err(db_err)?;
+        drop(conn);
+        if affected == 0 {
+            Ok(None)
+        } else {
+            self.list_payments()?.into_iter().find(|p| p.id == id).ok_or_else(|| DomainError::not_found("Payment")).map(Some)
+        }
+    }
+
+    pub fn delete_payment(&self, id: i64) -> Result<bool, DomainError> {
+        let conn = self.lock()?;
+        let affected = conn
+            .execute("DELETE FROM payments WHERE id = ?1", params![id])
+            .map_err(db_err)?;
+        Ok(affected > 0)
+    }
+
+    pub fn recalculate_ledgers(&self) -> Result<usize, DomainError> {
+        let conn = self.lock()?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, COALESCE(opening_balance, 0)
+                 FROM contacts
+                 ORDER BY id ASC",
+            )
+            .map_err(db_err)?;
+        let contacts = stmt
+            .query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, f64>(1)?)))
+            .map_err(db_err)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(db_err)?;
+        drop(stmt);
+
+        let mut updated = 0usize;
+        for (customer_id, opening_balance) in contacts {
+            let total_bills: f64 = conn
+                .query_row(
+                    "SELECT COALESCE(SUM(grand_total), 0)
+                     FROM invoices WHERE customer_id = ?1",
+                    params![customer_id],
+                    |row| row.get(0),
+                )
+                .map_err(db_err)?;
+            let (total_payments, total_credits): (f64, f64) = conn
+                .query_row(
+                    "SELECT
+                        COALESCE(SUM(CASE WHEN type = 'PAYMENT' THEN amount ELSE 0 END), 0),
+                        COALESCE(SUM(CASE WHEN type = 'CREDIT_NOTE' THEN COALESCE(credit_amount, amount, 0) ELSE 0 END), 0)
+                     FROM payments WHERE customer_id = ?1",
+                    params![customer_id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .map_err(db_err)?;
+            let bill_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM invoices WHERE customer_id = ?1",
+                    params![customer_id],
+                    |row| row.get(0),
+                )
+                .map_err(db_err)?;
+            let payment_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM payments WHERE customer_id = ?1",
+                    params![customer_id],
+                    |row| row.get(0),
+                )
+                .map_err(db_err)?;
+            let current_due = opening_balance + total_bills - total_payments - total_credits;
+            let status = if current_due > 0.01 {
+                "PENDING"
+            } else if current_due < -0.01 {
+                "CREDIT"
+            } else {
+                "PAID"
+            };
+            conn.execute(
+                "INSERT INTO ledger (
+                    customer_id, current_due, total_debit, total_credit, current_status,
+                    total_bills, total_payments, updated_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, CURRENT_TIMESTAMP)
+                 ON CONFLICT(customer_id) DO UPDATE SET
+                    current_due = excluded.current_due,
+                    total_debit = excluded.total_debit,
+                    total_credit = excluded.total_credit,
+                    current_status = excluded.current_status,
+                    total_bills = excluded.total_bills,
+                    total_payments = excluded.total_payments,
+                    updated_at = CURRENT_TIMESTAMP",
+                params![
+                    customer_id,
+                    current_due,
+                    opening_balance + total_bills,
+                    total_payments + total_credits,
+                    status,
+                    bill_count,
+                    payment_count,
+                ],
+            )
+            .map_err(db_err)?;
+            updated += 1;
+        }
+        Ok(updated)
     }
 
     // ---- Analytics (read-only cross-domain KPIs) ----
@@ -2466,6 +2664,20 @@ fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (customer_id) REFERENCES contacts(id),
             FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS ledger (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL UNIQUE,
+            current_due REAL DEFAULT 0,
+            total_debit REAL DEFAULT 0,
+            total_credit REAL DEFAULT 0,
+            current_status TEXT DEFAULT 'PENDING',
+            total_bills INTEGER DEFAULT 0,
+            total_payments INTEGER DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (customer_id) REFERENCES contacts(id) ON DELETE CASCADE
         );
 
         CREATE TABLE IF NOT EXISTS raw_materials (

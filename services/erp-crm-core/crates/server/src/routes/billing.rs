@@ -1,23 +1,89 @@
 //! `/api/v1/invoices` and `/api/v1/payments` REST handlers.
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use erp_billing::{validate_invoice, validate_payment, InvoiceInput, PaymentInput};
 use erp_shared_kernel::{ApiEnvelope, DomainError, DomainEvent};
+use serde::Deserialize;
 use serde_json::json;
 
 use crate::AppState;
+
+#[derive(Deserialize, Default)]
+struct LedgerPdfQuery {
+    #[serde(rename = "customerId")]
+    customer_id: Option<String>,
+    #[serde(rename = "customerName")]
+    customer_name: Option<String>,
+    #[serde(rename = "timeFilter")]
+    time_filter: Option<String>,
+    mode: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct InvoiceCreateItem {
+    #[serde(default)]
+    product_id: Option<i64>,
+    #[serde(default)]
+    variant_id: Option<i64>,
+    #[serde(default)]
+    batch_id: Option<i64>,
+    #[serde(default)]
+    qty: f64,
+    #[serde(default)]
+    quantity: f64,
+    #[serde(default)]
+    rate: f64,
+    #[serde(default)]
+    gst_percent: f64,
+    #[serde(default)]
+    final_amount: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct InvoiceCreateInput {
+    #[serde(default)]
+    customer_id: Option<i64>,
+    #[serde(default)]
+    customer_name: Option<String>,
+    #[serde(default)]
+    invoice_no: Option<String>,
+    #[serde(default)]
+    invoice_date: Option<String>,
+    #[serde(default)]
+    due_date: Option<String>,
+    #[serde(default)]
+    total_amount: f64,
+    #[serde(default)]
+    subtotal: f64,
+    #[serde(default)]
+    total_discount: f64,
+    #[serde(default)]
+    total_gst: f64,
+    #[serde(default)]
+    round_off: f64,
+    #[serde(default)]
+    grand_total: f64,
+    #[serde(default)]
+    previous_due: f64,
+    #[serde(default)]
+    notes: Option<String>,
+    #[serde(default)]
+    products: Vec<InvoiceCreateItem>,
+    #[serde(default)]
+    items: Vec<InvoiceCreateItem>,
+}
 
 pub fn invoices_router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_invoices).post(create_invoice))
         .route("/ledger/recalculate", axum::routing::post(recalculate_ledger))
         .route("/customers/outstanding", get(outstanding_customers))
-        .route("/creditnotes", get(list_credit_notes))
-        .route("/:id", get(get_invoice).delete(delete_invoice))
+        .route("/creditnotes", get(list_credit_notes).post(create_credit_note))
+        .route("/:id", get(get_invoice).put(update_invoice).delete(delete_invoice))
 }
 
 pub fn payments_router() -> Router<AppState> {
@@ -26,11 +92,13 @@ pub fn payments_router() -> Router<AppState> {
         .route("/total-collected", get(total_collected))
         .route("/next-reference", get(next_payment_reference))
         .route("/next-credit-reference", get(next_credit_reference))
+        .route("/:id", axum::routing::put(update_payment).delete(delete_payment))
 }
 
 pub fn billing_ledger_router() -> Router<AppState> {
     Router::new()
         .route("/ledger/customers", get(ledger_customers))
+        .route("/ledger/export-pdf", get(export_ledger_pdf))
         .route("/ledger/recalculate", axum::routing::post(recalculate_ledger))
         .route("/payment-links", get(list_payment_links))
         .route(
@@ -128,15 +196,17 @@ async fn get_customer_preference() -> Response {
 }
 
 async fn recalculate_ledger(State(state): State<AppState>) -> Response {
-    let count = state.db.list_contacts().map(|c| c.len()).unwrap_or(0);
-    (
-        StatusCode::OK,
-        Json(ApiEnvelope::ok(json!({
-            "recalculated": true,
-            "customers": count
-        }))),
-    )
-        .into_response()
+    match state.db.recalculate_ledgers() {
+        Ok(count) => (
+            StatusCode::OK,
+            Json(ApiEnvelope::ok(json!({
+                "recalculated": true,
+                "customers": count
+            }))),
+        )
+            .into_response(),
+        Err(err) => db_error(err),
+    }
 }
 
 async fn total_collected(State(state): State<AppState>) -> Response {
@@ -270,28 +340,269 @@ async fn ledger_customers(State(state): State<AppState>) -> Response {
     (StatusCode::OK, Json(ApiEnvelope::ok(rows))).into_response()
 }
 
+async fn export_ledger_pdf(
+    State(state): State<AppState>,
+    Query(query): Query<LedgerPdfQuery>,
+) -> Response {
+    use erp_documents::core_documents::pdf::{
+        render_ledger_pdf, LedgerBillInput, LedgerCustomerInput, LedgerPaymentInput,
+        LedgerPdfRequest,
+    };
+    use std::collections::HashMap;
+
+    let contacts = match state.db.list_contacts() {
+        Ok(contacts) => contacts,
+        Err(err) => return db_error(err),
+    };
+    let invoices = state.db.list_invoices().unwrap_or_default();
+    let payments = state.db.list_payments().unwrap_or_default();
+
+    let mut filtered: Vec<_> = contacts
+        .into_iter()
+        .filter(|contact| {
+            if let Some(customer_id) = query.customer_id.as_deref() {
+                return customer_id == contact.id.to_string();
+            }
+            if let Some(customer_name) = query.customer_name.as_deref() {
+                return contact.name.trim().eq_ignore_ascii_case(customer_name.trim());
+            }
+            true
+        })
+        .collect();
+    if filtered.is_empty() && query.customer_id.is_some() {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Customer") })),
+        )
+            .into_response();
+    }
+
+    let mut customers = Vec::new();
+    for contact in filtered.drain(..) {
+        let bills = invoices
+            .iter()
+            .filter(|invoice| invoice.customer_id == contact.id)
+            .map(|invoice| LedgerBillInput {
+                id: invoice.id.to_string(),
+                invoice_no: invoice.invoice_no.clone(),
+                date: invoice.invoice_date.clone().unwrap_or_else(|| invoice.created_at.clone()),
+                due_date: invoice.due_date.clone(),
+                amount: invoice.grand_total,
+            })
+            .collect();
+        let ledger_payments = payments
+            .iter()
+            .filter(|payment| payment.customer_id == contact.id)
+            .map(|payment| LedgerPaymentInput {
+                id: payment.id.to_string(),
+                reference_no: payment.reference_number.clone().unwrap_or_default(),
+                date: payment.payment_date.clone().unwrap_or_else(|| payment.created_at.clone()),
+                amount: if payment.payment_type.eq_ignore_ascii_case("CREDIT_NOTE") {
+                    if payment.credit_amount > 0.0 {
+                        payment.credit_amount
+                    } else {
+                        payment.amount
+                    }
+                } else {
+                    payment.amount
+                },
+                is_credit_note: payment.payment_type.eq_ignore_ascii_case("CREDIT_NOTE"),
+                payment_medium: payment.payment_medium.clone(),
+            })
+            .collect();
+        customers.push(LedgerCustomerInput {
+            id: contact.id.to_string(),
+            name: contact.name,
+            phone: contact.phone.unwrap_or_default(),
+            email: contact.email.unwrap_or_default(),
+            address: contact.address.unwrap_or_default(),
+            gstin: contact.gstin.unwrap_or_default(),
+            ledger_token: contact.ledger_token.unwrap_or_default(),
+            opening_balance: contact.opening_balance,
+            credit_limit: None,
+            bills,
+            payments: ledger_payments,
+        });
+    }
+
+    let scope = if customers.len() == 1 { "single" } else { "all" };
+    let mode = query.mode.unwrap_or_else(|| "consolidated".to_string());
+    let request = LedgerPdfRequest {
+        scope: scope.to_string(),
+        mode,
+        period_label: String::new(),
+        period_from: None,
+        period_to: None,
+        generated_at: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_secs().to_string())
+            .unwrap_or_default(),
+        base_url: "https://mac.faizal.uk".to_string(),
+        time_filter: query.time_filter.unwrap_or_else(|| "all".to_string()),
+        custom_month: String::new(),
+        custom_year: String::new(),
+        search: String::new(),
+        current_date_days: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| (duration.as_secs() / 86_400) as i64)
+            .unwrap_or(0),
+        app_settings: HashMap::new(),
+        customers,
+    };
+
+    match render_ledger_pdf(&request) {
+        Ok(pdf) => (
+            StatusCode::OK,
+            [
+                (axum::http::header::CONTENT_TYPE, "application/pdf"),
+                (axum::http::header::CACHE_CONTROL, "no-store"),
+                (axum::http::header::CONTENT_DISPOSITION, "inline"),
+            ],
+            pdf,
+        )
+            .into_response(),
+        Err(error) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": { "code": "PDF_RENDER_FAILED", "message": error } })),
+        )
+            .into_response(),
+    }
+}
+
 async fn list_invoices(State(state): State<AppState>) -> Response {
     match state.db.list_invoices() {
-        Ok(items) => (StatusCode::OK, Json(ApiEnvelope::ok(items))).into_response(),
+        Ok(items) => {
+            let contacts = state.db.list_contacts().unwrap_or_default();
+            let values: Vec<_> = items
+                .into_iter()
+                .map(|invoice| {
+                    let customer = contacts.iter().find(|c| c.id == invoice.customer_id);
+                    let mut value = serde_json::to_value(&invoice).unwrap_or_else(|_| json!({}));
+                    if let Some(object) = value.as_object_mut() {
+                        object.insert(
+                            "customer_name".to_string(),
+                            json!(customer.map(|c| c.name.as_str()).unwrap_or("Unknown")),
+                        );
+                        object.insert("reference_no".to_string(), json!(invoice.invoice_no));
+                        object.insert("total".to_string(), json!(invoice.grand_total));
+                        object.insert("subtotal".to_string(), json!(invoice.total_amount));
+                    }
+                    value
+                })
+                .collect();
+            (StatusCode::OK, Json(ApiEnvelope::ok(values))).into_response()
+        }
         Err(err) => db_error(err),
     }
 }
 
 async fn create_invoice(
     State(state): State<AppState>,
-    Json(input): Json<InvoiceInput>,
+    Json(input): Json<InvoiceCreateInput>,
 ) -> Response {
-    if let Err(err) = validate_invoice(&input) {
+    let customer_id = if let Some(id) = input.customer_id {
+        if id <= 0 {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "ok": false, "error": DomainError::validation("Valid customer_id is required") })),
+            )
+                .into_response();
+        }
+        id
+    } else if let Some(name) = input.customer_name.as_deref() {
+        let contacts = match state.db.list_contacts() {
+            Ok(contacts) => contacts,
+            Err(err) => return db_error(err),
+        };
+        match contacts
+            .into_iter()
+            .find(|contact| contact.name.trim().eq_ignore_ascii_case(name.trim()))
+        {
+            Some(contact) => contact.id,
+            None => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "ok": false, "error": DomainError::validation("Customer not found") })),
+                )
+                    .into_response();
+            }
+        }
+    } else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": DomainError::validation("customer_id or customer_name is required") })),
+        )
+            .into_response();
+    };
+
+    let total_gst = input.total_gst;
+    let invoice_no = input.invoice_no.clone().filter(|value| !value.trim().is_empty()).unwrap_or_else(|| {
+        let date = input.invoice_date.as_deref();
+        let year = date
+            .and_then(|value| value.chars().take(4).collect::<String>().parse::<i32>().ok())
+            .unwrap_or_else(|| chrono_year_now());
+        let yy = year % 100;
+        let prefix = if total_gst > 0.0 { "GST" } else { "NGST" };
+        let existing = state.db.list_invoices().unwrap_or_default();
+        let sequence = existing
+            .iter()
+            .filter(|invoice| invoice.invoice_no.starts_with(&format!("{prefix}-{yy:02}")))
+            .filter_map(|invoice| invoice.invoice_no.chars().rev().take(4).collect::<String>().chars().rev().collect::<String>().parse::<i64>().ok())
+            .max()
+            .unwrap_or(0)
+            + 1;
+        format!("{prefix}-{yy:02}{sequence:04}")
+    });
+
+    let header = InvoiceInput {
+        customer_id,
+        invoice_no: invoice_no.clone(),
+        invoice_date: input.invoice_date.clone(),
+        due_date: input.due_date.clone(),
+        total_amount: if input.total_amount > 0.0 { input.total_amount } else { input.subtotal },
+        total_discount: input.total_discount,
+        total_gst,
+        round_off: input.round_off,
+        grand_total: input.grand_total,
+        previous_due: input.previous_due,
+        notes: input.notes.clone(),
+    };
+    if let Err(err) = validate_invoice(&header) {
         return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": err })))
             .into_response();
     }
-    match state.db.create_invoice(&input) {
+    match state.db.create_invoice(&header) {
         Ok(invoice) => {
+            let source_items = if !input.products.is_empty() { &input.products } else { &input.items };
+            for item in source_items {
+                let qty = if item.qty > 0.0 { item.qty } else { item.quantity };
+                let final_amount = item.final_amount.unwrap_or(item.rate * qty);
+                let _ = state.db.create_invoice_item(
+                    invoice.id,
+                    item.product_id,
+                    item.variant_id,
+                    item.batch_id,
+                    qty.round() as i64,
+                    item.rate,
+                    item.gst_percent,
+                    final_amount,
+                );
+            }
+            let contact_name = state.db.list_contacts()
+                .ok()
+                .and_then(|contacts| contacts.into_iter().find(|c| c.id == customer_id).map(|c| c.name))
+                .unwrap_or_else(|| input.customer_name.clone().unwrap_or_else(|| "Unknown".to_string()));
             let _ = state.events_tx.send(DomainEvent::InvoiceIssued {
                 invoice_id: invoice.id.to_string(),
                 contact_id: invoice.customer_id.to_string(),
             });
-            (StatusCode::CREATED, Json(ApiEnvelope::ok(invoice))).into_response()
+            let mut value = serde_json::to_value(&invoice).unwrap_or_else(|_| json!({}));
+            if let Some(object) = value.as_object_mut() {
+                object.insert("customer_name".to_string(), json!(contact_name));
+                object.insert("reference_no".to_string(), json!(invoice_no));
+                object.insert("items_count".to_string(), json!(source_items.len()));
+            }
+            (StatusCode::CREATED, Json(ApiEnvelope::ok(value))).into_response()
         }
         Err(err) => db_error(err),
     }
@@ -299,6 +610,56 @@ async fn create_invoice(
 
 async fn get_invoice(State(state): State<AppState>, Path(id): Path<i64>) -> Response {
     match state.db.get_invoice(id) {
+        Ok(Some(invoice)) => (StatusCode::OK, Json(ApiEnvelope::ok(invoice))).into_response(),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Invoice") })),
+        )
+            .into_response(),
+        Err(err) => db_error(err),
+    }
+}
+
+async fn update_invoice(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(input): Json<InvoiceCreateInput>,
+) -> Response {
+    let existing = match state.db.get_invoice(id) {
+        Ok(Some(invoice)) => invoice,
+        Ok(None) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "ok": false, "error": DomainError::not_found("Invoice") })),
+            )
+                .into_response();
+        }
+        Err(err) => return db_error(err),
+    };
+
+    let customer_id = input.customer_id.unwrap_or(existing.customer_id);
+    let invoice_no = input
+        .invoice_no
+        .clone()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or(existing.invoice_no);
+    let header = InvoiceInput {
+        customer_id,
+        invoice_no,
+        invoice_date: input.invoice_date.or(existing.invoice_date),
+        due_date: input.due_date.or(existing.due_date),
+        total_amount: if input.total_amount > 0.0 { input.total_amount } else { existing.total_amount },
+        total_discount: input.total_discount,
+        total_gst: input.total_gst,
+        round_off: input.round_off,
+        grand_total: if input.grand_total > 0.0 { input.grand_total } else { existing.grand_total },
+        previous_due: input.previous_due,
+        notes: input.notes.or(existing.notes),
+    };
+    if let Err(err) = validate_invoice(&header) {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": err }))).into_response();
+    }
+    match state.db.update_invoice(id, &header) {
         Ok(Some(invoice)) => (StatusCode::OK, Json(ApiEnvelope::ok(invoice))).into_response(),
         Ok(None) => (
             StatusCode::NOT_FOUND,
@@ -323,7 +684,26 @@ async fn delete_invoice(State(state): State<AppState>, Path(id): Path<i64>) -> R
 
 async fn list_payments(State(state): State<AppState>) -> Response {
     match state.db.list_payments() {
-        Ok(items) => (StatusCode::OK, Json(ApiEnvelope::ok(items))).into_response(),
+        Ok(items) => {
+            let contacts = state.db.list_contacts().unwrap_or_default();
+            let values: Vec<_> = items
+                .into_iter()
+                .map(|payment| {
+                    let customer_name = contacts
+                        .iter()
+                        .find(|contact| contact.id == payment.customer_id)
+                        .map(|contact| contact.name.as_str())
+                        .unwrap_or("Unknown");
+                    let mut value = serde_json::to_value(&payment).unwrap_or_else(|_| json!({}));
+                    if let Some(object) = value.as_object_mut() {
+                        object.insert("customer_name".to_string(), json!(customer_name));
+                        object.insert("method".to_string(), json!(payment.payment_medium));
+                    }
+                    value
+                })
+                .collect();
+            (StatusCode::OK, Json(ApiEnvelope::ok(values))).into_response()
+        }
         Err(err) => db_error(err),
     }
 }
@@ -350,10 +730,72 @@ async fn create_payment(
     }
 }
 
+async fn create_credit_note(
+    State(state): State<AppState>,
+    Json(mut input): Json<PaymentInput>,
+) -> Response {
+    input.payment_type = Some("CREDIT_NOTE".to_string());
+    if input.credit_amount <= 0.0 && input.amount > 0.0 {
+        input.credit_amount = input.amount;
+    }
+    if let Err(err) = validate_payment(&input) {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": err }))).into_response();
+    }
+    match state.db.create_payment(&input) {
+        Ok(payment) => {
+            if let Some(inv_id) = payment.invoice_id {
+                let _ = state.events_tx.send(DomainEvent::InvoicePaid {
+                    invoice_id: inv_id.to_string(),
+                    amount_minor: (payment.credit_amount * 100.0).round() as i64,
+                });
+            }
+            (StatusCode::CREATED, Json(ApiEnvelope::ok(payment))).into_response()
+        }
+        Err(err) => db_error(err),
+    }
+}
+
+async fn update_payment(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(input): Json<PaymentInput>,
+) -> Response {
+    match state.db.update_payment(id, &input) {
+        Ok(Some(payment)) => (StatusCode::OK, Json(ApiEnvelope::ok(payment))).into_response(),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Payment") })),
+        )
+            .into_response(),
+        Err(err) => db_error(err),
+    }
+}
+
+async fn delete_payment(State(state): State<AppState>, Path(id): Path<i64>) -> Response {
+    match state.db.delete_payment(id) {
+        Ok(true) => (StatusCode::OK, Json(json!({ "ok": true, "deleted_id": id }))).into_response(),
+        Ok(false) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Payment") })),
+        )
+            .into_response(),
+        Err(err) => db_error(err),
+    }
+}
+
 fn db_error(err: DomainError) -> Response {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         Json(json!({ "ok": false, "error": err })),
     )
         .into_response()
+}
+
+fn chrono_year_now() -> i32 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let days = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs() / 86_400)
+        .unwrap_or(0);
+    1970 + (days / 365) as i32
 }

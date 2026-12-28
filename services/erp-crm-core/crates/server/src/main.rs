@@ -814,6 +814,7 @@ mod tests {
 
         // 4. Verify analytics summary: 500 opening + 1000 sales - 600 paid = 900 due
         let kpi_resp = app
+            .clone()
             .oneshot(
                 Request::builder()
                     .uri("/api/v1/analytics/summary")
@@ -832,6 +833,27 @@ mod tests {
         assert_eq!(kpi["data"]["gross_sales"], 1000.0);
         assert_eq!(kpi["data"]["total_collected"], 600.0);
         assert_eq!(kpi["data"]["total_outstanding_due"], 900.0);
+
+        // 5. Ledger PDF export must be a real Rust endpoint, not a retired Node route.
+        let ledger_pdf = app
+            .oneshot(
+                Request::builder()
+                    .uri(format!(
+                        "/api/v1/billing/ledger/export-pdf?customerId={customer_id}&timeFilter=all"
+                    ))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ledger_pdf.status(), StatusCode::OK);
+        assert_eq!(
+            ledger_pdf
+                .headers()
+                .get("content-type")
+                .and_then(|value| value.to_str().ok()),
+            Some("application/pdf")
+        );
     }
 
     #[tokio::test]
