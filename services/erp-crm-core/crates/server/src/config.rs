@@ -12,7 +12,7 @@ pub struct AppConfig {
     pub turso_auth_token: Option<String>,
     /// Required in production; never populated from hard-coded defaults.
     pub jwt_secret: Option<String>,
-    /// Nexus Central Auth Hub base URL (e.g., `https://faizal.uk/api/auth`).
+    /// Nexus Central Auth Hub base URL (e.g., `https://auth.faizal.uk/api/auth`).
     pub nexus_auth_hub_url: String,
     /// Optional internal service key (`NEXUS_INTERNAL_KEY`); never defaulted to a hard-coded literal.
     pub nexus_internal_key: Option<String>,
@@ -56,7 +56,7 @@ impl AppConfig {
         }
 
         let nexus_auth_hub_url = env::var("NEXUS_AUTH_HUB_URL")
-            .unwrap_or_else(|_| "https://faizal.uk/api/auth".to_string())
+            .unwrap_or_else(|_| "https://auth.faizal.uk/api/auth".to_string())
             .trim_end_matches('/')
             .to_string();
         let nexus_internal_key = env::var("NEXUS_INTERNAL_KEY")

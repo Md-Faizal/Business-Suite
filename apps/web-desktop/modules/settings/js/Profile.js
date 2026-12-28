@@ -113,44 +113,42 @@ export class ProfileComponent {
 
     async fetchStatus() {
         try {
-            const [statusRes, devicesRes, verifyRes, profileRes] = await Promise.all([
+            const [statusRes, devicesRes, meRes] = await Promise.all([
                 fetch('/api/v1/auth/nexus/status'),
-                fetch('/api/auth/devices'),
-                fetch('/api/auth/verify'),
-                fetch('/api/profile')
+                fetch('/api/v1/auth/nexus/sessions'),
+                fetch('/api/v1/auth/nexus/me'),
             ]);
-            
-            const statusData = await statusRes.json();
-            this.passwordSet = statusData.passwordSet;
-            this.hasSecurityQuestion = statusData.hasSecurityQuestion;
 
-            const devicesData = await devicesRes.json();
-            this.devices = devicesData.devices || [];
+            const statusRaw = await statusRes.json().catch(() => ({}));
+            const statusData = statusRaw?.data || statusRaw || {};
 
-            const verifyData = await verifyRes.json();
-            if (verifyData.success && verifyData.user) {
-                this.currentDeviceId = verifyData.user.deviceId;
-                this.userRole = verifyData.user.role || 'owner';
-                this.userStatus = verifyData.user.status || 'active';
-            }
+            const devicesRaw = await devicesRes.json().catch(() => ({}));
+            const devicesData = devicesRaw?.data || devicesRaw || {};
+            this.devices = devicesData.sessions || devicesData.devices || [];
 
-            const profileData = await profileRes.json();
-            if (profileData.success && profileData.profile) {
-                const profile = profileData.profile;
-                if (profile.role) this.userRole = profile.role;
-                if (profile.status) this.userStatus = profile.status;
+            const meRaw = await meRes.json().catch(() => ({}));
+            const meData = meRaw?.data || meRaw || {};
+            const profile = meData.user || meData.profile || null;
+
+            this.passwordSet = Boolean(profile?.has_password ?? statusData.passwordSet);
+            this.hasSecurityQuestion = Boolean(profile?.has_security_question ?? statusData.hasSecurityQuestion);
+
+            if (profile) {
+                this.currentDeviceId = profile.active_device_id || profile.deviceId || null;
+                this.userRole = profile.role || 'owner';
+                this.userStatus = profile.status || 'active';
                 this.googleLinked = !!profile.google_id;
                 this.googleEmail = profile.google_email || null;
                 this.googleName = profile.google_name || null;
                 this.googlePicture = profile.google_picture || null;
                 this.nameSource = profile.name_source || 'local';
                 this.pictureSource = profile.picture_source || 'local';
-                
+
                 // Store local versions specifically
                 this.localName = profile.full_name || "Mohammad Faizal";
-                this.localEmail = profile.email_id || "m.faizal@cloud.com";
-                this.localPicture = profile.profile_picture || null;
-                
+                this.localEmail = profile.email || profile.email_id || "m.faizal@cloud.com";
+                this.localPicture = profile.avatar_url || profile.profile_picture || null;
+
                 // Active display values
                 this.userName = profile.display_name || this.localName;
                 this.userEmail = profile.display_email || this.localEmail;
@@ -978,7 +976,7 @@ export class ProfileComponent {
     async renderTouchIdSetupView() {
         let credentials = [];
         try {
-            const res = await fetch('/api/auth/webauthn/credentials');
+            const res = await fetch('/api/v1/auth/nexus/webauthn/credentials');
             if (res.ok) {
                 const data = await res.json();
                 credentials = data.credentials || [];
@@ -1041,7 +1039,7 @@ export class ProfileComponent {
                 const credId = btn.getAttribute('data-id');
                 if (!confirm('Are you sure you want to remove this passkey?')) return;
                 try {
-                    const dRes = await fetch(`/api/auth/webauthn/credentials/${encodeURIComponent(credId)}`, {
+                    const dRes = await fetch(`/api/v1/auth/nexus/webauthn/credentials/${encodeURIComponent(credId)}`, {
                         method: 'DELETE'
                     });
                     if (dRes.ok) {
@@ -1059,7 +1057,7 @@ export class ProfileComponent {
 
     async renderSetupPasswordView() {
         if (this.questions.length === 0) {
-            const res = await fetch('/api/auth/questions');
+            const res = await fetch('/api/v1/auth/nexus/security-questions');
             const data = await res.json();
             this.questions = data.questions || [];
         }
@@ -1144,7 +1142,7 @@ export class ProfileComponent {
 
     async renderUpdateQuestionView() {
         if (this.questions.length === 0) {
-            const res = await fetch('/api/auth/questions');
+            const res = await fetch('/api/v1/auth/nexus/security-questions');
             const data = await res.json();
             this.questions = data.questions || [];
         }
@@ -1291,7 +1289,7 @@ export class ProfileComponent {
         }
 
         try {
-            const optionsRes = await fetch('/api/auth/webauthn/registration-options');
+            const optionsRes = await fetch('/api/v1/auth/nexus/webauthn/registration-options');
             if (!optionsRes.ok) {
                 const errData = await optionsRes.json().catch(() => ({}));
                 throw new Error(errData.error || 'Unable to prepare Touch ID setup');
@@ -1315,7 +1313,7 @@ export class ProfileComponent {
                                      navigator.userAgent.includes('iPhone') ? 'iCloud Keychain (iPhone)' :
                                      navigator.userAgent.includes('Android') ? 'Android Passkey' : 'Device Passkey';
 
-                const verifyRes = await fetch('/api/auth/webauthn/registration-verify', {
+                const verifyRes = await fetch('/api/v1/auth/nexus/webauthn/registration-verify', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1404,7 +1402,7 @@ export class ProfileComponent {
         }
 
         try {
-            const res = await fetch('/api/auth/login', {
+            const res = await fetch('/api/v1/auth/nexus/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -1549,7 +1547,7 @@ export class ProfileComponent {
     async renderDeviceDetailView(device) {
         if (!device) return this.renderMainView();
 
-        const res = await fetch(`/api/auth/devices/${device.id}/history`);
+        const res = await fetch('/api/v1/auth/nexus/activity');
         const data = await res.json();
         const history = data.history || [];
         const isCurrent = device.isCurrent || (this.currentDeviceId && device.id === this.currentDeviceId);
@@ -1649,7 +1647,7 @@ export class ProfileComponent {
 
     async handleLogoutDevice(deviceId) {
         try {
-            const res = await fetch(`/api/auth/devices/${deviceId}`, {
+            const res = await fetch(`/api/v1/auth/nexus/sessions/${deviceId}`, {
                 method: 'DELETE'
             });
             const data = await res.json();
@@ -1675,7 +1673,7 @@ export class ProfileComponent {
 
     async handleLogoutAllDevices() {
         try {
-            const res = await fetch('/api/auth/devices?keepCurrent=true', {
+            const res = await fetch('/api/v1/auth/nexus/sessions', {
                 method: 'DELETE'
             });
             const data = await res.json();
@@ -1858,7 +1856,7 @@ export class ProfileComponent {
             errorDiv.style.display = 'none';
 
             try {
-                const res = await fetch('/api/auth/login', {
+                const res = await fetch('/api/v1/auth/nexus/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

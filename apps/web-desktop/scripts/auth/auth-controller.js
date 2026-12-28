@@ -592,7 +592,7 @@ export class AuthController {
       if (!response.ok) return null;
       const raw = await response.json().catch(() => ({}));
       const data = raw?.data || raw || {};
-      return data.profile || null;
+      return data.user || data.profile || null;
     } catch (error) {
       console.warn('Profile cache update failed:', error);
       return null;

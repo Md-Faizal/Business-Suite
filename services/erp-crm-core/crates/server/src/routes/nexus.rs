@@ -1,24 +1,19 @@
-//! Nexus Central Auth bridge mounted at `/api/v1/auth/nexus/*`.
-//! Mirrors `nexus-auth-gateway.js` WITHOUT hard-coded fallback secrets:
-//! - Same-origin proxy to `NEXUS_AUTH_HUB_URL` (eliminates browser CORS failures).
-//! - Graceful fallback to local ERP+CRM JWT login when the Central Hub is unreachable
-//!   or returns non-auth gateway/fallback errors (404/405/5xx).
+//! Nexus Central Auth proxy mounted at `/api/v1/auth/nexus/*`.
+//! Strictly delegates ALL authentication to `NEXUS_AUTH_HUB_URL` (default: `https://auth.faizal.uk/api/auth`).
+//! Zero local DB fallback: login either succeeds via Nexus Central Auth or fails cleanly.
 
 use std::time::Duration;
 
-use axum::extract::State;
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::extract::{Path as AxumPath, Query, State};
+use axum::http::{header, HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use erp_shared_kernel::ApiEnvelope;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 
-use crate::auth::{sign_jwt, verify_jwt, verify_password, AuthClaims};
 use crate::AppState;
-
-const TOKEN_TTL_SECS: u64 = 60 * 60 * 24; // 24h
 
 #[derive(Deserialize)]
 pub struct NexusLoginRequest {
@@ -34,11 +29,170 @@ pub fn router() -> Router<AppState> {
         .route("/login", post(nexus_login))
         .route("/logout", post(nexus_logout))
         .route("/me", get(nexus_me))
-        .route("/google/config", get(google_config))
+        .route("/activity", get(nexus_activity))
+        .route(
+            "/sessions",
+            get(nexus_list_sessions).delete(nexus_revoke_all_sessions),
+        )
+        .route("/sessions/:id", delete(nexus_revoke_session))
+        .route("/security-questions", get(nexus_get_security_questions))
+        .route(
+            "/security-questions/setup",
+            post(nexus_setup_security_question),
+        )
+        .route(
+            "/security-questions/recover",
+            post(nexus_recover_security_question),
+        )
+        .route(
+            "/webauthn/credentials",
+            get(nexus_webauthn_list_credentials),
+        )
+        .route(
+            "/webauthn/credentials/:id",
+            delete(nexus_webauthn_delete_credential),
+        )
+        .route(
+            "/webauthn/registration-options",
+            get(nexus_webauthn_registration_options),
+        )
+        .route(
+            "/webauthn/registration-verify",
+            post(nexus_webauthn_registration_verify),
+        )
         .route(
             "/webauthn/authentication-options",
-            get(webauthn_authentication_options),
+            get(nexus_webauthn_authentication_options),
         )
+        .route(
+            "/webauthn/authentication-verify",
+            post(nexus_webauthn_authentication_verify),
+        )
+        .route("/pin/setup", post(nexus_pin_setup))
+        .route("/pin/verify", post(nexus_pin_verify))
+        .route("/pin/update", post(nexus_pin_update))
+        .route("/google/config", get(google_config))
+}
+
+fn http_client() -> Result<reqwest::Client, Response> {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({
+                    "ok": false,
+                    "error": { "code": "HTTP_CLIENT_ERROR", "message": e.to_string() }
+                })),
+            )
+                .into_response()
+        })
+}
+
+fn build_upstream_request(
+    client: &reqwest::Client,
+    state: &AppState,
+    method: Method,
+    path: &str,
+    headers: &HeaderMap,
+) -> reqwest::RequestBuilder {
+    let url = format!("{}{}", state.config.nexus_auth_hub_url, path);
+    let mut req = client
+        .request(method, url)
+        .header("X-Client-App", "erp-crm-core");
+
+    if let Some(auth) = headers.get(header::AUTHORIZATION) {
+        req = req.header(header::AUTHORIZATION, auth);
+    }
+    if let Some(cookie) = headers.get(header::COOKIE) {
+        req = req.header(header::COOKIE, cookie);
+    }
+    if let Some(ua) = headers.get(header::USER_AGENT) {
+        req = req.header(header::USER_AGENT, ua);
+    }
+    if let Some(key) = state.config.nexus_internal_key.as_deref() {
+        req = req.header("x-nexus-internal-key", key);
+    }
+    req
+}
+
+async fn forward_to_hub(
+    state: &AppState,
+    method: Method,
+    path: &str,
+    headers: &HeaderMap,
+    body: Option<Value>,
+) -> Response {
+    let client = match http_client() {
+        Ok(c) => c,
+        Err(resp) => return resp,
+    };
+
+    let mut req = build_upstream_request(&client, state, method, path, headers);
+    if let Some(json_body) = body {
+        req = req.json(&json_body);
+    }
+
+    match req.send().await {
+        Ok(resp) => {
+            let status = StatusCode::from_u16(resp.status().as_u16())
+                .unwrap_or(StatusCode::BAD_GATEWAY);
+            let is_json = resp
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .map(|ct| ct.contains("application/json"))
+                .unwrap_or(false);
+
+            if !is_json {
+                return (
+                    StatusCode::BAD_GATEWAY,
+                    Json(json!({
+                        "ok": false,
+                        "error": {
+                            "code": "NEXUS_NON_JSON_RESPONSE",
+                            "message": format!("Nexus Auth returned non-JSON response (HTTP {})", status.as_u16())
+                        }
+                    })),
+                )
+                    .into_response();
+            }
+
+            let data: Value = resp.json().await.unwrap_or_else(|_| json!({}));
+            if status.is_success() {
+                (StatusCode::OK, Json(ApiEnvelope::ok(data))).into_response()
+            } else {
+                let message = data
+                    .get("error")
+                    .and_then(|v| v.as_str())
+                    .or_else(|| data.get("message").and_then(|v| v.as_str()))
+                    .unwrap_or("Nexus Auth request failed");
+                (
+                    status,
+                    Json(json!({
+                        "ok": false,
+                        "error": {
+                            "code": "NEXUS_AUTH_ERROR",
+                            "message": message
+                        }
+                    })),
+                )
+                    .into_response()
+            }
+        }
+        Err(err) => (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({
+                "ok": false,
+                "error": {
+                    "code": "NEXUS_HUB_UNREACHABLE",
+                    "message": format!("Unable to reach Nexus Central Auth Hub: {err}")
+                }
+            })),
+        )
+            .into_response(),
+    }
 }
 
 async fn nexus_status(State(state): State<AppState>) -> Response {
@@ -49,140 +203,15 @@ async fn nexus_status(State(state): State<AppState>) -> Response {
             "hub_url": state.config.nexus_auth_hub_url,
             "app_id": state.config.nexus_app_id,
             "internal_key_configured": state.config.nexus_internal_key.is_some(),
-            "local_fallback_available": state.config.jwt_secret.is_some(),
+            "local_fallback_available": false,
         }))),
     )
         .into_response()
-}
-
-async fn nexus_logout() -> Response {
-    (
-        StatusCode::OK,
-        Json(ApiEnvelope::ok(json!({ "logged_out": true }))),
-    )
-        .into_response()
-}
-
-async fn nexus_me(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let Some(secret) = state.config.jwt_secret.as_deref() else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({
-                "ok": false,
-                "error": { "code": "UNAUTHORIZED", "message": "Auth secret not configured" }
-            })),
-        )
-            .into_response();
-    };
-
-    let token = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .map(str::trim)
-        .filter(|s| !s.is_empty());
-
-    let Some(token) = token else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({
-                "ok": false,
-                "error": { "code": "UNAUTHORIZED", "message": "Missing Bearer token" }
-            })),
-        )
-            .into_response();
-    };
-
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-
-    match verify_jwt(token, secret, now) {
-        Ok(claims) => (
-            StatusCode::OK,
-            Json(ApiEnvelope::ok(json!({
-                "profile": {
-                    "id": claims.sub,
-                    "role": claims.role,
-                },
-                "claims": claims,
-            }))),
-        )
-            .into_response(),
-        Err(reason) => (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({
-                "ok": false,
-                "error": { "code": "UNAUTHORIZED", "message": reason }
-            })),
-        )
-            .into_response(),
-    }
-}
-
-async fn google_config() -> Response {
-    (
-        StatusCode::OK,
-        Json(ApiEnvelope::ok(json!({
-            "enabled": false,
-            "clientId": null,
-        }))),
-    )
-        .into_response()
-}
-
-async fn webauthn_authentication_options() -> Response {
-    (
-        StatusCode::OK,
-        Json(ApiEnvelope::ok(json!({
-            "enabled": false,
-            "options": null,
-        }))),
-    )
-        .into_response()
-}
-
-fn try_local_fallback_login(state: &AppState, identifier: &str, password: &str) -> Option<Response> {
-    let secret = state.config.jwt_secret.as_deref()?;
-    match state.db.find_user_for_login(identifier) {
-        Ok(Some((user_id, role, stored_hash))) if verify_password(password, &stored_hash) => {
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            let claims = AuthClaims {
-                sub: user_id.clone(),
-                role: role.clone(),
-                exp: now + TOKEN_TTL_SECS,
-            };
-            let token = sign_jwt(&claims, secret);
-            let refresh_token = state
-                .db
-                .issue_refresh_token(&user_id, &role)
-                .unwrap_or_default();
-            Some(
-                (
-                    StatusCode::OK,
-                    Json(ApiEnvelope::ok(json!({
-                        "access_token": token,
-                        "refresh_token": refresh_token,
-                        "token_type": "Bearer",
-                        "expires_in": TOKEN_TTL_SECS,
-                        "role": role,
-                        "auth_source": "local-fallback",
-                        "user": { "id": user_id, "username": identifier, "role": role }
-                    }))),
-                )
-                    .into_response(),
-            )
-        }
-        _ => None,
-    }
 }
 
 async fn nexus_login(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<NexusLoginRequest>,
 ) -> Response {
     let identifier = req.identifier.trim();
@@ -197,44 +226,23 @@ async fn nexus_login(
             .into_response();
     }
 
-    let url = format!("{}/login", state.config.nexus_auth_hub_url);
-    let mut payload = json!({
+    // Exact contract expected by standalone `nexus-auth` (`POST /api/auth/login`):
+    // { identifier, password, device_name }
+    let payload = json!({
+        "identifier": identifier,
         "password": req.password,
         "device_name": req.device_name.as_deref().unwrap_or("MacOS Web Desktop"),
-        "app_id": state.config.nexus_app_id,
     });
-    if identifier.contains('@') {
-        payload["email"] = json!(identifier);
-    } else {
-        payload["username"] = json!(identifier);
-    }
 
-    let client = match reqwest::Client::builder()
-        .timeout(Duration::from_secs(5))
-        .build()
-    {
+    let client = match http_client() {
         Ok(c) => c,
-        Err(e) => {
-            if let Some(resp) = try_local_fallback_login(&state, identifier, &req.password) {
-                return resp;
-            }
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "ok": false, "error": { "code": "HTTP_CLIENT_ERROR", "message": e.to_string() } })),
-            )
-                .into_response();
-        }
+        Err(resp) => return resp,
     };
 
-    let mut request = client
-        .post(&url)
-        .header("X-Client-App", "erp-crm-core")
+    let req_builder = build_upstream_request(&client, &state, Method::POST, "/login", &headers)
         .json(&payload);
-    if let Some(key) = state.config.nexus_internal_key.as_deref() {
-        request = request.header("x-nexus-internal-key", key);
-    }
 
-    match request.send().await {
+    match req_builder.send().await {
         Ok(resp) => {
             let status = StatusCode::from_u16(resp.status().as_u16())
                 .unwrap_or(StatusCode::BAD_GATEWAY);
@@ -245,69 +253,267 @@ async fn nexus_login(
                 .map(|ct| ct.contains("application/json"))
                 .unwrap_or(false);
 
-            if status.is_success() && is_json {
-                let body: serde_json::Value = resp.json().await.unwrap_or_else(|_| json!({}));
-                return (StatusCode::OK, Json(ApiEnvelope::ok(body))).into_response();
-            }
-
-            // Central Hub explicitly rejected credentials.
-            if matches!(
-                status,
-                StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
-            ) {
-                let body: serde_json::Value = resp.json().await.unwrap_or_else(|_| json!({}));
+            if !is_json {
                 return (
-                    status,
+                    StatusCode::BAD_GATEWAY,
                     Json(json!({
                         "ok": false,
                         "error": {
-                            "code": "NEXUS_AUTH_REJECTED",
-                            "message": body.get("error").and_then(|v| v.as_str()).unwrap_or("Authentication failed")
+                            "code": "NEXUS_NON_JSON_RESPONSE",
+                            "message": format!("Nexus Auth returned non-JSON response (HTTP {})", status.as_u16())
                         }
                     })),
                 )
                     .into_response();
             }
 
-            // Hub returned 404/405/5xx or non-JSON (e.g. SPA fallback): try local ERP fallback.
-            if let Some(fallback_resp) =
-                try_local_fallback_login(&state, identifier, &req.password)
+            let body: Value = resp.json().await.unwrap_or_else(|_| json!({}));
+            if status.is_success() && body.get("success").and_then(|v| v.as_bool()).unwrap_or(true)
             {
-                return fallback_resp;
+                let token = body
+                    .get("token")
+                    .or_else(|| body.get("access_token"))
+                    .cloned()
+                    .unwrap_or(Value::Null);
+                let user = body.get("user").cloned().unwrap_or(Value::Null);
+                let role = user.get("role").cloned().unwrap_or(Value::Null);
+                (
+                    StatusCode::OK,
+                    Json(ApiEnvelope::ok(json!({
+                        "success": true,
+                        "access_token": token,
+                        "token": token,
+                        "token_type": "Bearer",
+                        "role": role,
+                        "user": user,
+                        "auth_source": "nexus-central-auth",
+                    }))),
+                )
+                    .into_response()
+            } else {
+                let message = body
+                    .get("error")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("Authentication failed");
+                (
+                    if status.is_success() {
+                        StatusCode::UNAUTHORIZED
+                    } else {
+                        status
+                    },
+                    Json(json!({
+                        "ok": false,
+                        "error": {
+                            "code": "NEXUS_AUTH_REJECTED",
+                            "message": message
+                        }
+                    })),
+                )
+                    .into_response()
             }
-
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(json!({
-                    "ok": false,
-                    "error": {
-                        "code": "NEXUS_HUB_UNAVAILABLE",
-                        "message": format!(
-                            "Nexus Central Auth returned HTTP {} and local credentials did not match",
-                            status.as_u16()
-                        )
-                    }
-                })),
-            )
-                .into_response()
         }
-        Err(err) => {
-            if let Some(fallback_resp) =
-                try_local_fallback_login(&state, identifier, &req.password)
-            {
-                return fallback_resp;
-            }
-            (
-                StatusCode::BAD_GATEWAY,
-                Json(json!({
-                    "ok": false,
-                    "error": {
-                        "code": "NEXUS_HUB_UNREACHABLE",
-                        "message": format!("Unable to reach Nexus Central Auth Hub: {err}")
-                    }
-                })),
-            )
-                .into_response()
-        }
+        Err(err) => (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({
+                "ok": false,
+                "error": {
+                    "code": "NEXUS_HUB_UNREACHABLE",
+                    "message": format!("Unable to reach Nexus Central Auth Hub: {err}")
+                }
+            })),
+        )
+            .into_response(),
     }
+}
+
+async fn nexus_logout(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    forward_to_hub(&state, Method::POST, "/logout", &headers, None).await
+}
+
+async fn nexus_me(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    forward_to_hub(&state, Method::GET, "/me", &headers, None).await
+}
+
+async fn nexus_activity(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    forward_to_hub(&state, Method::GET, "/activity", &headers, None).await
+}
+
+async fn nexus_list_sessions(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    forward_to_hub(&state, Method::GET, "/sessions", &headers, None).await
+}
+
+async fn nexus_revoke_all_sessions(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    forward_to_hub(&state, Method::DELETE, "/sessions", &headers, None).await
+}
+
+async fn nexus_revoke_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    forward_to_hub(
+        &state,
+        Method::DELETE,
+        &format!("/sessions/{id}"),
+        &headers,
+        None,
+    )
+    .await
+}
+
+async fn nexus_get_security_questions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Response {
+    forward_to_hub(&state, Method::GET, "/security-questions", &headers, None).await
+}
+
+async fn nexus_setup_security_question(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    forward_to_hub(
+        &state,
+        Method::POST,
+        "/security-questions/setup",
+        &headers,
+        Some(body),
+    )
+    .await
+}
+
+async fn nexus_recover_security_question(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    forward_to_hub(
+        &state,
+        Method::POST,
+        "/security-questions/recover",
+        &headers,
+        Some(body),
+    )
+    .await
+}
+
+async fn nexus_webauthn_list_credentials(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Response {
+    forward_to_hub(&state, Method::GET, "/webauthn/credentials", &headers, None).await
+}
+
+async fn nexus_webauthn_delete_credential(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    forward_to_hub(
+        &state,
+        Method::DELETE,
+        &format!("/webauthn/credentials/{id}"),
+        &headers,
+        None,
+    )
+    .await
+}
+
+async fn nexus_webauthn_registration_options(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Response {
+    forward_to_hub(
+        &state,
+        Method::GET,
+        "/webauthn/registration-options",
+        &headers,
+        None,
+    )
+    .await
+}
+
+async fn nexus_webauthn_registration_verify(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    forward_to_hub(
+        &state,
+        Method::POST,
+        "/webauthn/registration-verify",
+        &headers,
+        Some(body),
+    )
+    .await
+}
+
+async fn nexus_webauthn_authentication_options(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    let qs = match params.get("identifier") {
+        Some(id) if !id.trim().is_empty() => format!("?identifier={}", id.trim()),
+        _ => String::new(),
+    };
+    forward_to_hub(
+        &state,
+        Method::GET,
+        &format!("/webauthn/authentication-options{qs}"),
+        &headers,
+        None,
+    )
+    .await
+}
+
+async fn nexus_webauthn_authentication_verify(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    forward_to_hub(
+        &state,
+        Method::POST,
+        "/webauthn/authentication-verify",
+        &headers,
+        Some(body),
+    )
+    .await
+}
+
+async fn nexus_pin_setup(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    forward_to_hub(&state, Method::POST, "/pin/setup", &headers, Some(body)).await
+}
+
+async fn nexus_pin_verify(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    forward_to_hub(&state, Method::POST, "/pin/verify", &headers, Some(body)).await
+}
+
+async fn nexus_pin_update(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    forward_to_hub(&state, Method::POST, "/pin/update", &headers, Some(body)).await
+}
+
+async fn google_config() -> Response {
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({
+            "enabled": false,
+            "clientId": null,
+        }))),
+    )
+        .into_response()
 }

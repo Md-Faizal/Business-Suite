@@ -17,6 +17,8 @@ database/backups/*
 services/api/uploads/*
 !services/api/uploads/.gitkeep
 !services/api/uploads/**/.gitkeep
+archive/legacy-nodejs/services/api/uploads/*
+!archive/legacy-nodejs/services/api/uploads/.gitkeep
 Wallpapers/*
 !Wallpapers/.gitkeep
 CloudStorage/*
