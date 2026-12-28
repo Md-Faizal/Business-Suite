@@ -1247,7 +1247,7 @@ export class AuthController {
 
       if (assertion) {
         const { deviceName, deviceType, clientType } = await this.getDeviceInfo();
-        const response = await fetch('https://faizal.uk/api/auth/webauthn/authentication-verify', {
+        const response = await fetch('/api/v1/auth/nexus/webauthn/authentication-verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1325,7 +1325,7 @@ export class AuthController {
         return;
       }
 
-      const optionsRes = await fetch('https://faizal.uk/api/auth/webauthn/registration-options');
+      const optionsRes = await fetch('/api/v1/auth/nexus/webauthn/registration-options', { credentials: 'include' });
       if (!optionsRes.ok) throw new Error('Unable to prepare Passkey setup');
       const options = this.prepareRegistrationOptions(await optionsRes.json());
       const credential = await navigator.credentials.create({
@@ -1340,7 +1340,7 @@ export class AuthController {
                              navigator.userAgent.includes('iPhone') ? 'iCloud Keychain (iPhone)' :
                              navigator.userAgent.includes('Android') ? 'Android Passkey' : (deviceName || 'Passkey');
 
-        const verifyRes = await fetch('https://faizal.uk/api/auth/webauthn/registration-verify', {
+        const verifyRes = await fetch('/api/v1/auth/nexus/webauthn/registration-verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1393,7 +1393,7 @@ export class AuthController {
 
       if (assertion) {
         const { deviceName, deviceType, clientType } = await this.getDeviceInfo();
-        const response = await fetch('https://faizal.uk/api/auth/webauthn/authentication-verify', {
+        const response = await fetch('/api/v1/auth/nexus/webauthn/authentication-verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
