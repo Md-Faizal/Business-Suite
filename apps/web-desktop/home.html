@@ -150,7 +150,7 @@
           return;
         }
 
-        // 2. Validate session with Nexus Auth via erp-crm-core proxy
+        // 2. Validate session with Nexus Auth via erp-crm-core proxy (retry once on transient 5xx)
         const authToken = localStorage.getItem('nexus_token') || localStorage.getItem('auth_token');
         if (!authToken) {
           console.warn('Unauthorized: No Nexus token. Redirecting to login...');
@@ -158,15 +158,25 @@
           redirectToLogin();
           return;
         }
-        const verifyRes = await fetch('/api/v1/auth/nexus/me', {
-          headers: { Authorization: `Bearer ${authToken}` }
+        const fetchVerify = () => fetch('/api/v1/auth/nexus/me', {
+          headers: { Authorization: `Bearer ${authToken}` },
+          cache: 'no-store'
         });
-        if (!verifyRes.ok) {
+        let verifyRes = await fetchVerify();
+        if (verifyRes.status >= 500) {
+          await new Promise(r => setTimeout(r, 1200));
+          verifyRes = await fetchVerify();
+        }
+        if (verifyRes.status === 401 || verifyRes.status === 403) {
           console.warn('Unauthorized: Session invalid on backend. Redirecting to login...');
           sessionStorage.removeItem('macos_session_active');
           localStorage.removeItem('nexus_token');
           localStorage.removeItem('auth_token');
           redirectToLogin();
+          return;
+        }
+        if (!verifyRes.ok) {
+          console.warn('Transient backend error during verify (HTTP ' + verifyRes.status + '); keeping session.');
           return;
         }
 

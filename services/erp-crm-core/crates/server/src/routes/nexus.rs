@@ -114,21 +114,8 @@ fn build_upstream_request(
     }
     // Forward browser Origin (or reconstruct from X-Forwarded-Proto + Host on same-origin GET)
     // so WebAuthn stores and verifies the actual rpId/origin (e.g. https://mac.faizal.uk).
-    if let Some(origin) = headers.get(header::ORIGIN) {
+    if let Some(origin) = resolve_forwarded_origin(headers) {
         req = req.header(header::ORIGIN, origin);
-    } else if let Some(host) = headers.get(header::HOST).and_then(|v| v.to_str().ok()) {
-        let proto = headers
-            .get("x-forwarded-proto")
-            .and_then(|v| v.to_str().ok())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| {
-                if host.starts_with("localhost") || host.starts_with("127.0.0.1") {
-                    "http"
-                } else {
-                    "https"
-                }
-            });
-        req = req.header(header::ORIGIN, format!("{proto}://{host}"));
     }
     if let Some(key) = state.config.nexus_internal_key.as_deref() {
         req = req.header("x-nexus-internal-key", key);
@@ -551,4 +538,48 @@ async fn google_config() -> Response {
         }))),
     )
         .into_response()
+}
+
+fn resolve_forwarded_origin(headers: &HeaderMap) -> Option<String> {
+    if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
+        let trimmed = origin.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_string());
+        }
+    }
+    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok())?;
+    let proto = headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            if host.starts_with("localhost") || host.starts_with("127.0.0.1") {
+                "http"
+            } else {
+                "https"
+            }
+        });
+    Some(format!("{proto}://{host}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderValue;
+
+    #[test]
+    fn resolves_origin_from_header_or_forwarded_proto_host() {
+        let mut h = HeaderMap::new();
+        h.insert(header::ORIGIN, HeaderValue::from_static("https://mac.faizal.uk"));
+        assert_eq!(resolve_forwarded_origin(&h).as_deref(), Some("https://mac.faizal.uk"));
+
+        let mut h2 = HeaderMap::new();
+        h2.insert(header::HOST, HeaderValue::from_static("mac.faizal.uk"));
+        h2.insert("x-forwarded-proto", HeaderValue::from_static("https"));
+        assert_eq!(resolve_forwarded_origin(&h2).as_deref(), Some("https://mac.faizal.uk"));
+
+        let mut h3 = HeaderMap::new();
+        h3.insert(header::HOST, HeaderValue::from_static("localhost:5173"));
+        assert_eq!(resolve_forwarded_origin(&h3).as_deref(), Some("http://localhost:5173"));
+    }
 }

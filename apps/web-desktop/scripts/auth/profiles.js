@@ -4,6 +4,18 @@
  * and persistence in localStorage for the macOS Lockscreen and Settings.
  */
 
+const NEXUS_AUTH_ORIGIN = 'https://auth.faizal.uk';
+
+export function resolveAvatarUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/assets/')) return trimmed;
+  if (trimmed.startsWith('/')) return `${NEXUS_AUTH_ORIGIN}${trimmed}`;
+  return trimmed;
+}
+
 export class ProfileManager {
   static STORAGE_KEY = 'macos_remembered_users';
   static ACTIVE_USER_KEY = 'macos_active_user_id';
@@ -155,8 +167,8 @@ export class ProfileManager {
       id: existingIndex !== -1 ? users[existingIndex].id : id,
       identifier: identifier || (existingIndex !== -1 ? users[existingIndex].identifier : ''),
       displayName: userData.displayName || userData.display_name || userData.full_name || userData.name || (identifier ? identifier.split('@')[0] : 'User'),
-      displayPicture: userData.displayPicture || userData.display_picture || userData.avatar_url || userData.profile_picture || (existingIndex !== -1 ? users[existingIndex].displayPicture : null),
-      isTouchIdEnabled: userData.isTouchIdEnabled !== undefined ? userData.isTouchIdEnabled : (existingIndex !== -1 ? users[existingIndex].isTouchIdEnabled : false),
+      displayPicture: resolveAvatarUrl(userData.displayPicture || userData.display_picture || userData.avatar_url || userData.profile_picture) || (existingIndex !== -1 ? resolveAvatarUrl(users[existingIndex].displayPicture) : null),
+      isTouchIdEnabled: userData.isTouchIdEnabled !== undefined ? Boolean(userData.isTouchIdEnabled) : (existingIndex !== -1 ? Boolean(users[existingIndex].isTouchIdEnabled) : false),
       role: userData.role || (existingIndex !== -1 ? users[existingIndex].role : 'user'),
       lastActive: Date.now()
     };

@@ -5,7 +5,7 @@
 
 import { DialogManager } from './dialog-manager.js';
 import { LockscreenDragController } from './lockscreen-drag.js';
-import { profileManager } from './profiles.js';
+import { profileManager, resolveAvatarUrl } from './profiles.js';
 
 const getScopedStorageKey = (baseKey) => {
   const userId = window.currentUserData?.id || sessionStorage.getItem('macos_user_id') || localStorage.getItem('macos_active_user_id') || 'guest';
@@ -16,6 +16,8 @@ const getScopedStorageKey = (baseKey) => {
 export class AuthController {
   constructor() {
     this.profileManager = profileManager;
+    this.loginInFlight = false;
+    this.authInFlight = false;
     this.initDOMElements();
     this.initDialogManager();
     this.initDragController();
@@ -599,10 +601,60 @@ export class AuthController {
     }
   }
 
+  getActiveToken() {
+    return localStorage.getItem('nexus_token') || localStorage.getItem('auth_token') || null;
+  }
+
+  saveAuthSession(data) {
+    const token = data?.access_token || data?.token || null;
+    if (token) {
+      localStorage.setItem('nexus_token', token);
+      if (window.ErpV1?.setToken) window.ErpV1.setToken(token);
+    }
+    sessionStorage.setItem('macos_session_active', 'true');
+    const role = data?.role || data?.user?.role;
+    if (role) sessionStorage.setItem('macos_user_role', role);
+    if (data?.user?.id) {
+      sessionStorage.setItem('macos_user_id', data.user.id);
+      localStorage.setItem('macos_active_user_id', data.user.id);
+    }
+    if (Array.isArray(data?.permissions?.allowedApps) && data.permissions.allowedApps.length > 0) {
+      sessionStorage.setItem('macos_allowed_apps', JSON.stringify(data.permissions.allowedApps));
+    }
+    return token;
+  }
+
+  clearAuthSession() {
+    sessionStorage.removeItem('macos_session_active');
+    sessionStorage.removeItem('macos_user_role');
+    sessionStorage.removeItem('macos_user_id');
+    localStorage.removeItem('nexus_token');
+    localStorage.removeItem('auth_token');
+    if (window.ErpV1?.setToken) window.ErpV1.setToken(null);
+  }
+
+  showAccountModalStep(stepEl) {
+    [
+      this.rememberAccountStep,
+      this.rememberAccountWarningStep,
+      this.rememberAccountDismissStep,
+      this.touchIdChoiceStep,
+      this.touchIdDismissStep,
+      document.getElementById('touchIdFailedStep')
+    ].forEach((el) => {
+      if (el) el.style.display = 'none';
+    });
+    if (stepEl) stepEl.style.display = 'block';
+    this.dialogManager.openModal(this.accountPreferenceModal);
+  }
+
   /* --------------------------------------------------------------------------
      AUTHENTICATION FLOWS
      -------------------------------------------------------------------------- */
   async handleLogin() {
+    clearTimeout(this.loginAutoSubmitTimer);
+    if (this.loginInFlight || this.authInFlight) return;
+
     const identifier = this.loginIdentifierInput?.value.trim() || '';
     const password = this.passwordInput?.value || '';
     const passwordRequired = document.getElementById('loginPasswordField')?.style.display !== 'none';
@@ -616,7 +668,9 @@ export class AuthController {
       return;
     }
 
-    const { deviceName, deviceType, clientType } = await this.getDeviceInfo();
+    this.loginInFlight = true;
+    this.authInFlight = true;
+    const { deviceName } = await this.getDeviceInfo();
 
     try {
       const response = await fetch('/api/v1/auth/nexus/login', {
@@ -629,11 +683,7 @@ export class AuthController {
       const data = raw?.data || raw || {};
 
       if (response.ok && raw?.ok !== false) {
-        const token = data.access_token || data.token || null;
-        if (token) {
-          localStorage.setItem('nexus_token', token);
-          if (window.ErpV1?.setToken) window.ErpV1.setToken(token);
-        }
+        clearTimeout(this.loginAutoSubmitTimer);
         await this.finishAuthenticatedLogin(data, identifier);
       } else {
         if (this.passwordInput) {
@@ -646,22 +696,21 @@ export class AuthController {
     } catch (err) {
       console.error('Login error:', err);
       alert('Could not connect to authentication server');
+    } finally {
+      this.loginInFlight = false;
+      this.authInFlight = false;
     }
   }
 
   async finishAuthenticatedLogin(data, identifier) {
-    sessionStorage.setItem('macos_session_active', 'true');
-    if (data.role || data.user?.role) sessionStorage.setItem('macos_user_role', data.role || data.user.role);
-    if (data.user?.id) sessionStorage.setItem('macos_user_id', data.user.id);
-    if (Array.isArray(data.permissions?.allowedApps) && data.permissions.allowedApps.length > 0) {
-      sessionStorage.setItem('macos_allowed_apps', JSON.stringify(data.permissions.allowedApps));
-    }
+    this.saveAuthSession(data);
     const profile = await this.loadAuthenticatedProfile();
 
     if (
-      data.role === 'worker' &&
+      (data.role === 'worker' || data.user?.role === 'worker') &&
       data.user &&
       !data.user.hasLocalPassword &&
+      !data.user.has_password &&
       localStorage.getItem('worker_password_prompt_dismissed') !== 'true'
     ) {
       await this.showWorkerCredentialPrompt(data, profile);
@@ -1015,18 +1064,24 @@ export class AuthController {
     const displayName = authUser?.name || authUser?.full_name || authUser?.displayName || authUser?.username ||
       profile?.display_name || profile?.full_name || profile?.name ||
       (normIdentifier ? normIdentifier.split('@')[0] : 'User');
-    const displayPicture = authUser?.picture || authUser?.avatar_url || authUser?.displayPicture ||
-      profile?.display_picture || profile?.avatar_url || profile?.profile_picture || null;
+    const displayPicture = resolveAvatarUrl(
+      authUser?.picture || authUser?.avatar_url || authUser?.displayPicture ||
+      profile?.display_picture || profile?.avatar_url || profile?.profile_picture || null
+    );
     const role = authUser?.role || profile?.role || 'user';
+    const existingProfile = this.profileManager.getUsers().find(
+      (u) => (userId && u.id === userId) || (normIdentifier && u.identifier?.toLowerCase() === normIdentifier.toLowerCase())
+    );
+    const hasTouchIdForAccount = Boolean(existingProfile?.isTouchIdEnabled);
 
-    const saveRememberedProfile = () => {
+    const saveRememberedProfile = (touchIdOverride) => {
       this.profileManager.saveUser({
         id: userId,
         identifier: normIdentifier,
         displayName,
         displayPicture,
         role,
-        isTouchIdEnabled: localStorage.getItem('touchIdEnabled') === 'true'
+        isTouchIdEnabled: touchIdOverride !== undefined ? Boolean(touchIdOverride) : hasTouchIdForAccount
       });
       this.syncProfile();
     };
@@ -1040,16 +1095,13 @@ export class AuthController {
 
     const showTouchIdChoice = () => {
       if (
-        localStorage.getItem('touchIdEnabled') === 'true' ||
+        hasTouchIdForAccount ||
         localStorage.getItem(`macos_touchid_prompt_dismissed_${normIdentifier}`) === 'true'
       ) {
         this.goHome();
         return;
       }
-      if (this.rememberAccountStep) this.rememberAccountStep.style.display = 'none';
-      if (this.rememberAccountWarningStep) this.rememberAccountWarningStep.style.display = 'none';
-      if (this.touchIdChoiceStep) this.touchIdChoiceStep.style.display = 'block';
-      this.dialogManager.openModal(this.accountPreferenceModal);
+      this.showAccountModalStep(this.touchIdChoiceStep);
     };
 
     if (isThisAccountRemembered) {
@@ -1058,12 +1110,7 @@ export class AuthController {
       showTouchIdChoice();
     } else {
       // Account is NOT remembered yet -> show Remember Account prompt
-      if (this.rememberAccountStep) this.rememberAccountStep.style.display = 'block';
-      if (this.rememberAccountWarningStep) this.rememberAccountWarningStep.style.display = 'none';
-      if (this.rememberAccountDismissStep) this.rememberAccountDismissStep.style.display = 'none';
-      if (this.touchIdChoiceStep) this.touchIdChoiceStep.style.display = 'none';
-      if (this.touchIdDismissStep) this.touchIdDismissStep.style.display = 'none';
-      this.dialogManager.openModal(this.accountPreferenceModal);
+      this.showAccountModalStep(this.rememberAccountStep);
     }
 
     const continueWithoutRemembering = () => {
@@ -1122,14 +1169,23 @@ export class AuthController {
     document.getElementById('confirmSkipTouchIdBtn').onclick = () => this.goHome();
 
     document.getElementById('chooseTouchIdBtn').onclick = () => {
-      this.dialogManager.openModal(this.touchIdSetupModal, this.setupPasswordInput);
+      if (this.getActiveToken()) {
+        // Active Bearer token already exists (Nexus password OR Google OAuth): skip redundant password prompt.
+        this.registerBiometrics(true);
+      } else {
+        this.dialogManager.openModal(this.touchIdSetupModal, this.setupPasswordInput);
+      }
     };
 
     // Touch ID Setup Failed Handlers
     document.getElementById('touchIdFailedRetryBtn').onclick = () => {
       this.dialogManager.closeModal(this.accountPreferenceModal);
-      if (this.setupPasswordInput) this.setupPasswordInput.value = '';
-      this.dialogManager.openModal(this.touchIdSetupModal, this.setupPasswordInput);
+      if (this.getActiveToken()) {
+        this.registerBiometrics(true);
+      } else {
+        if (this.setupPasswordInput) this.setupPasswordInput.value = '';
+        this.dialogManager.openModal(this.touchIdSetupModal, this.setupPasswordInput);
+      }
     };
 
     document.getElementById('touchIdFailedNotNowBtn').onclick = () => this.goHome();
@@ -1229,7 +1285,7 @@ export class AuthController {
   }
 
   async initConditionalPasskey() {
-    if (this.conditionalPasskeyInFlight) return;
+    if (this.conditionalPasskeyInFlight || this.authInFlight || this.loginInFlight || this.touchIdRegistrationInFlight) return;
     if (typeof window === 'undefined' || !window.PublicKeyCredential) return;
     if (typeof PublicKeyCredential.isConditionalMediationAvailable !== 'function') return;
 
@@ -1293,53 +1349,52 @@ export class AuthController {
     }
   }
 
-  async registerBiometrics() {
+  async registerBiometrics(useActiveToken = false) {
     if (this.touchIdRegistrationInFlight) return;
-    const password = this.setupPasswordInput?.value;
-    if (!password) return alert('Please enter your password.');
 
     const showTouchIdFailed = (title, message) => {
       this.dialogManager.closeModal(this.touchIdSetupModal);
-      if (this.rememberAccountStep) this.rememberAccountStep.style.display = 'none';
-      if (this.rememberAccountWarningStep) this.rememberAccountWarningStep.style.display = 'none';
-      if (this.rememberAccountDismissStep) this.rememberAccountDismissStep.style.display = 'none';
-      if (this.touchIdChoiceStep) this.touchIdChoiceStep.style.display = 'none';
-      if (this.touchIdDismissStep) this.touchIdDismissStep.style.display = 'none';
-
-      const failedStep = document.getElementById('touchIdFailedStep');
       const titleEl = document.getElementById('touchIdFailedTitle');
       const msgEl = document.getElementById('touchIdFailedMessage');
       if (titleEl && title) titleEl.textContent = title;
       if (msgEl && message) msgEl.textContent = message;
-      if (failedStep) failedStep.style.display = 'block';
-
-      this.dialogManager.openModal(this.accountPreferenceModal);
+      this.showAccountModalStep(document.getElementById('touchIdFailedStep'));
     };
+
+    let token = this.getActiveToken();
+    const shouldLoginFirst = !useActiveToken && !token;
+    if (shouldLoginFirst) {
+      const password = this.setupPasswordInput?.value;
+      if (!password) return alert('Please enter your password.');
+    }
 
     // Abort any pending conditional mediation request so credentials.create doesn't collide
     this.abortPendingWebAuthn();
     this.webAuthnAbortController = new AbortController();
     this.touchIdRegistrationInFlight = true;
+    this.authInFlight = true;
 
     try {
-      const authRes = await fetch('/api/v1/auth/nexus/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: this.loginIdentifierInput?.value.trim(), password })
-      });
+      if (shouldLoginFirst) {
+        const password = this.setupPasswordInput?.value;
+        const identifier = this.loginIdentifierInput?.value.trim() || this.profileManager.getActiveUser()?.identifier || '';
+        const authRes = await fetch('/api/v1/auth/nexus/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier, password })
+        });
 
-      if (!authRes.ok) {
-        const authData = await authRes.json().catch(() => ({}));
-        alert(authData?.error?.message || authData.error || 'Incorrect password');
-        return;
+        const authRaw = await authRes.json().catch(() => ({}));
+        if (!authRes.ok || authRaw?.ok === false) {
+          alert(authRaw?.error?.message || authRaw?.error || 'Incorrect password');
+          return;
+        }
+        const authData = authRaw?.data || authRaw || {};
+        token = this.saveAuthSession(authData);
       }
 
-      const authRaw = await authRes.json().catch(() => ({}));
-      const authData = authRaw?.data || authRaw || {};
-      const token = authData.access_token || authData.token || localStorage.getItem('nexus_token') || localStorage.getItem('auth_token');
-      if (token) {
-        localStorage.setItem('nexus_token', token);
-        if (window.ErpV1?.setToken) window.ErpV1.setToken(token);
+      if (!token) {
+        throw new Error('Active session token not found. Please sign in again.');
       }
 
       if (!window.PublicKeyCredential) {
@@ -1347,12 +1402,15 @@ export class AuthController {
         return;
       }
 
-      const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+      const authHeaders = { Authorization: `Bearer ${token}` };
       const optionsRes = await fetch('/api/v1/auth/nexus/webauthn/registration-options', {
         headers: authHeaders
       });
-      if (!optionsRes.ok) throw new Error('Unable to prepare Passkey setup');
-      const optionsRaw = await optionsRes.json();
+      const optionsRaw = await optionsRes.json().catch(() => ({}));
+      if (!optionsRes.ok || optionsRaw?.ok === false) {
+        const msg = optionsRaw?.error?.message || optionsRaw?.error || `HTTP ${optionsRes.status}`;
+        throw new Error(`Unable to prepare Passkey setup: ${msg}`);
+      }
       const optionsPayload = optionsRaw?.data || optionsRaw || {};
       const challengeKey = optionsPayload.challenge_key || optionsPayload.challengeKey;
       const options = this.prepareRegistrationOptions(optionsPayload.options || optionsPayload);
@@ -1383,9 +1441,16 @@ export class AuthController {
             response: serialized.response
           })
         });
-        if (!verifyRes.ok) throw new Error('Passkey registration was not verified');
+        const verifyRaw = await verifyRes.json().catch(() => ({}));
+        if (!verifyRes.ok || verifyRaw?.ok === false) {
+          const msg = verifyRaw?.error?.message || verifyRaw?.error || `HTTP ${verifyRes.status}`;
+          throw new Error(`Passkey verification failed: ${msg}`);
+        }
 
-        localStorage.setItem('touchIdEnabled', 'true');
+        const activeUser = this.profileManager.getActiveUser();
+        if (activeUser) {
+          this.profileManager.saveUser({ ...activeUser, isTouchIdEnabled: true });
+        }
         sessionStorage.setItem('macos_session_active', 'true');
 
         alert('✓ Passkey / Touch ID setup successful!');
@@ -1401,6 +1466,7 @@ export class AuthController {
       showTouchIdFailed('Touch ID Setup Failed', err.message || 'Passkey setup could not be completed. You can retry now or continue using your password.');
     } finally {
       this.touchIdRegistrationInFlight = false;
+      this.authInFlight = false;
       this.webAuthnAbortController = null;
     }
   }
@@ -1441,19 +1507,11 @@ export class AuthController {
         const resRaw = await response.json().catch(() => ({}));
         const resData = resRaw?.data || resRaw || {};
         if (response.ok && resRaw?.ok !== false) {
-          const token = resData.access_token || resData.token || null;
-          if (token) {
-            localStorage.setItem('nexus_token', token);
-            if (window.ErpV1?.setToken) window.ErpV1.setToken(token);
-          }
           const resolvedIdentifier = identifier || resData?.user?.username || resData?.user?.email;
           if (resolvedIdentifier) {
             localStorage.setItem('macos_user_identifier', resolvedIdentifier);
           }
-          localStorage.setItem('touchIdEnabled', 'true');
-          sessionStorage.setItem('macos_session_active', 'true');
-          const profile = await this.loadAuthenticatedProfile();
-          this.showRememberAccountPrompt(resolvedIdentifier, profile, resData?.user || null);
+          await this.finishAuthenticatedLogin(resData, resolvedIdentifier);
         } else {
           alert(resData.error || 'Passkey sign-in failed');
         }
@@ -1846,12 +1904,17 @@ export class AuthController {
       } else {
         this.profileManager.clearAllUsers();
       }
-      sessionStorage.removeItem('macos_session_active');
-      localStorage.removeItem('nexus_token');
-      localStorage.removeItem('auth_token');
-      if (window.ErpV1?.setToken) window.ErpV1.setToken(null);
+      const token = this.getActiveToken();
+      if (token) {
+        try {
+          await fetch('/api/v1/auth/nexus/logout', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` }
+          });
+        } catch (e) { }
+      }
+      this.clearAuthSession();
       if (this.profileMenu) this.profileMenu.classList.remove('active');
-      try { await fetch('/api/v1/auth/nexus/logout', { method: 'POST' }); } catch (e) { }
       await this.syncProfile();
       this.updateLoginHint();
     });
@@ -1873,8 +1936,13 @@ export class AuthController {
 
       this.passwordInput.addEventListener('input', () => {
         clearTimeout(this.loginAutoSubmitTimer);
+        if (this.loginInFlight || this.authInFlight) return;
         if (!this.loginIdentifierInput?.value.trim() || !this.passwordInput.value || !this.loginModal?.classList.contains('active')) return;
-        this.loginAutoSubmitTimer = setTimeout(() => this.handleLogin(), 900);
+        this.loginAutoSubmitTimer = setTimeout(() => {
+          if (!this.loginInFlight && !this.authInFlight && this.passwordInput?.value && this.loginModal?.classList.contains('active')) {
+            this.handleLogin();
+          }
+        }, 900);
       });
     }
 
