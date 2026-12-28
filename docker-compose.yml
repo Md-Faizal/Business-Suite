@@ -155,6 +155,35 @@ services:
       timeout: 3s
       retries: 5
 
+  customer-portal-green:
+    image: ${CUSTOMER_PORTAL_IMAGE:-ghcr.io/md-faizal/customer-portal:latest}
+    container_name: customer-portal-green
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3006:3005"
+    environment:
+      - PORTAL_PORT=3005
+      - UPSTREAM_API_URL=${UPSTREAM_API_URL:-http://erp-crm-blue:4100}
+      - PORTAL_STATIC_DIR=/app/apps/customer-portal/dist
+      - PORTAL_READ_RPM=${PORTAL_READ_RPM:-90}
+      - PORTAL_WRITE_RPM=${PORTAL_WRITE_RPM:-15}
+    volumes:
+      - ./apps/customer-portal/dist:/app/apps/customer-portal/dist:ro
+    mem_limit: ${PORTAL_MEM_LIMIT:-32m}
+    cpus: ${PORTAL_CPUS:-0.25}
+    depends_on:
+      - erp-crm-blue
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3005/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   # Self-hosted Turso / libSQL primary (run on my-mac ONLY: docker compose --profile turso-primary up -d sqld)
   sqld:
     image: ghcr.io/tursodatabase/libsql-server:latest
