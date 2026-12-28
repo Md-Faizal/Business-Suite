@@ -112,6 +112,24 @@ fn build_upstream_request(
     if let Some(ua) = headers.get(header::USER_AGENT) {
         req = req.header(header::USER_AGENT, ua);
     }
+    // Forward browser Origin (or reconstruct from X-Forwarded-Proto + Host on same-origin GET)
+    // so WebAuthn stores and verifies the actual rpId/origin (e.g. https://mac.faizal.uk).
+    if let Some(origin) = headers.get(header::ORIGIN) {
+        req = req.header(header::ORIGIN, origin);
+    } else if let Some(host) = headers.get(header::HOST).and_then(|v| v.to_str().ok()) {
+        let proto = headers
+            .get("x-forwarded-proto")
+            .and_then(|v| v.to_str().ok())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| {
+                if host.starts_with("localhost") || host.starts_with("127.0.0.1") {
+                    "http"
+                } else {
+                    "https"
+                }
+            });
+        req = req.header(header::ORIGIN, format!("{proto}://{host}"));
+    }
     if let Some(key) = state.config.nexus_internal_key.as_deref() {
         req = req.header("x-nexus-internal-key", key);
     }
