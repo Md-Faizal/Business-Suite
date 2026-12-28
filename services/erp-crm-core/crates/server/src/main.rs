@@ -155,6 +155,7 @@ fn build_router(state: AppState) -> Router {
         .nest("/products", routes::catalog::products_router())
         .nest("/invoices", routes::billing::invoices_router())
         .nest("/payments", routes::billing::payments_router())
+        .nest("/billing", routes::billing::billing_ledger_router())
         .nest("/analytics", routes::analytics::router())
         .nest("/manufacturing", routes::medium::manufacturing_router())
         .nest("/directory", routes::medium::directory_router())

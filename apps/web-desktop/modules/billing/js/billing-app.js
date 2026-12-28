@@ -58,9 +58,30 @@ export class BillingAPI {
     }
   }
 
+  resolveUrl(endpoint, useRootUrl = false) {
+    if (useRootUrl) return endpoint;
+    const ep = String(endpoint || '');
+    const map = [
+      ['/billing/ledger/customers', '/v1/billing/ledger/customers'],
+      ['/billing/invoices/ledger/recalculate', '/v1/billing/ledger/recalculate'],
+      ['/billing/invoices/payments/total-collected', '/v1/payments/total-collected'],
+      ['/billing/invoices/payments', '/v1/payments'],
+      ['/billing/invoices/invoices', '/v1/invoices'],
+      ['/billing/orders/rolling-list/counts', '/v1/orders/rolling-list/counts'],
+      ['/billing/orders', '/v1/orders'],
+      ['/billing/estimates', '/v1/estimates'],
+    ];
+    for (const [legacy, v1] of map) {
+      if (ep === legacy || ep.startsWith(`${legacy}?`) || ep.startsWith(`${legacy}/`)) {
+        return `${this.baseURL}${v1}${ep.slice(legacy.length)}`;
+      }
+    }
+    return `${this.baseURL}${ep}`;
+  }
+
   async request(endpoint, options = {}) {
     const method = (options.method || 'GET').toUpperCase();
-    const url = options.useRootUrl ? endpoint : `${this.baseURL}${endpoint}`;
+    const url = this.resolveUrl(endpoint, options.useRootUrl);
 
     // For non-GET requests (mutations: POST, PUT, DELETE, PATCH):
     if (method !== 'GET') {

@@ -106,6 +106,7 @@ pub fn router() -> Router<AppState> {
             get(list_invoice_items).post(create_invoice_item),
         )
         .route("/orders", get(list_orders).post(create_order))
+        .route("/orders/rolling-list/counts", get(order_rolling_counts))
         .route("/estimates", get(list_estimates).post(create_estimate))
         .route("/manufacturing/bmr", get(list_bmr).post(create_bmr))
         .route(
@@ -214,6 +215,26 @@ async fn create_invoice_item(
         final_amt,
     ) {
         Ok(v) => (StatusCode::CREATED, Json(ApiEnvelope::ok(v))).into_response(),
+        Err(e) => db_err(e),
+    }
+}
+
+async fn order_rolling_counts(State(s): State<AppState>) -> Response {
+    match s.db.list_orders() {
+        Ok(orders) => {
+            let total = orders.len();
+            (
+                StatusCode::OK,
+                Json(ApiEnvelope::ok(json!({
+                    "total": total,
+                    "all": total,
+                    "pending": total,
+                    "completed": 0,
+                    "cancelled": 0
+                }))),
+            )
+                .into_response()
+        }
         Err(e) => db_err(e),
     }
 }

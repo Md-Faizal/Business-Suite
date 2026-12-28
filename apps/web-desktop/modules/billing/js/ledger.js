@@ -739,7 +739,7 @@ class LedgerView {
     try {
       // 1. Fire-and-forget management tasks (Recalculate & Activity status)
       // These are important but shouldn't block the initial render - the polling will pick up the changes
-      fetch('/api/billing/invoices/ledger/recalculate', { method: 'POST' })
+      fetch('/api/v1/billing/ledger/recalculate', { method: 'POST' })
         .catch(e => log.warn('Background recalculate failed:', e));
         
       fetch('/api/v1/contacts/activity/update-all', { method: 'POST' })

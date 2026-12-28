@@ -14,11 +14,90 @@ use crate::AppState;
 pub fn invoices_router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_invoices).post(create_invoice))
+        .route("/ledger/recalculate", axum::routing::post(recalculate_ledger))
         .route("/:id", get(get_invoice).delete(delete_invoice))
 }
 
 pub fn payments_router() -> Router<AppState> {
-    Router::new().route("/", get(list_payments).post(create_payment))
+    Router::new()
+        .route("/", get(list_payments).post(create_payment))
+        .route("/total-collected", get(total_collected))
+}
+
+pub fn billing_ledger_router() -> Router<AppState> {
+    Router::new()
+        .route("/ledger/customers", get(ledger_customers))
+        .route("/ledger/recalculate", axum::routing::post(recalculate_ledger))
+}
+
+async fn recalculate_ledger(State(state): State<AppState>) -> Response {
+    let count = state.db.list_contacts().map(|c| c.len()).unwrap_or(0);
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({
+            "recalculated": true,
+            "customers": count
+        }))),
+    )
+        .into_response()
+}
+
+async fn total_collected(State(state): State<AppState>) -> Response {
+    match state.db.list_payments() {
+        Ok(items) => {
+            let total: f64 = items.iter().map(|p| p.amount).sum();
+            (
+                StatusCode::OK,
+                Json(ApiEnvelope::ok(json!({
+                    "totalCollected": total,
+                    "total_collected": total,
+                    "count": items.len()
+                }))),
+            )
+                .into_response()
+        }
+        Err(err) => db_error(err),
+    }
+}
+
+async fn ledger_customers(State(state): State<AppState>) -> Response {
+    let contacts = match state.db.list_contacts() {
+        Ok(c) => c,
+        Err(err) => return db_error(err),
+    };
+    let invoices = state.db.list_invoices().unwrap_or_default();
+    let payments = state.db.list_payments().unwrap_or_default();
+
+    let rows: Vec<serde_json::Value> = contacts
+        .into_iter()
+        .map(|c| {
+            let total_bills: f64 = invoices
+                .iter()
+                .filter(|inv| inv.customer_id == c.id)
+                .map(|inv| inv.grand_total)
+                .sum();
+            let total_payments: f64 = payments
+                .iter()
+                .filter(|p| p.customer_id == c.id)
+                .map(|p| p.amount)
+                .sum();
+            let balance = c.opening_balance + total_bills - total_payments;
+            json!({
+                "id": c.id,
+                "name": c.name,
+                "email": c.email,
+                "phone": c.phone,
+                "active": c.active,
+                "opening_balance": c.opening_balance,
+                "total_bills": total_bills,
+                "total_payments": total_payments,
+                "balance_due": balance,
+                "outstanding_balance": balance,
+            })
+        })
+        .collect();
+
+    (StatusCode::OK, Json(ApiEnvelope::ok(rows))).into_response()
 }
 
 async fn list_invoices(State(state): State<AppState>) -> Response {

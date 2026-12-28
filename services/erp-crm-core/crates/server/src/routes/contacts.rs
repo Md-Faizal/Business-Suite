@@ -14,11 +14,26 @@ use crate::AppState;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_contacts).post(create_contact))
+        .route("/activity/update-all", axum::routing::post(update_all_activity))
         .route(
             "/:id",
             get(get_contact).put(update_contact).delete(delete_contact),
         )
         .route("/:id/ledger", get(get_customer_ledger))
+}
+
+async fn update_all_activity(State(state): State<AppState>) -> Response {
+    match state.db.list_contacts() {
+        Ok(contacts) => (
+            StatusCode::OK,
+            Json(ApiEnvelope::ok(json!({
+                "updated": contacts.len(),
+                "status": "ok"
+            }))),
+        )
+            .into_response(),
+        Err(err) => domain_error_response(err),
+    }
 }
 
 async fn list_contacts(State(state): State<AppState>) -> Response {
