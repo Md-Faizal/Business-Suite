@@ -33,6 +33,21 @@ pub struct BatchInput {
     pub exp_date: Option<String>,
 }
 
+#[derive(Deserialize, Default)]
+pub struct VariantUpdateInput {
+    pub pack_size_value: Option<String>,
+    pub pack_size_type: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+pub struct BatchUpdateInput {
+    pub batch_no: Option<String>,
+    pub mrp: Option<f64>,
+    pub mfg_date: Option<String>,
+    pub exp_date: Option<String>,
+    pub units_sold: Option<i64>,
+}
+
 #[derive(Deserialize)]
 pub struct InvoiceItemInput {
     pub product_id: Option<i64>,
@@ -98,8 +113,16 @@ pub fn router() -> Router<AppState> {
             get(list_variants).post(create_variant),
         )
         .route(
+            "/products/variants/:variant_id",
+            axum::routing::put(update_variant).delete(delete_variant),
+        )
+        .route(
             "/variants/:variant_id/batches",
             get(list_batches).post(create_batch),
+        )
+        .route(
+            "/products/batches/:batch_id",
+            axum::routing::put(update_batch).delete(delete_batch),
         )
         .route(
             "/invoices/:invoice_id/items",
@@ -162,6 +185,52 @@ async fn create_variant(
     }
 }
 
+async fn update_variant(
+    State(s): State<AppState>,
+    Path(variant_id): Path<i64>,
+    Json(input): Json<VariantUpdateInput>,
+) -> Response {
+    match s.db.update_variant(
+        variant_id,
+        input.pack_size_value.as_deref(),
+        input.pack_size_type.as_deref(),
+    ) {
+        Ok(Some(value)) => (StatusCode::OK, Json(ApiEnvelope::ok(value))).into_response(),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Variant") })),
+        )
+            .into_response(),
+        Err(e) => {
+            if e.code == "VALIDATION_ERROR" {
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "ok": false, "error": e })),
+                )
+                    .into_response()
+            } else {
+                db_err(e)
+            }
+        }
+    }
+}
+
+async fn delete_variant(State(s): State<AppState>, Path(variant_id): Path<i64>) -> Response {
+    match s.db.delete_variant(variant_id) {
+        Ok(true) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "deleted_id": variant_id })),
+        )
+            .into_response(),
+        Ok(false) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Variant") })),
+        )
+            .into_response(),
+        Err(e) => db_err(e),
+    }
+}
+
 async fn list_batches(State(s): State<AppState>, Path(variant_id): Path<i64>) -> Response {
     match s.db.list_batches(variant_id) {
         Ok(v) => (StatusCode::OK, Json(ApiEnvelope::ok(v))).into_response(),
@@ -185,6 +254,55 @@ async fn create_batch(
         input.exp_date.as_deref(),
     ) {
         Ok(v) => (StatusCode::CREATED, Json(ApiEnvelope::ok(v))).into_response(),
+        Err(e) => db_err(e),
+    }
+}
+
+async fn update_batch(
+    State(s): State<AppState>,
+    Path(batch_id): Path<i64>,
+    Json(input): Json<BatchUpdateInput>,
+) -> Response {
+    match s.db.update_batch(
+        batch_id,
+        input.batch_no.as_deref(),
+        input.mrp,
+        input.mfg_date.as_deref().map(Some),
+        input.exp_date.as_deref().map(Some),
+        input.units_sold,
+    ) {
+        Ok(Some(value)) => (StatusCode::OK, Json(ApiEnvelope::ok(value))).into_response(),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Batch") })),
+        )
+            .into_response(),
+        Err(e) => {
+            if e.code == "VALIDATION_ERROR" {
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "ok": false, "error": e })),
+                )
+                    .into_response()
+            } else {
+                db_err(e)
+            }
+        }
+    }
+}
+
+async fn delete_batch(State(s): State<AppState>, Path(batch_id): Path<i64>) -> Response {
+    match s.db.delete_batch(batch_id) {
+        Ok(true) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "deleted_id": batch_id })),
+        )
+            .into_response(),
+        Ok(false) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Batch") })),
+        )
+            .into_response(),
         Err(e) => db_err(e),
     }
 }
@@ -227,7 +345,9 @@ async fn next_order_number(State(s): State<AppState>) -> Response {
     let order_no = format!("ORD-{next:04}");
     (
         StatusCode::OK,
-        Json(ApiEnvelope::ok(json!({ "order_no": order_no, "nextNumber": order_no }))),
+        Json(ApiEnvelope::ok(
+            json!({ "order_no": order_no, "nextNumber": order_no }),
+        )),
     )
         .into_response()
 }

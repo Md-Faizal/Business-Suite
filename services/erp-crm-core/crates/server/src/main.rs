@@ -14,10 +14,10 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::extract::State;
+use axum::http::{header, HeaderValue, Method};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::routing::get;
 use axum::{Json, Router};
-use axum::http::{header, HeaderValue, Method};
 use config::AppConfig;
 use db::Database;
 use erp_shared_kernel::{ApiEnvelope, DomainEvent, API_VERSION};
@@ -281,7 +281,10 @@ mod tests {
                 nexus_app_id: "app_erp_crm_core".to_string(),
                 turso_local_replica_path: None,
                 turso_sync_interval_secs: 10,
-                cors_origins: vec!["https://mac.faizal.uk".to_string(), "https://uca.faizal.uk".to_string()],
+                cors_origins: vec![
+                    "https://mac.faizal.uk".to_string(),
+                    "https://uca.faizal.uk".to_string(),
+                ],
                 auth_rpm: 20,
                 webhook_rpm: 60,
             }),
@@ -308,7 +311,10 @@ mod tests {
                 nexus_app_id: "app_erp_crm_core".to_string(),
                 turso_local_replica_path: None,
                 turso_sync_interval_secs: 10,
-                cors_origins: vec!["https://mac.faizal.uk".to_string(), "https://uca.faizal.uk".to_string()],
+                cors_origins: vec![
+                    "https://mac.faizal.uk".to_string(),
+                    "https://uca.faizal.uk".to_string(),
+                ],
                 auth_rpm: 20,
                 webhook_rpm: 60,
             }),
@@ -461,7 +467,9 @@ mod tests {
                     .method("PUT")
                     .uri(format!("/api/v1/contacts/{id}"))
                     .header("content-type", "application/json")
-                    .body(Body::from(r#"{"name":"Acme Labs Pvt Ltd","active":"ACTIVE"}"#))
+                    .body(Body::from(
+                        r#"{"name":"Acme Labs Pvt Ltd","active":"ACTIVE"}"#,
+                    ))
                     .unwrap(),
             )
             .await
@@ -488,6 +496,7 @@ mod tests {
 
         // Verify 404 after delete
         let get_after = app
+            .clone()
             .oneshot(
                 Request::builder()
                     .uri(format!("/api/v1/contacts/{id}"))
@@ -511,7 +520,9 @@ mod tests {
                     .method("POST")
                     .uri("/api/v1/categories")
                     .header("content-type", "application/json")
-                    .body(Body::from(r#"{"name":"Churna","english_meaning":"Powder"}"#))
+                    .body(Body::from(
+                        r#"{"name":"Churna","english_meaning":"Powder"}"#,
+                    ))
                     .unwrap(),
             )
             .await
@@ -560,6 +571,145 @@ mod tests {
         let upd: serde_json::Value = serde_json::from_slice(&upd_bytes).unwrap();
         assert_eq!(upd["data"]["name"], "Triphala Churna Classic");
 
+        // Update category
+        let category_update = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri(format!("/api/v1/categories/{cat_id}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        r#"{"name":"Churna Updated","english_meaning":"Herbal powder"}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(category_update.status(), StatusCode::OK);
+
+        // Create and update a variant
+        let variant_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/v1/products/{prod_id}/variants"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        r#"{"pack_size_value":"100","pack_size_type":"g"}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(variant_resp.status(), StatusCode::CREATED);
+        let variant_bytes = variant_resp.into_body().collect().await.unwrap().to_bytes();
+        let variant: serde_json::Value = serde_json::from_slice(&variant_bytes).unwrap();
+        let variant_id = variant["data"]["id"].as_i64().unwrap();
+
+        let variant_update = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri(format!("/api/v1/products/variants/{variant_id}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        r#"{"pack_size_value":"200","pack_size_type":"g"}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(variant_update.status(), StatusCode::OK);
+
+        // Create and update a batch
+        let batch_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/v1/variants/{variant_id}/batches"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"batch_no":"B-001","mrp":125.0,"mfg_date":"2026-01-01","exp_date":"2027-01-31"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(batch_resp.status(), StatusCode::CREATED);
+        let batch_bytes = batch_resp.into_body().collect().await.unwrap().to_bytes();
+        let batch: serde_json::Value = serde_json::from_slice(&batch_bytes).unwrap();
+        let batch_id = batch["data"]["id"].as_i64().unwrap();
+
+        let batch_update = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri(format!("/api/v1/products/batches/{batch_id}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        r#"{"batch_no":"B-002","mrp":130.0,"units_sold":4}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(batch_update.status(), StatusCode::OK);
+
+        // Product list must expose nested variants and batches for the browser UI.
+        let list_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/products")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(list_resp.status(), StatusCode::OK);
+        let list_bytes = list_resp.into_body().collect().await.unwrap().to_bytes();
+        let list: serde_json::Value = serde_json::from_slice(&list_bytes).unwrap();
+        let listed = list["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"].as_i64() == Some(prod_id))
+            .unwrap();
+        assert_eq!(listed["category_name"], "Churna Updated");
+        assert_eq!(listed["variants"][0]["pack_size_value"], "200");
+        assert_eq!(listed["variants"][0]["batches"][0]["batch_no"], "B-002");
+        assert_eq!(listed["variants"][0]["batches"][0]["units_sold"], 4);
+
+        // Delete batch, variant, product, then category.
+        let delete_batch = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri(format!("/api/v1/products/batches/{batch_id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(delete_batch.status(), StatusCode::OK);
+
+        let delete_variant = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri(format!("/api/v1/products/variants/{variant_id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(delete_variant.status(), StatusCode::OK);
+
         // Delete product & verify 404
         let del_resp = app
             .clone()
@@ -575,6 +725,7 @@ mod tests {
         assert_eq!(del_resp.status(), StatusCode::OK);
 
         let get_after = app
+            .clone()
             .oneshot(
                 Request::builder()
                     .uri(format!("/api/v1/products/{prod_id}"))
@@ -584,6 +735,18 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(get_after.status(), StatusCode::NOT_FOUND);
+
+        let delete_category = app
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri(format!("/api/v1/categories/{cat_id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(delete_category.status(), StatusCode::OK);
     }
 
     #[tokio::test]
@@ -683,7 +846,9 @@ mod tests {
                     .method("POST")
                     .uri("/api/v1/manufacturing/raw-materials")
                     .header("content-type", "application/json")
-                    .body(Body::from(r#"{"name":"Ashwagandha Root","current_stock":42.5}"#))
+                    .body(Body::from(
+                        r#"{"name":"Ashwagandha Root","current_stock":42.5}"#,
+                    ))
                     .unwrap(),
             )
             .await
@@ -698,7 +863,9 @@ mod tests {
                     .method("POST")
                     .uri("/api/v1/directory/staff")
                     .header("content-type", "application/json")
-                    .body(Body::from(r#"{"emp_code":"EMP-001","full_name":"Dr. Mohanta"}"#))
+                    .body(Body::from(
+                        r#"{"emp_code":"EMP-001","full_name":"Dr. Mohanta"}"#,
+                    ))
                     .unwrap(),
             )
             .await
@@ -713,7 +880,9 @@ mod tests {
                     .method("PUT")
                     .uri("/api/v1/settings")
                     .header("content-type", "application/json")
-                    .body(Body::from(r#"{"setting_key":"company_currency","setting_value":"INR"}"#))
+                    .body(Body::from(
+                        r#"{"setting_key":"company_currency","setting_value":"INR"}"#,
+                    ))
                     .unwrap(),
             )
             .await
@@ -727,7 +896,9 @@ mod tests {
                     .method("PUT")
                     .uri("/api/v1/settings")
                     .header("content-type", "application/json")
-                    .body(Body::from(r#"{"setting_key":"dock_auto_hide","setting_value":"true"}"#))
+                    .body(Body::from(
+                        r#"{"setting_key":"dock_auto_hide","setting_value":"true"}"#,
+                    ))
                     .unwrap(),
             )
             .await
@@ -752,7 +923,10 @@ mod tests {
                 nexus_app_id: "app_erp_crm_core".to_string(),
                 turso_local_replica_path: None,
                 turso_sync_interval_secs: 10,
-                cors_origins: vec!["https://mac.faizal.uk".to_string(), "https://uca.faizal.uk".to_string()],
+                cors_origins: vec![
+                    "https://mac.faizal.uk".to_string(),
+                    "https://uca.faizal.uk".to_string(),
+                ],
                 auth_rpm: 20,
                 webhook_rpm: 60,
             }),
@@ -794,9 +968,11 @@ mod tests {
             .unwrap();
         assert_eq!(login.status(), StatusCode::OK);
         let login_json: serde_json::Value =
-            serde_json::from_slice(&login.into_body().collect().await.unwrap().to_bytes())
-                .unwrap();
-        let token = login_json["data"]["access_token"].as_str().unwrap().to_string();
+            serde_json::from_slice(&login.into_body().collect().await.unwrap().to_bytes()).unwrap();
+        let token = login_json["data"]["access_token"]
+            .as_str()
+            .unwrap()
+            .to_string();
         let auth_val = format!("Bearer {token}");
 
         // /auth/me with token
@@ -1060,7 +1236,9 @@ mod tests {
                     .method("POST")
                     .uri("/api/v1/directory/documents")
                     .header("content-type", "application/json")
-                    .body(Body::from(r#"{"title":"GMP Certificate 2026","category":"Compliance"}"#))
+                    .body(Body::from(
+                        r#"{"title":"GMP Certificate 2026","category":"Compliance"}"#,
+                    ))
                     .unwrap(),
             )
             .await
@@ -1085,7 +1263,10 @@ mod tests {
                 nexus_app_id: "app_erp_crm_core".to_string(),
                 turso_local_replica_path: None,
                 turso_sync_interval_secs: 10,
-                cors_origins: vec!["https://mac.faizal.uk".to_string(), "https://uca.faizal.uk".to_string()],
+                cors_origins: vec![
+                    "https://mac.faizal.uk".to_string(),
+                    "https://uca.faizal.uk".to_string(),
+                ],
                 auth_rpm: 20,
                 webhook_rpm: 60,
             }),
@@ -1298,7 +1479,10 @@ mod tests {
             )
             .await
             .unwrap();
-        assert!(blocked.headers().get("access-control-allow-origin").is_none());
+        assert!(blocked
+            .headers()
+            .get("access-control-allow-origin")
+            .is_none());
     }
 
     #[tokio::test]
@@ -1309,7 +1493,11 @@ mod tests {
         state.config = Arc::new(cfg);
         let app = build_router(state);
 
-        for expected in [StatusCode::OK, StatusCode::OK, StatusCode::TOO_MANY_REQUESTS] {
+        for expected in [
+            StatusCode::OK,
+            StatusCode::OK,
+            StatusCode::TOO_MANY_REQUESTS,
+        ] {
             let resp = app
                 .clone()
                 .oneshot(

@@ -47,6 +47,11 @@ pub async fn openapi_json() -> Json<Value> {
                 "get": { "summary": "List product categories", "tags": ["catalog"], "security": [{ "bearerAuth": [] }] },
                 "post": { "summary": "Create product category", "tags": ["catalog"], "security": [{ "bearerAuth": [] }] }
             },
+            "/categories/{id}": {
+                "get": { "summary": "Get product category", "tags": ["catalog"], "security": [{ "bearerAuth": [] }] },
+                "put": { "summary": "Update product category", "tags": ["catalog"], "security": [{ "bearerAuth": [] }] },
+                "delete": { "summary": "Delete unused product category", "tags": ["catalog"], "security": [{ "bearerAuth": [] }] }
+            },
             "/products": {
                 "get": { "summary": "List products", "tags": ["catalog"], "security": [{ "bearerAuth": [] }] },
                 "post": { "summary": "Create product", "tags": ["catalog"], "security": [{ "bearerAuth": [] }] }

@@ -22,9 +22,7 @@ pub struct Database {
 impl Database {
     /// Opens a local SQLite database file (or `:memory:` for tests) and runs baseline schema setup.
     pub fn open(database_url: &str) -> Result<Self, String> {
-        let path_str = database_url
-            .strip_prefix("file:")
-            .unwrap_or(database_url);
+        let path_str = database_url.strip_prefix("file:").unwrap_or(database_url);
 
         let conn = if path_str == ":memory:" {
             Connection::open_in_memory().map_err(|e| format!("open in-memory db: {e}"))?
@@ -147,17 +145,31 @@ impl Database {
                 update.phone.as_deref().or(existing.phone.as_deref()),
                 update.address.as_deref().or(existing.address.as_deref()),
                 update.gstin.as_deref().or(existing.gstin.as_deref()),
-                update.licence_no.as_deref().or(existing.licence_no.as_deref()),
+                update
+                    .licence_no
+                    .as_deref()
+                    .or(existing.licence_no.as_deref()),
                 update.pan.as_deref().or(existing.pan.as_deref()),
                 update.opening_balance.unwrap_or(existing.opening_balance),
-                i32::from(update.exclude_from_stats.unwrap_or(existing.exclude_from_stats)),
-                i32::from(update.disable_duplex_export.unwrap_or(existing.disable_duplex_export)),
+                i32::from(
+                    update
+                        .exclude_from_stats
+                        .unwrap_or(existing.exclude_from_stats)
+                ),
+                i32::from(
+                    update
+                        .disable_duplex_export
+                        .unwrap_or(existing.disable_duplex_export)
+                ),
                 update.notes.as_deref().or(existing.notes.as_deref()),
                 update
                     .transport_preference
                     .as_deref()
                     .or(existing.transport_preference.as_deref()),
-                update.contact_type.as_deref().unwrap_or(&existing.contact_type),
+                update
+                    .contact_type
+                    .as_deref()
+                    .unwrap_or(&existing.contact_type),
                 update.active.as_deref().unwrap_or(&existing.active),
                 id,
             ],
@@ -176,7 +188,10 @@ impl Database {
         Ok(affected > 0)
     }
 
-    pub fn get_customer_ledger(&self, customer_id: i64) -> Result<Option<serde_json::Value>, DomainError> {
+    pub fn get_customer_ledger(
+        &self,
+        customer_id: i64,
+    ) -> Result<Option<serde_json::Value>, DomainError> {
         let conn = self.lock()?;
         let row: Option<(i64, String, f64)> = conn
             .query_row(
@@ -260,22 +275,176 @@ impl Database {
             .map_err(db_err)
     }
 
-    pub fn list_products(&self) -> Result<Vec<ProductRecord>, DomainError> {
+    pub fn get_category(&self, id: i64) -> Result<Option<CategoryRecord>, DomainError> {
         let conn = self.lock()?;
         let mut stmt = conn
             .prepare(
-                "SELECT id, name, odia_name, category_id, classification,
-                        COALESCE(hsn_code, '30049011'), COALESCE(created_at, ''), COALESCE(updated_at, '')
-                 FROM products
-                 ORDER BY name ASC",
+                "SELECT id, name, english_meaning, COALESCE(created_at, ''), COALESCE(updated_at, '')
+                 FROM categories
+                 WHERE id = ?1",
+            )
+            .map_err(db_err)?;
+        stmt.query_row(params![id], map_category_row)
+            .optional()
+            .map_err(db_err)
+    }
+
+    pub fn update_category(
+        &self,
+        id: i64,
+        input: &CategoryInput,
+    ) -> Result<Option<CategoryRecord>, DomainError> {
+        if self.get_category(id)?.is_none() {
+            return Ok(None);
+        }
+        let conn = self.lock()?;
+        let affected = conn
+            .execute(
+                "UPDATE categories
+                 SET name = ?1, english_meaning = ?2, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ?3",
+                params![input.name.trim(), input.english_meaning.as_deref(), id],
+            )
+            .map_err(db_err)?;
+        drop(conn);
+        if affected == 0 {
+            Ok(None)
+        } else {
+            self.get_category(id)
+        }
+    }
+
+    pub fn delete_category(&self, id: i64) -> Result<bool, DomainError> {
+        let conn = self.lock()?;
+        let in_use: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM products WHERE category_id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .map_err(db_err)?;
+        if in_use > 0 {
+            return Err(DomainError::validation(
+                "Cannot delete category that is in use by products",
+            ));
+        }
+        let affected = conn
+            .execute("DELETE FROM categories WHERE id = ?1", params![id])
+            .map_err(db_err)?;
+        Ok(affected > 0)
+    }
+
+    pub fn list_products(&self) -> Result<Vec<serde_json::Value>, DomainError> {
+        let conn = self.lock()?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT p.id, p.name, p.odia_name, p.category_id, p.classification,
+                        COALESCE(p.hsn_code, '30049011'), COALESCE(p.created_at, ''),
+                        COALESCE(p.updated_at, ''), COALESCE(c.name, 'Uncategorized')
+                 FROM products p
+                 LEFT JOIN categories c ON c.id = p.category_id
+                 ORDER BY p.name ASC",
             )
             .map_err(db_err)?;
         let rows = stmt
-            .query_map([], map_product_row)
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, Option<String>>(4)?,
+                    r.get::<_, String>(5)?,
+                    r.get::<_, String>(6)?,
+                    r.get::<_, String>(7)?,
+                    r.get::<_, String>(8)?,
+                ))
+            })
             .map_err(db_err)?
             .collect::<Result<Vec<_>, _>>()
             .map_err(db_err)?;
-        Ok(rows)
+        drop(stmt);
+
+        let mut products = Vec::with_capacity(rows.len());
+        for (
+            id,
+            name,
+            odia_name,
+            category_id,
+            classification,
+            hsn_code,
+            created_at,
+            updated_at,
+            category_name,
+        ) in rows
+        {
+            let mut variant_stmt = conn
+                .prepare(
+                    "SELECT id, pack_size_value, pack_size_type
+                     FROM variants WHERE product_id = ?1 ORDER BY id ASC",
+                )
+                .map_err(db_err)?;
+            let variants = variant_stmt
+                .query_map(params![id], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
+                })
+                .map_err(db_err)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(db_err)?;
+            drop(variant_stmt);
+
+            let mut variant_values = Vec::with_capacity(variants.len());
+            for (variant_id, pack_size_value, pack_size_type) in variants {
+                let mut batch_stmt = conn
+                    .prepare(
+                        "SELECT id, batch_no, mrp, mfg_date, exp_date, COALESCE(units_sold, 0)
+                         FROM batches WHERE variant_id = ?1 ORDER BY id DESC",
+                    )
+                    .map_err(db_err)?;
+                let batches = batch_stmt
+                    .query_map(params![variant_id], |r| {
+                        Ok(serde_json::json!({
+                            "id": r.get::<_, i64>(0)?,
+                            "variant_id": variant_id,
+                            "batch_no": r.get::<_, String>(1)?,
+                            "mrp": r.get::<_, f64>(2)?,
+                            "mfg_date": r.get::<_, Option<String>>(3)?,
+                            "exp_date": r.get::<_, Option<String>>(4)?,
+                            "units_sold": r.get::<_, i64>(5)?,
+                        }))
+                    })
+                    .map_err(db_err)?
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(db_err)?;
+                drop(batch_stmt);
+
+                variant_values.push(serde_json::json!({
+                    "id": variant_id,
+                    "product_id": id,
+                    "pack_size_value": pack_size_value,
+                    "pack_size_type": pack_size_type,
+                    "batches": batches,
+                }));
+            }
+
+            products.push(serde_json::json!({
+                "id": id,
+                "name": name,
+                "odia_name": odia_name,
+                "category_id": category_id,
+                "category_name": category_name,
+                "classification": classification,
+                "hsn_code": hsn_code,
+                "created_at": created_at,
+                "updated_at": updated_at,
+                "variants": variant_values,
+            }));
+        }
+        Ok(products)
     }
 
     pub fn get_product(&self, id: i64) -> Result<Option<ProductRecord>, DomainError> {
@@ -331,7 +500,10 @@ impl Database {
              WHERE id = ?6",
             params![
                 update.name.as_deref().unwrap_or(&existing.name).trim(),
-                update.odia_name.as_deref().or(existing.odia_name.as_deref()),
+                update
+                    .odia_name
+                    .as_deref()
+                    .or(existing.odia_name.as_deref()),
                 update.category_id.unwrap_or(existing.category_id),
                 update
                     .classification
@@ -483,8 +655,7 @@ impl Database {
                  WHERE id = ?1",
             )
             .map_err(db_err)?;
-        stmt.query_row(params![id], map_payment_row)
-            .map_err(db_err)
+        stmt.query_row(params![id], map_payment_row).map_err(db_err)
     }
 
     // ---- Analytics (read-only cross-domain KPIs) ----
@@ -662,8 +833,7 @@ impl Database {
                  WHERE id = ?1",
             )
             .map_err(db_err)?;
-        stmt.query_row(params![id], map_staff_row)
-            .map_err(db_err)
+        stmt.query_row(params![id], map_staff_row).map_err(db_err)
     }
 
     // ---- Business Settings (deduplicated app_settings; zero shell/Docker keys) ----
@@ -745,11 +915,9 @@ impl Database {
                  WHERE username = ?1",
             )
             .map_err(db_err)?;
-        stmt.query_row(params![username], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })
-        .optional()
-        .map_err(db_err)
+        stmt.query_row(params![username], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()
+            .map_err(db_err)
     }
 
     // ---- Variants & Batches ----
@@ -796,6 +964,71 @@ impl Database {
             "pack_size_value": pack_size_value.trim(),
             "pack_size_type": pack_size_type.trim(),
         }))
+    }
+
+    pub fn update_variant(
+        &self,
+        id: i64,
+        pack_size_value: Option<&str>,
+        pack_size_type: Option<&str>,
+    ) -> Result<Option<serde_json::Value>, DomainError> {
+        let conn = self.lock()?;
+        let existing = conn
+            .query_row(
+                "SELECT product_id, pack_size_value, pack_size_type
+                 FROM variants WHERE id = ?1",
+                params![id],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(db_err)?;
+        let Some((product_id, existing_value, existing_type)) = existing else {
+            return Ok(None);
+        };
+        let next_value = pack_size_value
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or(existing_value.as_str());
+        let next_type = pack_size_type
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or(existing_type.as_str());
+        if next_value.is_empty() || next_type.is_empty() {
+            return Err(DomainError::validation(
+                "pack_size_value and pack_size_type must not be blank",
+            ));
+        }
+        let affected = conn
+            .execute(
+                "UPDATE variants
+                 SET pack_size_value = ?1, pack_size_type = ?2, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ?3",
+                params![next_value, next_type, id],
+            )
+            .map_err(db_err)?;
+        if affected == 0 {
+            return Ok(None);
+        }
+        Ok(Some(serde_json::json!({
+            "id": id,
+            "product_id": product_id,
+            "pack_size_value": next_value,
+            "pack_size_type": next_type,
+        })))
+    }
+
+    pub fn delete_variant(&self, id: i64) -> Result<bool, DomainError> {
+        let conn = self.lock()?;
+        let affected = conn
+            .execute("DELETE FROM variants WHERE id = ?1", params![id])
+            .map_err(db_err)?;
+        Ok(affected > 0)
     }
 
     pub fn list_batches(&self, variant_id: i64) -> Result<Vec<serde_json::Value>, DomainError> {
@@ -851,9 +1084,101 @@ impl Database {
         }))
     }
 
+    pub fn update_batch(
+        &self,
+        id: i64,
+        batch_no: Option<&str>,
+        mrp: Option<f64>,
+        mfg_date: Option<Option<&str>>,
+        exp_date: Option<Option<&str>>,
+        units_sold: Option<i64>,
+    ) -> Result<Option<serde_json::Value>, DomainError> {
+        let conn = self.lock()?;
+        let existing = conn
+            .query_row(
+                "SELECT variant_id, batch_no, mrp, mfg_date, exp_date, COALESCE(units_sold, 0)
+                 FROM batches WHERE id = ?1",
+                params![id],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, f64>(2)?,
+                        r.get::<_, Option<String>>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(db_err)?;
+        let Some((
+            variant_id,
+            existing_batch_no,
+            existing_mrp,
+            existing_mfg,
+            existing_exp,
+            existing_units,
+        )) = existing
+        else {
+            return Ok(None);
+        };
+
+        let next_batch_no = batch_no
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or(existing_batch_no.as_str());
+        let next_mrp = mrp.unwrap_or(existing_mrp);
+        let next_mfg = match mfg_date {
+            Some(value) => value,
+            None => existing_mfg.as_deref(),
+        };
+        let next_exp = match exp_date {
+            Some(value) => value,
+            None => existing_exp.as_deref(),
+        };
+        let next_units = units_sold.unwrap_or(existing_units);
+        if next_mrp < 0.0 {
+            return Err(DomainError::validation("mrp must be non-negative"));
+        }
+
+        let affected = conn
+            .execute(
+                "UPDATE batches
+                 SET batch_no = ?1, mrp = ?2, mfg_date = ?3, exp_date = ?4,
+                     units_sold = ?5, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ?6",
+                params![next_batch_no, next_mrp, next_mfg, next_exp, next_units, id],
+            )
+            .map_err(db_err)?;
+        if affected == 0 {
+            return Ok(None);
+        }
+        Ok(Some(serde_json::json!({
+            "id": id,
+            "variant_id": variant_id,
+            "batch_no": next_batch_no,
+            "mrp": next_mrp,
+            "mfg_date": next_mfg,
+            "exp_date": next_exp,
+            "units_sold": next_units,
+        })))
+    }
+
+    pub fn delete_batch(&self, id: i64) -> Result<bool, DomainError> {
+        let conn = self.lock()?;
+        let affected = conn
+            .execute("DELETE FROM batches WHERE id = ?1", params![id])
+            .map_err(db_err)?;
+        Ok(affected > 0)
+    }
+
     // ---- Invoice Items, Orders, Estimates ----
 
-    pub fn list_invoice_items(&self, invoice_id: i64) -> Result<Vec<serde_json::Value>, DomainError> {
+    pub fn list_invoice_items(
+        &self,
+        invoice_id: i64,
+    ) -> Result<Vec<serde_json::Value>, DomainError> {
         let conn = self.lock()?;
         let mut stmt = conn
             .prepare(
@@ -1053,7 +1378,13 @@ impl Database {
         conn.execute(
             "INSERT INTO manufacturing_bmr (batch_no, product_id, product_name, target_qty, status)
              VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![batch_no.trim(), product_id, product_name.trim(), target_qty, status],
+            params![
+                batch_no.trim(),
+                product_id,
+                product_name.trim(),
+                target_qty,
+                status
+            ],
         )
         .map_err(db_err)?;
         let id = conn.last_insert_rowid();
@@ -1249,9 +1580,11 @@ impl Database {
     pub fn get_aging_report(&self) -> Result<serde_json::Value, DomainError> {
         let conn = self.lock()?;
         let total_invoices: f64 = conn
-            .query_row("SELECT COALESCE(SUM(grand_total), 0) FROM invoices", [], |r| {
-                r.get(0)
-            })
+            .query_row(
+                "SELECT COALESCE(SUM(grand_total), 0) FROM invoices",
+                [],
+                |r| r.get(0),
+            )
             .map_err(db_err)?;
         let total_paid: f64 = conn
             .query_row(
@@ -1302,7 +1635,10 @@ impl Database {
         Ok(rows)
     }
 
-    pub fn list_contact_access(&self, contact_id: i64) -> Result<Vec<serde_json::Value>, DomainError> {
+    pub fn list_contact_access(
+        &self,
+        contact_id: i64,
+    ) -> Result<Vec<serde_json::Value>, DomainError> {
         let conn = self.lock()?;
         let mut stmt = conn
             .prepare(

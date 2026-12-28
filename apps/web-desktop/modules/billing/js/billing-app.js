@@ -61,6 +61,10 @@ export class BillingAPI {
   resolveUrl(endpoint, useRootUrl = false) {
     if (useRootUrl) return endpoint;
     const ep = String(endpoint || '');
+    const batchListMatch = ep.match(/^\/products\/variants\/([^/]+)\/batches(?:\?|$)/);
+    if (batchListMatch) {
+      return `${this.baseURL}/v1/variants/${encodeURIComponent(batchListMatch[1])}/batches`;
+    }
     const map = [
       ['/billing/ledger/customers', '/v1/billing/ledger/customers'],
       ['/billing/invoices/ledger/recalculate', '/v1/billing/ledger/recalculate'],
@@ -79,6 +83,8 @@ export class BillingAPI {
       ['/billing/orders/manifests', '/v1/orders/manifests'],
       ['/billing/orders', '/v1/orders'],
       ['/billing/estimates', '/v1/estimates'],
+      ['/products/categories', '/v1/categories'],
+      ['/products/variants', '/v1/products/variants'],
       ['/products', '/v1/products'],
       ['/categories', '/v1/categories'],
       ['/contacts', '/v1/contacts'],
