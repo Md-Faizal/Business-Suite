@@ -168,6 +168,9 @@ class AnalyticsApp extends AppWindow {
             <p class="macos-loader-subtitle" style="font-size: 11px;">Syncing insights</p>
           </div>
         </div>
+        <div class="contacts-sidebar-footer" style="margin-top: auto; height: 36px; padding: 4px; border-top: 1px solid rgba(0,0,0,0.08); background: #f3f4f6; display: flex; justify-content: center; align-items: center; border-radius: 0 0 0 12px; flex-shrink: 0;">
+          <button class="refresh-btn" id="analyticsSidebarRefreshBtn" title="Refresh analytics from database" style="width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(255,255,255,0.6); cursor: pointer; color: #333; font-size: 14px; display: flex; align-items: center; justify-content: center;">↻</button>
+        </div>
       </div>
       <div class="analytics-main">
         <div class="analytics-view-container">
@@ -259,6 +262,17 @@ class AnalyticsApp extends AppWindow {
     });
 
     document.getElementById('analyticsRefreshBtn')?.addEventListener('click', () => this.refreshAllData());
+    document.getElementById('analyticsSidebarRefreshBtn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.style.opacity = '0.5';
+      btn.style.cursor = 'wait';
+      try {
+        await this.refreshAllData();
+      } finally {
+        btn.style.opacity = '1';
+        btn.style.cursor = 'pointer';
+      }
+    });
     document.getElementById('analyticsPrintBtn')?.addEventListener('click', () => window.print());
   }
 
