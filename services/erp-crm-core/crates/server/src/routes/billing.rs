@@ -168,6 +168,52 @@ async fn ledger_customers(State(state): State<AppState>) -> Response {
     let rows: Vec<serde_json::Value> = contacts
         .into_iter()
         .map(|c| {
+            let cust_bills: Vec<serde_json::Value> = invoices
+                .iter()
+                .filter(|inv| inv.customer_id == c.id)
+                .map(|inv| {
+                    json!({
+                        "id": inv.id,
+                        "customer_id": inv.customer_id,
+                        "invoice_no": inv.invoice_no,
+                        "invoice_number": inv.invoice_no,
+                        "total": inv.grand_total,
+                        "grand_total": inv.grand_total,
+                        "total_amount": inv.total_amount,
+                        "total_discount": inv.total_discount,
+                        "total_gst": inv.total_gst,
+                        "round_off": inv.round_off,
+                        "previous_due": inv.previous_due,
+                        "date": inv.invoice_date,
+                        "invoice_date": inv.invoice_date,
+                        "due_date": inv.due_date,
+                        "notes": inv.notes,
+                    })
+                })
+                .collect();
+            let cust_payments: Vec<serde_json::Value> = payments
+                .iter()
+                .filter(|p| p.customer_id == c.id)
+                .map(|p| {
+                    json!({
+                        "id": p.id,
+                        "customer_id": p.customer_id,
+                        "invoice_id": p.invoice_id,
+                        "amount": p.amount,
+                        "credit_amount": p.credit_amount,
+                        "type": p.payment_type,
+                        "payment_type": p.payment_type,
+                        "date": p.payment_date,
+                        "payment_date": p.payment_date,
+                        "payment_medium": p.payment_medium,
+                        "mode": p.payment_medium,
+                        "reference_number": p.reference_number,
+                        "reference": p.reference_number,
+                        "reason": p.reason,
+                        "notes": p.notes,
+                    })
+                })
+                .collect();
             let total_bills: f64 = invoices
                 .iter()
                 .filter(|inv| inv.customer_id == c.id)
@@ -179,17 +225,44 @@ async fn ledger_customers(State(state): State<AppState>) -> Response {
                 .map(|p| p.amount)
                 .sum();
             let balance = c.opening_balance + total_bills - total_payments;
+            let last_bill_date = invoices
+                .iter()
+                .filter(|inv| inv.customer_id == c.id)
+                .filter_map(|inv| inv.invoice_date.clone())
+                .max();
+            let last_payment_date = payments
+                .iter()
+                .filter(|p| p.customer_id == c.id)
+                .filter_map(|p| p.payment_date.clone())
+                .max();
+            let remaining_opening = (c.opening_balance - total_payments).max(0.0);
+            let remaining_invoices = (balance - remaining_opening).max(0.0);
+
             json!({
                 "id": c.id,
+                "customerId": c.id,
+                "customer_id": c.id,
                 "name": c.name,
+                "customerName": c.name,
                 "email": c.email,
                 "phone": c.phone,
                 "active": c.active,
+                "is_active": c.active,
                 "opening_balance": c.opening_balance,
                 "total_bills": total_bills,
                 "total_payments": total_payments,
+                "total_credit": total_payments,
+                "amountDue": balance,
                 "balance_due": balance,
                 "outstanding_balance": balance,
+                "remaining_opening": remaining_opening,
+                "remaining_invoices": remaining_invoices,
+                "bills_count": cust_bills.len(),
+                "payments_count": cust_payments.len(),
+                "last_bill_date": last_bill_date,
+                "last_payment_date": last_payment_date,
+                "bills": cust_bills,
+                "payments": cust_payments,
             })
         })
         .collect();

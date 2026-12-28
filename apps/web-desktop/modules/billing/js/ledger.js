@@ -1060,7 +1060,7 @@ class LedgerView {
               <div style="font-size: 9px; font-weight: 800; color: ${statusColor}; background: ${statusBg}; border: 1px solid ${statusBorder}; padding: 4px 6px; border-radius: 2px; white-space: nowrap; margin-left: 4px; text-transform: uppercase; letter-spacing: 0.5px;">${statusText}</div>
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 11px; color: #aaaaaa; margin-bottom: 8px; font-family: 'Courier New', monospace;">
-              <span style="font-weight: 600; color: ${c.amountDue < 0 ? '#10b981' : '#ffffff'};">₹${displayAmount.toFixed(0)}</span>
+              <span style="font-weight: 600; color: ${(Number(c.amountDue) || 0) < 0 ? '#10b981' : '#ffffff'};">₹${Number(displayAmount || 0).toFixed(0)}</span>
               <span style="padding: 2px 6px; border-radius: 2px; font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; ${c.active === 'ACTIVE' ? 'background: #d1fae5; color: #4ADE80; border: 1px solid #4ADE80;' : 'background: #fee2e2; color: #dc2626; border: 1px solid #dc2626;'}">${c.active === 'ACTIVE' ? '◆ ACTIVE' : '◇ INACTIVE'}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 12px; font-size: 9px; font-family: 'Courier New', monospace; color: #888888; border-top: 1px solid #222222; padding-top: 8px; margin-top: 4px;">
