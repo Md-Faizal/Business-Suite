@@ -12,8 +12,8 @@
  * - Background sync when coming back online
  */
 
-const CACHE_VERSION = 'wallpaper-v6';
-const ASSET_CACHE = 'asset-cache-v7';
+const CACHE_VERSION = 'wallpaper-v7';
+const ASSET_CACHE = 'asset-cache-v8';
 const IMAGE_CACHE = 'image-cache-v4';
 const VIDEO_CACHE = 'video-cache-v3';  // Incremented for new logic
 
