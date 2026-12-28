@@ -79,6 +79,10 @@ export class BillingAPI {
       ['/billing/orders/manifests', '/v1/orders/manifests'],
       ['/billing/orders', '/v1/orders'],
       ['/billing/estimates', '/v1/estimates'],
+      ['/products', '/v1/products'],
+      ['/categories', '/v1/categories'],
+      ['/contacts', '/v1/contacts'],
+      ['/analytics', '/v1/analytics'],
     ];
     for (const [legacy, v1] of map) {
       if (ep === legacy || ep.startsWith(`${legacy}?`) || ep.startsWith(`${legacy}/`)) {
