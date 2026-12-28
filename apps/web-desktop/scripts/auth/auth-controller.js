@@ -622,7 +622,7 @@ export class AuthController {
       const response = await fetch('/api/v1/auth/nexus/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier, password, device_name: deviceName, deviceName, deviceType, clientType })
+        body: JSON.stringify({ identifier, password, device_name: deviceName })
       });
 
       const raw = await response.json().catch(() => ({}));
@@ -1480,15 +1480,16 @@ export class AuthController {
     try {
       if (!response?.credential) throw new Error('Google did not return an ID token. Please try again.');
       const { deviceName, deviceType, clientType } = await this.getDeviceInfo();
-      const body = { idToken: response.credential, deviceName, deviceType, clientType };
+      const body = { credential: response.credential, device_name: deviceName };
       if (linkPassword) body.linkPassword = linkPassword;
 
-      const result = await fetch('/api/auth/google/worker-login', {
+      const result = await fetch('/api/v1/auth/nexus/google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
       });
-      const data = await result.json();
+      const raw = await result.json().catch(() => ({}));
+      const data = raw?.data || raw || {};
 
       if (result.status === 409 && data.requiresLinking) {
         this.pendingGoogleCredential = response;
@@ -1496,10 +1497,15 @@ export class AuthController {
       } else if (data.status === 'pending') {
         this.pendingGoogleCredential = response;
         this.showWorkerPending(data);
-      } else if (result.ok) {
+      } else if (result.ok && raw?.ok !== false) {
+        const token = data.access_token || data.token || null;
+        if (token) {
+          localStorage.setItem('nexus_token', token);
+          if (window.ErpV1?.setToken) window.ErpV1.setToken(token);
+        }
         await this.finishAuthenticatedLogin(data, data.user?.email || '');
       } else {
-        alert(data.message || data.error || 'Google sign-in failed.');
+        alert(data.error?.message || data.message || data.error || 'Google sign-in failed.');
       }
     } catch (error) {
       console.error('[Google] Login request failed:', error);

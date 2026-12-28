@@ -53,9 +53,14 @@
     (async function () {
       try {
         sessionStorage.removeItem('macos_session_active');
+        const token = localStorage.getItem('nexus_token') || localStorage.getItem('auth_token');
         localStorage.removeItem('nexus_token');
         localStorage.removeItem('auth_token');
-        const res = await fetch('/api/v1/auth/nexus/logout', { method: 'POST' });
+        if (!token) return;
+        const res = await fetch('/api/v1/auth/nexus/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` }
+        });
         if (res.ok) {
           console.log('✓ Session terminated (Flag cleared & Backend logout)');
         }

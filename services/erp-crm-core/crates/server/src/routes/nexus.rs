@@ -71,6 +71,7 @@ pub fn router() -> Router<AppState> {
         .route("/pin/setup", post(nexus_pin_setup))
         .route("/pin/verify", post(nexus_pin_verify))
         .route("/pin/update", post(nexus_pin_update))
+        .route("/google", post(nexus_google_login))
         .route("/google/config", get(google_config))
 }
 
@@ -507,12 +508,25 @@ async fn nexus_pin_update(
     forward_to_hub(&state, Method::POST, "/pin/update", &headers, Some(body)).await
 }
 
+async fn nexus_google_login(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    forward_to_hub(&state, Method::POST, "/google", &headers, Some(body)).await
+}
+
 async fn google_config() -> Response {
+    let client_id = std::env::var("GOOGLE_CLIENT_ID")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let enabled = client_id.is_some();
     (
         StatusCode::OK,
         Json(ApiEnvelope::ok(json!({
-            "enabled": false,
-            "clientId": null,
+            "enabled": enabled,
+            "clientId": client_id,
         }))),
     )
         .into_response()
