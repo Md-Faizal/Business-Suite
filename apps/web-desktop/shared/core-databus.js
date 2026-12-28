@@ -158,6 +158,11 @@
       return;
     }
 
+    // Legacy /api/events SSE endpoint is retired on the Rust backend, and native EventSource
+    // cannot send Bearer Authorization headers to /api/v1/events. Keep BroadcastChannel + local bus active.
+    log.debug('SSE disabled: using BroadcastChannel + intra-window DataBus.');
+    return;
+
     try {
       // Prefer unified /api/events with fallback to /api/billing/events
       const sseUrl = '/api/events';

@@ -1069,52 +1069,26 @@ export class DesktopManager {
   async loadShortcuts() {
     this.isLoadingShortcuts = true;
     try {
-      log.debug('📡 Fetching desktop state from server...');
-      const response = await fetch('/api/desktop/state');
-      const data = await response.json();
-
-      if (data.success && data.state) {
-        // Handle both new object-based format and old array-only format
-        if (Array.isArray(data.state)) {
-          this.shortcuts = data.state;
-          log.debug('✓ Desktop state loaded (old format):', this.shortcuts.length, 'items');
-        } else if (typeof data.state === 'object') {
-          this.shortcuts = data.state.state || [];
-          
-          if (data.state.metadata) {
-            this.benchmarkCols = data.state.metadata.benchmarkCols || this.benchmarkCols;
-            this.benchmarkRows = data.state.metadata.benchmarkRows || this.benchmarkRows;
-          }
-          log.debug('✓ Desktop state loaded (new format):', this.shortcuts.length, 'items');
-        }
-        
-        // Sync to localStorage as backup
-        localStorage.setItem(this.STORAGE_KEY, JSON.stringify({
-          state: this.shortcuts,
-          metadata: {
-            benchmarkCols: this.benchmarkCols,
-            benchmarkRows: this.benchmarkRows
-          }
-        }));
-      } else {
-        // Fallback to localStorage if no server state or error
-        const saved = localStorage.getItem(this.STORAGE_KEY);
-        if (saved) {
-          this.shortcuts = JSON.parse(saved);
-          log.debug('ℹ Desktop state loaded from localStorage (fallback):', this.shortcuts.length, 'items');
-          // Try to sync to server if we just loaded from local
-          this.saveShortcuts();
-        } else {
-          log.debug('ℹ No desktop state found, starting fresh');
-          this.shortcuts = [];
-        }
-      }
-    } catch (error) {
-      log.warn('✗ Failed to fetch desktop state from server, falling back to localStorage:', error);
+      // Load desktop layout from localStorage (legacy /api/desktop/state is retired)
       const saved = localStorage.getItem(this.STORAGE_KEY);
       if (saved) {
-        this.shortcuts = JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          this.shortcuts = parsed;
+        } else if (parsed && typeof parsed === 'object') {
+          this.shortcuts = parsed.state || parsed.shortcuts || [];
+          if (parsed.metadata) {
+            this.benchmarkCols = parsed.metadata.benchmarkCols || this.benchmarkCols;
+            this.benchmarkRows = parsed.metadata.benchmarkRows || this.benchmarkRows;
+          }
+        }
+        log.debug('✓ Desktop state loaded from localStorage:', this.shortcuts.length, 'items');
+      } else {
+        this.shortcuts = [];
       }
+    } catch (error) {
+      log.warn('✗ Failed to parse desktop state from localStorage:', error);
+      this.shortcuts = [];
     }
 
     if (!Array.isArray(this.shortcuts)) {
@@ -1154,33 +1128,15 @@ export class DesktopManager {
     // Debounce server sync to avoid spamming the API
     if (this._saveTimeout) clearTimeout(this._saveTimeout);
     
-    this._saveTimeout = setTimeout(async () => {
-      try {
-        log.debug('📡 Syncing desktop state to server...');
-        const response = await fetch('/api/desktop/state', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ 
-            state: this.shortcuts,
-            metadata: {
-              benchmarkCols: this.benchmarkCols,
-              benchmarkRows: this.benchmarkRows
-            }
-          })
-        });
-        
-        const data = await response.json();
-        if (data.success) {
-          log.debug('✓ Desktop state synced to server successfully');
-        } else {
-          log.error('✗ Failed to sync desktop state to server:', data.error);
+    this._saveTimeout = setTimeout(() => {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify({
+        state: this.shortcuts,
+        metadata: {
+          benchmarkCols: this.benchmarkCols,
+          benchmarkRows: this.benchmarkRows
         }
-      } catch (error) {
-        log.error('✗ Error syncing desktop state to server:', error);
-      }
-    }, 1000); // 1-second debounce
+      }));
+    }, 150); // local debounce
   }
 
   /**
