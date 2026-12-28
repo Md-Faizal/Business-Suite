@@ -516,16 +516,19 @@ async fn nexus_google_login(
     forward_to_hub(&state, Method::POST, "/google", &headers, Some(body)).await
 }
 
+const DEFAULT_GOOGLE_CLIENT_ID: &str =
+    "540487611333-t0i54c3b0k07nuoaljkdr68otst89se5.apps.googleusercontent.com";
+
 async fn google_config() -> Response {
     let client_id = std::env::var("GOOGLE_CLIENT_ID")
         .ok()
         .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    let enabled = client_id.is_some();
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| DEFAULT_GOOGLE_CLIENT_ID.to_string());
     (
         StatusCode::OK,
         Json(ApiEnvelope::ok(json!({
-            "enabled": enabled,
+            "enabled": true,
             "clientId": client_id,
         }))),
     )
