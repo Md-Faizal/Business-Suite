@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import { resolve } from 'path';
+import { cpSync, existsSync, mkdirSync, readdirSync } from 'fs';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd());
@@ -9,6 +10,19 @@ export default defineConfig(({ mode }) => {
     root: 'apps/web-desktop',
     base: '/',
     plugins: [
+      {
+        name: 'copy-shared-assets',
+        closeBundle() {
+          const srcDir = resolve(__dirname, 'apps/web-desktop/shared');
+          const destDir = resolve(__dirname, 'dist/shared');
+          if (!existsSync(srcDir)) return;
+          mkdirSync(destDir, { recursive: true });
+          for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+            if (entry.isFile() && /\.test\.(m?js|cjs)$/.test(entry.name)) continue;
+            cpSync(resolve(srcDir, entry.name), resolve(destDir, entry.name), { recursive: true });
+          }
+        }
+      },
       {
         name: 'ledger-rewrite-middleware',
         configureServer(server) {

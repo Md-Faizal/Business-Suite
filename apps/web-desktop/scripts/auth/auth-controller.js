@@ -1790,7 +1790,7 @@ export class AuthController {
       }
       sessionStorage.removeItem('macos_session_active');
       if (this.profileMenu) this.profileMenu.classList.remove('active');
-      try { await fetch('https://faizal.uk/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch (e) {}
+      try { await fetch('https://faizal.uk/api/auth/logout', { method: 'POST' }); } catch (e) {}
       await this.syncProfile();
       this.updateLoginHint();
     });

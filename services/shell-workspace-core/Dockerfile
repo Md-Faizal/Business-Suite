@@ -20,6 +20,7 @@ WORKDIR /app
 
 COPY --from=rust-builder /src/services/shell-workspace-core/target/release/shell-workspace-server /usr/local/bin/macos-shell-server
 COPY --from=frontend-builder /web/dist /app/public
+COPY storage/wallpapers/builtin/tahoe-beach-2 /app/public/storage/wallpapers/builtin/tahoe-beach-2
 
 ENV SHELL_HOST=0.0.0.0 \
     SHELL_PORT=4200 \

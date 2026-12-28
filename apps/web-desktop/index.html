@@ -53,10 +53,12 @@
     (async function () {
       try {
         sessionStorage.removeItem('macos_session_active');
-        await fetch('https://faizal.uk/api/auth/logout', { method: 'POST', credentials: 'include' });
-        console.log('✓ Session terminated (Flag cleared & Backend logout)');
+        const res = await fetch('https://faizal.uk/api/auth/logout', { method: 'POST' });
+        if (res.ok) {
+          console.log('✓ Session terminated (Flag cleared & Backend logout)');
+        }
       } catch (err) {
-        console.error('Logout failed:', err);
+        // Ignore network/offline errors on login screen logout cleanup
       }
     })();
 
