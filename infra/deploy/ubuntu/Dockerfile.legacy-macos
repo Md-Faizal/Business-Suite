@@ -11,7 +11,7 @@ RUN npm ci
 
 COPY archive/legacy-nodejs ./archive/legacy-nodejs
 COPY apps/web-desktop ./apps/web-desktop
-COPY vite.config.js postcss.config.js ./
+COPY vite.config.js ./
 RUN npm run build
 
 ENV NODE_ENV=oraclevm \
