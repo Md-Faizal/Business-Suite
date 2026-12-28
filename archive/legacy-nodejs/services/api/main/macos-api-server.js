@@ -110,6 +110,7 @@ const allowedOrigins = [
   'http://127.0.0.1:5173',
   'https://erp.faizal.uk',
   'https://mac.faizal.uk',
+  'https://mac2.faizal.uk',
   'https://uca.faizal.uk',
   'https://utkal.faizal.uk',
 ];
