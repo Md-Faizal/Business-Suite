@@ -215,7 +215,15 @@ pub async fn require_auth_if_configured(
         .map(|d| d.as_secs())
         .unwrap_or(0);
 
-    match verify_jwt(token, secret, now) {
+    // 1. Fast local verification for ERP-signed HS256 JWTs.
+    if let Ok(claims) = verify_jwt(token, secret, now) {
+        req.extensions_mut().insert(claims);
+        return next.run(req).await;
+    }
+
+    // 2. Direct pure-Rust verification against Nexus Central Auth (`GET {hub}/me`),
+    //    which also enforces live `sqld` token_version revocation with zero shared secrets.
+    match verify_via_nexus_hub(&state.config.nexus_auth_hub_url, token, now).await {
         Ok(claims) => {
             req.extensions_mut().insert(claims);
             next.run(req).await
@@ -229,6 +237,51 @@ pub async fn require_auth_if_configured(
         )
             .into_response(),
     }
+}
+
+async fn verify_via_nexus_hub(
+    hub_url: &str,
+    token: &str,
+    now_unix: u64,
+) -> Result<AuthClaims, &'static str> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .map_err(|_| "invalid token signature")?;
+
+    let resp = client
+        .get(format!("{}/me", hub_url.trim_end_matches('/')))
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .send()
+        .await
+        .map_err(|_| "invalid token signature")?;
+
+    if !resp.status().is_success() {
+        return Err("invalid or revoked Nexus session token");
+    }
+
+    let body: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|_| "invalid Nexus auth response")?;
+    let user = body.get("user").ok_or("invalid Nexus auth response")?;
+    let sub = user
+        .get("id")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .ok_or("invalid Nexus auth response")?
+        .to_string();
+    let role = user
+        .get("role")
+        .and_then(|v| v.as_str())
+        .unwrap_or("worker")
+        .to_string();
+
+    Ok(AuthClaims {
+        sub,
+        role,
+        exp: now_unix + 300,
+    })
 }
 
 #[cfg(test)]
