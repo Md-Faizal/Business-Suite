@@ -150,21 +150,36 @@
           return;
         }
 
-        // 2. Validate session with backend verification endpoint
-        const verifyRes = await fetch('/api/auth/verify');
+        // 2. Validate session with Nexus Auth via erp-crm-core proxy
+        const authToken = localStorage.getItem('nexus_token') || localStorage.getItem('auth_token');
+        if (!authToken) {
+          console.warn('Unauthorized: No Nexus token. Redirecting to login...');
+          sessionStorage.removeItem('macos_session_active');
+          redirectToLogin();
+          return;
+        }
+        const verifyRes = await fetch('/api/v1/auth/nexus/me', {
+          headers: { Authorization: `Bearer ${authToken}` }
+        });
         if (!verifyRes.ok) {
           console.warn('Unauthorized: Session invalid on backend. Redirecting to login...');
           sessionStorage.removeItem('macos_session_active');
+          localStorage.removeItem('nexus_token');
+          localStorage.removeItem('auth_token');
           redirectToLogin();
           return;
         }
 
-        const verifyData = await verifyRes.json();
-        if (!verifyData.authenticated) {
+        const verifyRaw = await verifyRes.json().catch(() => ({}));
+        const verifyData = verifyRaw?.data || verifyRaw || {};
+        const verifiedUser = verifyData.user || verifyData.profile || null;
+        if (!verifiedUser && !verifyData.authenticated) {
           sessionStorage.removeItem('macos_session_active');
           redirectToLogin();
           return;
         }
+        verifyData.user = verifiedUser;
+        verifyData.authenticated = true;
 
         // 3. Mark session active, store role & permissions snapshot, reveal page content
         window.currentUserData = verifyData.user;
@@ -208,7 +223,14 @@
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-            const checkRes = await fetch('/api/auth/verify', {
+            const checkToken = localStorage.getItem('nexus_token') || localStorage.getItem('auth_token');
+            if (!checkToken) {
+              sessionStorage.removeItem('macos_session_active');
+              window.location.replace('index.html');
+              return;
+            }
+            const checkRes = await fetch('/api/v1/auth/nexus/me', {
+              headers: { Authorization: `Bearer ${checkToken}` },
               signal: controller.signal,
               cache: 'no-store'
             });
@@ -218,6 +240,8 @@
               consecutiveAuthFailures++;
               if (consecutiveAuthFailures >= 2) {
                 sessionStorage.removeItem('macos_session_active');
+                localStorage.removeItem('nexus_token');
+                localStorage.removeItem('auth_token');
                 alert('Your session has ended or was terminated from another device.');
                 window.location.replace('index.html');
               }
@@ -226,8 +250,9 @@
 
             if (checkRes.ok) {
               consecutiveAuthFailures = 0;
-              const data = await checkRes.json();
-              if (!data.authenticated) {
+              const rawData = await checkRes.json().catch(() => ({}));
+              const data = rawData?.data || rawData || {};
+              if (!data.user && !data.profile && !data.authenticated) {
                 sessionStorage.removeItem('macos_session_active');
                 alert('Your session has ended or was terminated from another device.');
                 window.location.replace('index.html');

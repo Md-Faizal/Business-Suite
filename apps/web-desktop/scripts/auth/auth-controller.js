@@ -104,7 +104,7 @@ export class AuthController {
         const wallpaperBg = document.getElementById('wallpaperBackground');
         if (wallpaperBg) {
           const video = wallpaperBg.querySelector('video');
-          if (video && video.paused) video.play().catch(() => {});
+          if (video && video.paused) video.play().catch(() => { });
         }
 
         // FedCM: Do not auto-spam One Tap prompt on modal close
@@ -162,7 +162,7 @@ export class AuthController {
         try {
           const locStr = now.toLocaleString('en-US', { timeZone: this.homeTimeSettings.timezone });
           now = new Date(locStr);
-        } catch (e) {}
+        } catch (e) { }
       } else if (this.homeTimeSettings.mode === 'manual' && this.homeTimeSettings.manualOffset) {
         now = new Date(now.getTime() + this.homeTimeSettings.manualOffset);
       }
@@ -221,7 +221,7 @@ export class AuthController {
           weatherElement.classList.remove(bgClassRemove);
           weatherElement.classList.add(bgClass);
         }
-      } catch (e) {}
+      } catch (e) { }
     };
     img.src = '/storage/wallpapers/builtin/tahoe-beach-2/tahoe-beach-2.light.jpg';
   }
@@ -242,7 +242,7 @@ export class AuthController {
       // 0 or 1 user: exact original centered single user layout
       if (this.multiUserContainer) this.multiUserContainer.style.display = 'none';
       if (this.singleUserContainer) this.singleUserContainer.style.display = 'flex';
-      
+
       const singleUser = users.length === 1 ? users[0] : activeUser;
       const usernameElements = [
         document.getElementById('profileUsername'),
@@ -354,8 +354,8 @@ export class AuthController {
     this.profileHint.innerHTML = !this.passwordProtectionEnabled
       ? '<span id="hintPassword">Sign in with username or email</span>'
       : touchIdEnabled && isRemembered
-      ? '<span id="hintTouchId">Touch ID</span> <span class="hint-separator">or</span> <span id="hintPassword">Enter Password</span>'
-      : '<span id="hintPassword">Enter Password</span>';
+        ? '<span id="hintTouchId">Touch ID</span> <span class="hint-separator">or</span> <span id="hintPassword">Enter Password</span>'
+        : '<span id="hintPassword">Enter Password</span>';
 
     document.getElementById('hintTouchId')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -474,7 +474,7 @@ export class AuthController {
     }
     this.dialogManager.openModal(this.loginModal, this.loginIdentifierInput);
     setTimeout(() => {
-      try { this.loginIdentifierInput?.focus(); } catch (e) {}
+      try { this.loginIdentifierInput?.focus(); } catch (e) { }
     }, 150);
   }
 
@@ -995,7 +995,7 @@ export class AuthController {
             });
             const resData = await response.json();
             if (!response.ok) return alert(resData.error || 'Unable to save credentials.');
-            
+
             alert('✓ Local account credentials and security question saved successfully!');
             close();
           } catch (err) {
@@ -1012,11 +1012,11 @@ export class AuthController {
     const userId = authUser?.id || profile?.id || null;
     const isThisAccountRemembered = this.profileManager.isUserRemembered(normIdentifier, userId);
 
-    const displayName = authUser?.name || authUser?.displayName || authUser?.username || 
-                        profile?.display_name || profile?.full_name || profile?.name || 
-                        (normIdentifier ? normIdentifier.split('@')[0] : 'User');
-    const displayPicture = authUser?.picture || authUser?.displayPicture || 
-                           profile?.display_picture || profile?.profile_picture || null;
+    const displayName = authUser?.name || authUser?.displayName || authUser?.username ||
+      profile?.display_name || profile?.full_name || profile?.name ||
+      (normIdentifier ? normIdentifier.split('@')[0] : 'User');
+    const displayPicture = authUser?.picture || authUser?.displayPicture ||
+      profile?.display_picture || profile?.profile_picture || null;
     const role = authUser?.role || profile?.role || 'user';
 
     const saveRememberedProfile = () => {
@@ -1144,7 +1144,7 @@ export class AuthController {
     if (this.webAuthnAbortController) {
       try {
         this.webAuthnAbortController.abort('New WebAuthn request initiated');
-      } catch (e) {}
+      } catch (e) { }
       this.webAuthnAbortController = null;
     }
     this.conditionalPasskeyInFlight = false;
@@ -1315,9 +1315,17 @@ export class AuthController {
       });
 
       if (!authRes.ok) {
-        const authData = await authRes.json();
-        alert(authData.error || 'Incorrect password');
+        const authData = await authRes.json().catch(() => ({}));
+        alert(authData?.error?.message || authData.error || 'Incorrect password');
         return;
+      }
+
+      const authRaw = await authRes.json().catch(() => ({}));
+      const authData = authRaw?.data || authRaw || {};
+      const token = authData.access_token || authData.token || localStorage.getItem('nexus_token') || localStorage.getItem('auth_token');
+      if (token) {
+        localStorage.setItem('nexus_token', token);
+        if (window.ErpV1?.setToken) window.ErpV1.setToken(token);
       }
 
       if (!window.PublicKeyCredential) {
@@ -1325,9 +1333,13 @@ export class AuthController {
         return;
       }
 
-      const optionsRes = await fetch('/api/v1/auth/nexus/webauthn/registration-options', { credentials: 'include' });
+      const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+      const optionsRes = await fetch('/api/v1/auth/nexus/webauthn/registration-options', {
+        headers: authHeaders
+      });
       if (!optionsRes.ok) throw new Error('Unable to prepare Passkey setup');
-      const options = this.prepareRegistrationOptions(await optionsRes.json());
+      const optionsRaw = await optionsRes.json();
+      const options = this.prepareRegistrationOptions(optionsRaw?.data || optionsRaw);
       const credential = await navigator.credentials.create({
         publicKey: options,
         signal: this.webAuthnAbortController.signal
@@ -1336,13 +1348,13 @@ export class AuthController {
       if (credential) {
         const { deviceName } = await this.getDeviceInfo();
         const friendlyName = navigator.userAgent.includes('Macintosh') ? 'Touch ID (MacBook)' :
-                             navigator.userAgent.includes('Windows') ? 'Windows Hello' :
-                             navigator.userAgent.includes('iPhone') ? 'iCloud Keychain (iPhone)' :
-                             navigator.userAgent.includes('Android') ? 'Android Passkey' : (deviceName || 'Passkey');
+          navigator.userAgent.includes('Windows') ? 'Windows Hello' :
+            navigator.userAgent.includes('iPhone') ? 'iCloud Keychain (iPhone)' :
+              navigator.userAgent.includes('Android') ? 'Android Passkey' : (deviceName || 'Passkey');
 
         const verifyRes = await fetch('/api/v1/auth/nexus/webauthn/registration-verify', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({
             ...this.serializeCredential(credential),
             friendlyName,
@@ -1470,7 +1482,7 @@ export class AuthController {
 
       try {
         window.google.accounts.id.prompt();
-      } catch (_) {}
+      } catch (_) { }
     } catch (error) {
       console.warn('[Google] One Tap initialization failed:', error.message);
     }
@@ -1604,7 +1616,7 @@ export class AuthController {
       const isRecoveryKey = !data.question;
 
       if (questionDisplay) {
-        questionDisplay.textContent = isRecoveryKey 
+        questionDisplay.textContent = isRecoveryKey
           ? 'Enter your recovery key to reset password'
           : data.question;
       }
@@ -1813,7 +1825,7 @@ export class AuthController {
       localStorage.removeItem('auth_token');
       if (window.ErpV1?.setToken) window.ErpV1.setToken(null);
       if (this.profileMenu) this.profileMenu.classList.remove('active');
-      try { await fetch('/api/v1/auth/nexus/logout', { method: 'POST' }); } catch (e) {}
+      try { await fetch('/api/v1/auth/nexus/logout', { method: 'POST' }); } catch (e) { }
       await this.syncProfile();
       this.updateLoginHint();
     });
@@ -1947,9 +1959,9 @@ export class AuthController {
      -------------------------------------------------------------------------- */
   async getDeviceInfo() {
     const userAgent = navigator.userAgent;
-    const isPWA = window.matchMedia('(display-mode: standalone)').matches || 
-                  window.navigator.standalone === true || 
-                  document.referrer.includes('android-app://');
+    const isPWA = window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true ||
+      document.referrer.includes('android-app://');
     let clientType = isPWA ? 'pwa' : 'web';
     let deviceName = 'Generic Device';
     let deviceType = isPWA ? 'Mobile (PWA)' : (/Mobi|Android/i.test(userAgent) ? 'Mobile' : 'Desktop');
@@ -1976,7 +1988,7 @@ export class AuthController {
           }
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     if (deviceName === 'Generic Device' && navigator.userAgentData?.getHighEntropyValues) {
       try {
@@ -1988,7 +2000,7 @@ export class AuthController {
         } else if (hints.platform) {
           deviceName = hints.platform + ' PC';
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (deviceName === 'Generic Device' || deviceName.includes('PC')) {
