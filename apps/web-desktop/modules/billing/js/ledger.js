@@ -2570,7 +2570,7 @@ class LedgerView {
       // Fetch customers with current_due (deduplicated & cached via BillingAPI)
       const result = this.billingApp?.api?.getLedgerCustomers 
         ? await this.billingApp.api.getLedgerCustomers({ forceRefresh: true }) 
-        : await (await fetch('/api/billing/ledger/customers')).json();
+        : await (await fetch('/api/v1/billing/ledger/customers')).json();
       let ledgerCustomers = result.data || [];
 
       // Filter ledger customers for workers

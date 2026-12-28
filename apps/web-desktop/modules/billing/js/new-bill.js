@@ -1471,7 +1471,7 @@ class BillEditor {
 
   async saveProductMemoryToAPI(productName, customerName, disc1, disc2, scheme, tax, gst_reverse) {
     try {
-      const response = await fetch('/api/billing/preference', {
+      const response = await fetch('/api/v1/billing/preference', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -1514,7 +1514,7 @@ class BillEditor {
 
   async loadProductMemoryFromAPI(productName, customerName) {
     try {
-      const apiUrl = `/api/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(productName)}`;
+      const apiUrl = `/api/v1/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(productName)}`;
 
       const response = await fetch(apiUrl);
 
@@ -1610,7 +1610,7 @@ class BillEditor {
       }
 
       try {
-        const response = await fetch(`/api/billing/orders?customer_id=${customer.id}`);
+        const response = await fetch(`/api/v1/orders?customer_id=${customer.id}`);
         if (response.ok) {
           const result = await response.json();
           const orders = result.data || [];
@@ -2174,7 +2174,7 @@ class BillEditor {
             let preference = null;
             try {
               const pName = (item.product_name || '').trim();
-              const url = `/api/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(pName)}`;
+              const url = `/api/v1/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(pName)}`;
               const prefRes = await fetch(url);
               if (prefRes.ok) {
                 const prefData = await prefRes.json();
@@ -3621,7 +3621,7 @@ class BillEditor {
     }
 
   async loadOrdersForBill(customerId) {
-      const response = await fetch(`/api/billing/orders?customer_id=${encodeURIComponent(customerId)}&limit=500`);
+      const response = await fetch(`/api/v1/orders?customer_id=${encodeURIComponent(customerId)}&limit=500`);
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(result.error || `Unable to load customer orders (${response.status}).`);
@@ -3793,7 +3793,7 @@ class BillEditor {
     }
 
   async updateOrderInvoiceReference(order, invoiceNumber, allowShared = false) {
-      const response = await fetch(`/api/billing/orders/${encodeURIComponent(order.id)}`, {
+      const response = await fetch(`/api/v1/orders/${encodeURIComponent(order.id)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -3897,7 +3897,7 @@ class BillEditor {
         saveButton.disabled = true;
         errorElement.style.display = 'none';
         try {
-          const response = await fetch(`/api/billing/orders/${encodeURIComponent(targetOrder.id)}`, {
+          const response = await fetch(`/api/v1/orders/${encodeURIComponent(targetOrder.id)}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

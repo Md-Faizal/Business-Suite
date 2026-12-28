@@ -1564,7 +1564,7 @@ class EstimateEditor {
   async loadProductMemoryFromAPI(productName, customerName) {
     if (!productName || !customerName) return;
     try {
-      const res = await fetch(`/api/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(productName)}`);
+      const res = await fetch(`/api/v1/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(productName)}`);
       if (res.ok) {
         const json = await res.json();
         if (json.status === 'success' && json.data) {
@@ -1636,7 +1636,7 @@ class EstimateEditor {
       }
 
       try {
-        const response = await fetch(`/api/billing/orders?customer_id=${customer.id}`);
+        const response = await fetch(`/api/v1/orders?customer_id=${customer.id}`);
         if (response.ok) {
           const result = await response.json();
           const orders = result.data || [];
@@ -2067,7 +2067,7 @@ class EstimateEditor {
   async saveProductMemoryToAPI(productName, customerName, disc1, disc2, scheme, tax, gst_reverse) {
     if (!customerName || !productName) return;
     try {
-      await fetch('/api/billing/preference', {
+      await fetch('/api/v1/billing/preference', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -2157,7 +2157,7 @@ class EstimateEditor {
           let preference = null;
           const pName = (item.product_name || '').trim();
           try {
-            const url = `/api/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(pName)}`;
+            const url = `/api/v1/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(pName)}`;
             const prefRes = await fetch(url);
             if (prefRes.ok) {
               const prefData = await prefRes.json();

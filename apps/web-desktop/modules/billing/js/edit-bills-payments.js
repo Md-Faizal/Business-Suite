@@ -399,7 +399,7 @@ class EditBillsPayments {
     if (!productName || !customerName) return;
 
     try {
-      const apiUrl = `${this.getApiBaseUrl()}/api/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(productName)}`;
+      const apiUrl = `${this.getApiBaseUrl()}/api/v1/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(productName)}`;
       const response = await fetch(apiUrl);
 
       if (response.ok) {
@@ -978,7 +978,7 @@ class EditBillsPayments {
    */
   searchAndDisplayBills() {
     const searchQuery = document.getElementById('billSearch')?.value || '';
-    const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/invoices`;
+    const apiUrl = `${this.getApiBaseUrl()}/api/v1/invoices`;
 
     fetch(apiUrl)
       .then(response => response.json())
@@ -1041,7 +1041,7 @@ class EditBillsPayments {
    */
   searchAndDisplayPayments() {
     const searchQuery = document.getElementById('paymentSearch')?.value || '';
-    const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/payments`;
+    const apiUrl = `${this.getApiBaseUrl()}/api/v1/payments`;
 
     fetch(apiUrl)
       .then(response => response.json())
@@ -1124,7 +1124,7 @@ class EditBillsPayments {
    * Open edit bill modal with bill details
    */
   openEditBillModal(billId) {
-    const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/invoices/${billId}`;
+    const apiUrl = `${this.getApiBaseUrl()}/api/v1/invoices/${billId}`;
     fetch(apiUrl)
       .then(response => response.json())
       .then(bill => {
@@ -1211,7 +1211,7 @@ class EditBillsPayments {
     };
 
 
-    const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/invoices/${this.currentBillId}`;
+    const apiUrl = `${this.getApiBaseUrl()}/api/v1/invoices/${this.currentBillId}`;
     fetch(apiUrl, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -1245,8 +1245,8 @@ class EditBillsPayments {
     // Fetch all data from API
     const baseUrl = this.getApiBaseUrl();
     Promise.all([
-      fetch(`${baseUrl}/api/billing/invoices/invoices`).then(r => r.json()),
-      fetch(`${baseUrl}/api/billing/invoices/payments`).then(r => r.json())
+      fetch(`${baseUrl}/api/v1/invoices`).then(r => r.json()),
+      fetch(`${baseUrl}/api/v1/payments`).then(r => r.json())
     ])
       .then(([billsData, paymentsData]) => {
         // Handle API errors
@@ -1485,7 +1485,7 @@ class EditBillsPayments {
 
       // Fetch the full bill details from API in the same way as new bill page
       if (this.billingApp.billEditor) {
-        const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/invoices/${itemIdNum}?_t=${Date.now()}`;
+        const apiUrl = `${this.getApiBaseUrl()}/api/v1/invoices/${itemIdNum}?_t=${Date.now()}`;
         fetch(apiUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' } })
           .then(response => response.json())
           .then(async (result) => {
@@ -1531,7 +1531,7 @@ class EditBillsPayments {
         log.debug('🎯 Fetching payment ID from API:', itemId);
 
         // Fetch payment directly from API
-        const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/payments?id=${itemId}`;
+        const apiUrl = `${this.getApiBaseUrl()}/api/v1/payments?id=${itemId}`;
         fetch(apiUrl)
           .then(response => response.json())
           .then(payments => {
@@ -1560,7 +1560,7 @@ class EditBillsPayments {
         log.debug('🎯 Fetching credit note ID from API:', itemId);
 
         // Fetch credit note directly from API
-        const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/payments?id=${itemId}`;
+        const apiUrl = `${this.getApiBaseUrl()}/api/v1/payments?id=${itemId}`;
         fetch(apiUrl)
           .then(response => response.json())
           .then(payments => {
@@ -1594,7 +1594,7 @@ class EditBillsPayments {
    */
   editBill(billId) {
     // Fetch bill from API and open in BillEditor
-    const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/invoices/${billId}?_t=${Date.now()}`;
+    const apiUrl = `${this.getApiBaseUrl()}/api/v1/invoices/${billId}?_t=${Date.now()}`;
     fetch(apiUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' } })
       .then(response => response.json())
       .then(async (result) => {
@@ -2001,7 +2001,7 @@ class EditBillsPayments {
     if (!productName || !customerName) return;
 
     // Load preferences from API
-    const apiUrl = `${this.getApiBaseUrl()}/api/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(productName)}`;
+    const apiUrl = `${this.getApiBaseUrl()}/api/v1/billing/preference/${encodeURIComponent(customerName)}/${encodeURIComponent(productName)}`;
     fetch(apiUrl)
       .then(r => r.json())
       .then(result => {
@@ -2703,7 +2703,7 @@ class EditBillsPayments {
         });
 
         // Call new robust API to update invoice
-        const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/invoices/${this.currentBillId}`;
+        const apiUrl = `${this.getApiBaseUrl()}/api/v1/invoices/${this.currentBillId}`;
         const response = await fetch(apiUrl, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -2742,7 +2742,7 @@ class EditBillsPayments {
   async openPaymentEditModal(paymentId) {
       try {
         // Fetch the payment/credit note details
-        const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/payments?id=${paymentId}`;
+        const apiUrl = `${this.getApiBaseUrl()}/api/v1/payments?id=${paymentId}`;
         const response = await fetch(apiUrl);
         if (!response.ok) {
           throw new Error('Failed to fetch payment details');
@@ -2933,7 +2933,7 @@ class EditBillsPayments {
         log.debug('📤 Sending update payload:', payload);
 
         // Send update to API
-        const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/payments/${paymentId}`;
+        const apiUrl = `${this.getApiBaseUrl()}/api/v1/payments/${paymentId}`;
         const response = await fetch(apiUrl, {
           method: 'PUT',
           headers: {
@@ -2982,7 +2982,7 @@ class EditBillsPayments {
           );
         }
 
-        const apiUrl = `${this.getApiBaseUrl()}/api/billing/invoices/payments/${paymentId}`;
+        const apiUrl = `${this.getApiBaseUrl()}/api/v1/payments/${paymentId}`;
         const response = await fetch(apiUrl, {
           method: 'DELETE'
         });

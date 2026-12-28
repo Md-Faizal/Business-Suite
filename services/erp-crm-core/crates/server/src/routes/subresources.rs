@@ -106,7 +106,10 @@ pub fn router() -> Router<AppState> {
             get(list_invoice_items).post(create_invoice_item),
         )
         .route("/orders", get(list_orders).post(create_order))
+        .route("/orders/next-number", get(next_order_number))
+        .route("/orders/rolling-list", get(order_rolling_list))
         .route("/orders/rolling-list/counts", get(order_rolling_counts))
+        .route("/orders/manifests", get(list_order_manifests))
         .route("/estimates", get(list_estimates).post(create_estimate))
         .route("/manufacturing/bmr", get(list_bmr).post(create_bmr))
         .route(
@@ -217,6 +220,32 @@ async fn create_invoice_item(
         Ok(v) => (StatusCode::CREATED, Json(ApiEnvelope::ok(v))).into_response(),
         Err(e) => db_err(e),
     }
+}
+
+async fn next_order_number(State(s): State<AppState>) -> Response {
+    let next = s.db.list_orders().map(|o| o.len() + 1).unwrap_or(1);
+    let order_no = format!("ORD-{next:04}");
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({ "order_no": order_no, "nextNumber": order_no }))),
+    )
+        .into_response()
+}
+
+async fn order_rolling_list(State(s): State<AppState>) -> Response {
+    let total = s.db.list_orders().map(|o| o.len()).unwrap_or(0);
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({
+            "items": [],
+            "counts": { "total": total, "all": total, "pending": total, "completed": 0, "cancelled": 0 }
+        }))),
+    )
+        .into_response()
+}
+
+async fn list_order_manifests() -> Response {
+    (StatusCode::OK, Json(ApiEnvelope::ok(json!([])))).into_response()
 }
 
 async fn order_rolling_counts(State(s): State<AppState>) -> Response {

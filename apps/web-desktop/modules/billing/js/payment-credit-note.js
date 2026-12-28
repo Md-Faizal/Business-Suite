@@ -542,7 +542,7 @@ class PaymentCreditNote {
       this.clearPaymentForm();
       if (this.pendingSettlementLinkId) {
         try {
-          fetch(`/api/billing/payment-links/${this.pendingSettlementLinkId}/settle`, {
+          fetch(`/api/v1/billing/payment-links/${this.pendingSettlementLinkId}/settle`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ payment_method: method, notes })
@@ -771,7 +771,7 @@ class PaymentCreditNote {
       if (paymentReference && !paymentReference.value && customerId) {
         try {
           const paymentDate = document.getElementById('paymentDate')?.value || this.formatDateForInput(new Date());
-          const refResponse = await fetch(`/api/billing/invoices/payments/next-reference?customer_id=${customerId}&payment_date=${paymentDate}`);
+          const refResponse = await fetch(`/api/v1/payments/next-reference?customer_id=${customerId}&payment_date=${paymentDate}`);
           if (refResponse.ok) {
             const refData = await refResponse.json();
             paymentReference.value = refData.reference_number;
@@ -979,7 +979,7 @@ class PaymentCreditNote {
 
     let paymentSaved = false;
     try {
-      const response = await fetch('/api/billing/invoices/payments', {
+      const response = await fetch('/api/v1/payments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(paymentData)
@@ -1102,7 +1102,7 @@ class PaymentCreditNote {
       if (creditNoteReference && !creditNoteReference.value && customerId) {
         try {
           const creditDate = document.getElementById('creditNoteDate')?.value || this.formatDateForInput(new Date());
-          const refResponse = await fetch(`/api/billing/invoices/payments/next-credit-reference?customer_id=${customerId}&payment_date=${creditDate}`);
+          const refResponse = await fetch(`/api/v1/payments/next-credit-reference?customer_id=${customerId}&payment_date=${creditDate}`);
           if (refResponse.ok) {
             const refData = await refResponse.json();
             creditNoteReference.value = refData.reference_number;
@@ -1217,7 +1217,7 @@ class PaymentCreditNote {
 
         log.debug('Sending credit note data:', creditData);
 
-        const response = await fetch('/api/billing/invoices/creditnotes', {
+        const response = await fetch('/api/v1/invoices/creditnotes', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(creditData)
@@ -1618,7 +1618,7 @@ class PaymentCreditNote {
       }
 
       // Send update to backend
-      const response = await fetch(`/api/billing/invoices/payments/${paymentId}`, {
+      const response = await fetch(`/api/v1/payments/${paymentId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json'
@@ -1682,7 +1682,7 @@ class PaymentCreditNote {
         setTimeout(() => row.remove(), 200);
       }
 
-      const response = await fetch(`/api/billing/invoices/payments/${paymentId}`, {
+      const response = await fetch(`/api/v1/payments/${paymentId}`, {
         method: 'DELETE'
       });
 
@@ -1795,9 +1795,9 @@ class PaymentCreditNote {
       }
     } catch (_) { }
 
-    // 4. Query /api/billing/invoices/customers/outstanding directly
+    // 4. Query /api/v1/invoices/customers/outstanding directly
     try {
-      const res = await fetch(`/api/billing/invoices/customers/outstanding?customer_name=${encodeURIComponent(customerName)}`);
+      const res = await fetch(`/api/v1/invoices/customers/outstanding?customer_name=${encodeURIComponent(customerName)}`);
       if (res.ok) {
         const stats = await res.json();
         if (stats && stats.customer_id) return stats.customer_id;
@@ -1838,7 +1838,7 @@ class PaymentCreditNote {
         const stats = await this.billingApp.api.getCustomerOutstanding(customerName);
         totalDue = Number(stats?.total_outstanding !== undefined ? stats.total_outstanding : (stats?.amountDue || stats?.current_due || 0));
       } else {
-        const res = await fetch(`/api/billing/invoices/customers/outstanding?customer_name=${encodeURIComponent(customerName)}`);
+        const res = await fetch(`/api/v1/invoices/customers/outstanding?customer_name=${encodeURIComponent(customerName)}`);
         if (res.ok) {
           const stats = await res.json();
           totalDue = Number(stats?.total_outstanding !== undefined ? stats.total_outstanding : (stats?.amountDue || stats?.current_due || 0));
@@ -1861,7 +1861,7 @@ class PaymentCreditNote {
     tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:#999;">Loading payment links...</td></tr>';
 
     try {
-      const res = await fetch('/api/billing/payment-links');
+      const res = await fetch('/api/v1/billing/payment-links');
       if (!res.ok) throw new Error('Failed to fetch payment links');
       const data = await res.json();
       const links = data.links || [];
@@ -1961,7 +1961,7 @@ class PaymentCreditNote {
     }
 
     try {
-      const res = await fetch('/api/billing/payment-links', {
+      const res = await fetch('/api/v1/billing/payment-links', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2075,7 +2075,7 @@ class PaymentCreditNote {
     }
 
     try {
-      const res = await fetch(`/api/billing/payment-links/${linkId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/v1/billing/payment-links/${linkId}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Failed to delete payment link');
       this.showAlert('🗑️ Payment link deleted successfully', 'success');
       this.loadPaymentLinks();
@@ -2217,7 +2217,7 @@ class PaymentCreditNote {
     const paymentDateStr = link.claimed_at ? link.claimed_at.slice(0, 10) : new Date().toISOString().slice(0, 10);
     if (stdRefEl) {
       stdRefEl.textContent = 'Generating...';
-      fetch(`/api/billing/invoices/payments/next-reference?customer_id=${link.customer_id}&payment_date=${encodeURIComponent(paymentDateStr)}`)
+      fetch(`/api/v1/payments/next-reference?customer_id=${link.customer_id}&payment_date=${encodeURIComponent(paymentDateStr)}`)
         .then(r => r.json())
         .then(d => {
           if (d && d.reference_number) {
@@ -2284,7 +2284,7 @@ class PaymentCreditNote {
     }
 
     try {
-      const res = await fetch(`/api/billing/payment-links/${linkId}`, {
+      const res = await fetch(`/api/v1/billing/payment-links/${linkId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2325,7 +2325,7 @@ class PaymentCreditNote {
     }
 
     try {
-      const res = await fetch(`/api/billing/payment-links/${linkId}/settle`, {
+      const res = await fetch(`/api/v1/billing/payment-links/${linkId}/settle`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

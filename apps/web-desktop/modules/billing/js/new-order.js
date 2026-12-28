@@ -287,7 +287,7 @@ class OrdersView {
     const orders = [];
     for (const orderId of selectedOrderIds) {
       try {
-        const res = await fetch(`/api/billing/orders/${orderId}`);
+        const res = await fetch(`/api/v1/orders/${orderId}`);
         if (res.ok) {
           const order = await res.json();
           // Normalize items
@@ -734,7 +734,7 @@ class OrdersView {
           return;
         }
 
-        const res = await fetch('/api/billing/orders');
+        const res = await fetch('/api/v1/orders');
         if (!res.ok) return;
 
         const data = await res.json();
@@ -1420,7 +1420,7 @@ class OrdersView {
         return [];
       };
 
-      const res = await fetch('/api/billing/orders');
+      const res = await fetch('/api/v1/orders');
       if (res.ok) {
         const data = await res.json();
         let orders = normalizeCollection(data);
@@ -1635,7 +1635,7 @@ class OrdersView {
 
     // Fetch all orders from the database and filter client-side
     try {
-      const res = await fetch('/api/billing/orders');
+      const res = await fetch('/api/v1/orders');
       if (!res.ok) {
         throw new Error('Failed to fetch orders');
       }
@@ -1999,7 +1999,7 @@ class OrdersView {
       let orderNumber = `ORD-${String(orderDate.getFullYear()).slice(-2)}xxxx`; // Fallback placeholder
 
       try {
-        const res = await fetch(`/api/billing/orders/next-number?order_date=${orderDate.toISOString()}`);
+        const res = await fetch(`/api/v1/orders/next-number?order_date=${orderDate.toISOString()}`);
         if (res.ok) {
           const data = await res.json();
           if (data && data.order_number) {
@@ -2015,7 +2015,7 @@ class OrdersView {
 
       let approvedRollingItems = [];
       try {
-        const rollingRes = await fetch(`/api/billing/orders/rolling-list/${customerId}`);
+        const rollingRes = await fetch(`/api/v1/orders/rolling-list/${customerId}`);
         if (rollingRes.ok) {
           const rollingData = await rollingRes.json();
           if (Array.isArray(rollingData?.approved)) {
@@ -2208,7 +2208,7 @@ class OrdersView {
 
   async fetchAndViewOrder(orderId) {
       try {
-        const res = await fetch(`/api/billing/orders/${orderId}`);
+        const res = await fetch(`/api/v1/orders/${orderId}`);
         if (res.ok) {
           const order = await res.json();
 
@@ -2238,7 +2238,7 @@ class OrdersView {
 
   async fetchAndEditOrder(orderId) {
       try {
-        const res = await fetch(`/api/billing/orders/${orderId}`);
+        const res = await fetch(`/api/v1/orders/${orderId}`);
         if (res.ok) {
           const order = await res.json();
           this.qrScanHistory = [];
@@ -4158,7 +4158,7 @@ class OrdersView {
           };
         }
       } else {
-        const response = await fetch('/api/billing/orders/resolve-invoice-qr', {
+        const response = await fetch('/api/v1/orders/resolve-invoice-qr', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -4641,7 +4641,7 @@ class OrdersView {
       };
 
       if (!isNewOrder && !isNaN(numericId)) {
-        const res = await fetch(`/api/billing/orders/${numericId}`, {
+        const res = await fetch(`/api/v1/orders/${numericId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: payloadString
@@ -4658,7 +4658,7 @@ class OrdersView {
           this.lastSavedPayload = payloadString;
         }
       } else {
-        const res = await fetch('/api/billing/orders', {
+        const res = await fetch('/api/v1/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: payloadString
@@ -4711,7 +4711,7 @@ class OrdersView {
       try {
         const numericId = parseInt(orderId);
         if (!isNaN(numericId)) {
-          const res = await fetch(`/api/billing/orders/${numericId}`, { method: 'DELETE' });
+          const res = await fetch(`/api/v1/orders/${numericId}`, { method: 'DELETE' });
           if (res.ok) {
             // 1. Immediate Visual Hiding
             const card = document.querySelector(`[data-order-id="${orderId}"]`);
@@ -4967,7 +4967,7 @@ class OrdersView {
 
     async loadRollingListCounts() {
       try {
-        const res = await fetch('/api/billing/orders/rolling-list/counts');
+        const res = await fetch('/api/v1/orders/rolling-list/counts');
         if (!res.ok) return;
         const data = await res.json();
         this.rollingListCounts = (data && data.counts) ? data.counts : {};
@@ -5258,7 +5258,7 @@ class OrdersView {
 
         const handleSwipeRight = async (item) => {
           if (activeTab === 'pending') {
-            await fetch(`/api/billing/orders/rolling-list/${item.id}`, {
+            await fetch(`/api/v1/orders/rolling-list/${item.id}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ status: 'approved' })
@@ -5269,7 +5269,7 @@ class OrdersView {
             closeModal();
             this.createNewOrder(customerId, customerName, [item]);
           } else {
-            await fetch(`/api/billing/orders/rolling-list/${item.id}`, {
+            await fetch(`/api/v1/orders/rolling-list/${item.id}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ status: 'approved' })
@@ -5281,7 +5281,7 @@ class OrdersView {
 
         const handleSwipeLeft = async (item) => {
           if (activeTab === 'approved') {
-            await fetch(`/api/billing/orders/rolling-list/${item.id}`, {
+            await fetch(`/api/v1/orders/rolling-list/${item.id}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ status: 'removed', cancel_note: 'Cancelled manually from approved list' })
@@ -5289,8 +5289,8 @@ class OrdersView {
             if (window.showNotification) window.showNotification(`Cancelled ${item.product_name} (moved to History)`, 'info', { app: 'Billing', title: 'Rolling Backorders' });
           } else {
             const url = activeTab === 'history'
-              ? `/api/billing/orders/rolling-list/${item.id}?permanent=1`
-              : `/api/billing/orders/rolling-list/${item.id}`;
+              ? `/api/v1/orders/rolling-list/${item.id}?permanent=1`
+              : `/api/v1/orders/rolling-list/${item.id}`;
             await fetch(url, { method: 'DELETE' });
             if (window.showNotification) window.showNotification(`Removed ${item.product_name} from rolling backorders`, 'info', { app: 'Billing', title: 'Rolling Backorders' });
           }
@@ -5298,13 +5298,13 @@ class OrdersView {
         };
 
         const handlePermanentDelete = async (item) => {
-          await fetch(`/api/billing/orders/rolling-list/${item.id}?permanent=1`, { method: 'DELETE' });
+          await fetch(`/api/v1/orders/rolling-list/${item.id}?permanent=1`, { method: 'DELETE' });
           if (window.showNotification) window.showNotification(`Deleted ${item.product_name} from rolling backorders`, 'info', { app: 'Billing', title: 'Rolling Backorders' });
           await fetchAndRender();
         };
 
         const handleAdjustedClose = async (item) => {
-          await fetch(`/api/billing/orders/rolling-list/${item.id}`, {
+          await fetch(`/api/v1/orders/rolling-list/${item.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status: 'adjusted', cancel_note: 'Adjusted in bill / Closed (no backorder)' })
@@ -5354,7 +5354,7 @@ class OrdersView {
             const input = body.querySelector(`.rolling-note-input[data-item-id="${itemId}"]`);
             const text = input?.value?.trim();
             if (!text) return;
-            const res = await fetch(`/api/billing/orders/rolling-list/${itemId}/notes`, {
+            const res = await fetch(`/api/v1/orders/rolling-list/${itemId}/notes`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ text })
@@ -5454,7 +5454,7 @@ class OrdersView {
 
       const fetchAndRender = async () => {
         try {
-          const res = await fetch(`/api/billing/orders/rolling-list/${customerId}`);
+          const res = await fetch(`/api/v1/orders/rolling-list/${customerId}`);
           if (!res.ok) throw new Error('Failed to load rolling backorders');
           const data = await res.json();
           pendingItems = Array.isArray(data.items) ? data.items : [];
@@ -5481,7 +5481,7 @@ class OrdersView {
         if (!productName) return;
 
         const matchedProduct = (this.products || []).find(p => String(p.name || '').trim().toLowerCase() === productName.toLowerCase());
-        const res = await fetch('/api/billing/orders/rolling-list', {
+        const res = await fetch('/api/v1/orders/rolling-list', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -5515,7 +5515,7 @@ class OrdersView {
       // Fetch active manifests to see if user wants to append to an existing active link
       let activeManifests = [];
       try {
-        const res = await fetch('/api/billing/orders/manifests?status=active');
+        const res = await fetch('/api/v1/orders/manifests?status=active');
         if (res.ok) {
           const data = await res.json();
           activeManifests = data.manifests || [];
@@ -5636,7 +5636,7 @@ class OrdersView {
         }
 
         try {
-          const res = await fetch('/api/billing/orders/manifest', {
+          const res = await fetch('/api/v1/orders/manifest', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -5741,7 +5741,7 @@ class OrdersView {
       const fetchAndRender = async () => {
         tableContainer.innerHTML = '<div style="padding: 40px; text-align: center; color: #71717a; font-size: 12px; font-family: monospace;">Loading plant links...</div>';
         try {
-          const res = await fetch('/api/billing/orders/manifests?status=all');
+          const res = await fetch('/api/v1/orders/manifests?status=all');
           if (!res.ok) throw new Error('Failed to load manifests');
           const data = await res.json();
           const manifests = data.manifests || [];
@@ -5817,7 +5817,7 @@ class OrdersView {
     async deleteManifest(manifestId) {
       if (!confirm('Are you sure you want to close and delete this plant link?')) return;
       try {
-        const res = await fetch(`/api/billing/orders/manifests/${manifestId}`, { method: 'DELETE' });
+        const res = await fetch(`/api/v1/orders/manifests/${manifestId}`, { method: 'DELETE' });
         if (!res.ok) throw new Error('Failed to delete manifest');
         if (window.showNotification) window.showNotification('Plant link deleted', 'success', { app: 'Billing', title: 'Plant Link' });
         const modal = document.getElementById('plantLinksDashboardModal');
