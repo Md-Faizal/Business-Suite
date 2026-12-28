@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: deploy-macos-shell
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-and-push:
@@ -27,6 +27,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: services/shell-workspace-core -> target
+          shared-key: macos-shell-test
 
       - name: 🧪 Test macos-shell backend
         run: cargo test --manifest-path services/shell-workspace-core/Cargo.toml
