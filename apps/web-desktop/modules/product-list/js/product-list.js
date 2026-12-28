@@ -712,13 +712,28 @@ export class ProductListApp extends AppWindow {
     const rightControls = document.createElement('div');
     rightControls.className = 'product-header-controls';
 
-    // Create buttons container (Edit, Add)
+    // Create buttons container (Refresh, Edit, Add)
     const buttonsContainer = document.createElement('div');
     buttonsContainer.className = 'product-header-buttons';
     buttonsContainer.innerHTML = `
+      <button class="product-header-btn" id="productRefreshBtn" title="Refresh products from database">↻</button>
       <button class="product-header-btn" id="productEditBtn" title="Edit Product">✎</button>
       <button class="product-header-btn" id="productAddBtn" title="Add Product">+</button>
     `;
+    buttonsContainer.querySelector('#productRefreshBtn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.style.opacity = '0.5';
+      btn.style.cursor = 'wait';
+      try {
+        if (typeof this.checkBackendConnection === 'function') await this.checkBackendConnection();
+        if (typeof this.loadProductsFromAPI === 'function') await this.loadProductsFromAPI();
+        if (typeof this.renderProductList === 'function') this.renderProductList();
+        if (typeof this.updateCategoryCounts === 'function') this.updateCategoryCounts();
+      } finally {
+        btn.style.opacity = '1';
+        btn.style.cursor = 'pointer';
+      }
+    });
 
     // Create search input
     const searchInput = document.createElement('input');

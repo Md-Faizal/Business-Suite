@@ -791,7 +791,7 @@ class ContactsApp extends AppWindow {
       if (res.ok) {
         this.appSettings = await res.json();
       } else {
-        const res2 = await fetch('/api/billing/settings/app-settings');
+        const res2 = await fetch('/api/v1/settings');
         if (res2.ok) this.appSettings = await res2.json();
       }
     } catch (err) {
@@ -1174,8 +1174,8 @@ renderPreview();
 (async () => {
   try {
     const [invRes, orderRes] = await Promise.all([
-      fetch(`/api/billing?customer_id=${encodeURIComponent(contact.id)}&limit=5`).then(r => r.ok ? r.json() : []).catch(() => []),
-      fetch(`/api/billing/orders?customer_id=${encodeURIComponent(contact.id)}&limit=5`).then(r => r.ok ? r.json() : []).catch(() => [])
+      fetch(`/api/v1/invoices?customer_id=${encodeURIComponent(contact.id)}&limit=5`).then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch(`/api/v1/orders?customer_id=${encodeURIComponent(contact.id)}&limit=5`).then(r => r.ok ? r.json() : []).catch(() => [])
     ]);
 
     const invoices = Array.isArray(invRes) ? invRes : (invRes.items || invRes.data || []);
