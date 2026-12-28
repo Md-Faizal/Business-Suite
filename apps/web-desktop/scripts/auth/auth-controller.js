@@ -1093,13 +1093,31 @@ export class AuthController {
       this.syncProfile();
     };
 
-    const showTouchIdChoice = () => {
+    const showTouchIdChoice = async () => {
       if (
         hasTouchIdForAccount ||
         localStorage.getItem(`macos_touchid_prompt_dismissed_${normIdentifier}`) === 'true'
       ) {
         this.goHome();
         return;
+      }
+      // Auto-detect if this account already has a Passkey registered on Nexus Auth
+      const token = this.getActiveToken();
+      if (token) {
+        try {
+          const credRes = await fetch('/api/v1/auth/nexus/webauthn/credentials', {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (credRes.ok) {
+            const credRaw = await credRes.json().catch(() => ({}));
+            const creds = credRaw?.data?.credentials || credRaw?.credentials || [];
+            if (Array.isArray(creds) && creds.length > 0) {
+              saveRememberedProfile(true);
+              this.goHome();
+              return;
+            }
+          }
+        } catch (_) { }
       }
       this.showAccountModalStep(this.touchIdChoiceStep);
     };
@@ -1458,6 +1476,17 @@ export class AuthController {
         this.goHome();
       }
     } catch (err) {
+      if (err.name === 'InvalidStateError') {
+        // Authenticator / Google Password Manager already holds a registered passkey for this account.
+        const activeUser = this.profileManager.getActiveUser();
+        if (activeUser) {
+          this.profileManager.saveUser({ ...activeUser, isTouchIdEnabled: true });
+        }
+        sessionStorage.setItem('macos_session_active', 'true');
+        this.updateLoginHint();
+        this.goHome();
+        return;
+      }
       console.error('Biometric registration failed:', err);
       if (err.name === 'NotAllowedError' || err.name === 'AbortError') {
         showTouchIdFailed('Touch ID Setup Cancelled', 'Passkey registration was cancelled. You can retry now or continue using your password.');

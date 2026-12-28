@@ -42,9 +42,14 @@
   <link rel="stylesheet" href="/shared/notifications.css">
   <script src="/shared/notifications.js"></script>
   <script>
-    // Proactively request native device notification permission if not yet decided
+    // Request native notification permission on the first user gesture (modern browsers suppress load-time prompts)
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      Notification.requestPermission().catch(() => { });
+      const requestNotificationsOnGesture = () => {
+        if (Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => { });
+        }
+      };
+      document.addEventListener('pointerdown', requestNotificationsOnGesture, { once: true });
     }
   </script>
 
