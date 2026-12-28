@@ -155,7 +155,7 @@ export class ProfileManager {
       id: existingIndex !== -1 ? users[existingIndex].id : id,
       identifier: identifier || (existingIndex !== -1 ? users[existingIndex].identifier : ''),
       displayName: userData.displayName || userData.display_name || userData.full_name || userData.name || (identifier ? identifier.split('@')[0] : 'User'),
-      displayPicture: userData.displayPicture || userData.display_picture || userData.profile_picture || (existingIndex !== -1 ? users[existingIndex].displayPicture : null),
+      displayPicture: userData.displayPicture || userData.display_picture || userData.avatar_url || userData.profile_picture || (existingIndex !== -1 ? users[existingIndex].displayPicture : null),
       isTouchIdEnabled: userData.isTouchIdEnabled !== undefined ? userData.isTouchIdEnabled : (existingIndex !== -1 ? users[existingIndex].isTouchIdEnabled : false),
       role: userData.role || (existingIndex !== -1 ? users[existingIndex].role : 'user'),
       lastActive: Date.now()

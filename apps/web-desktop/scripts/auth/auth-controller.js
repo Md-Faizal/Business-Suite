@@ -1012,11 +1012,11 @@ export class AuthController {
     const userId = authUser?.id || profile?.id || null;
     const isThisAccountRemembered = this.profileManager.isUserRemembered(normIdentifier, userId);
 
-    const displayName = authUser?.name || authUser?.displayName || authUser?.username ||
+    const displayName = authUser?.name || authUser?.full_name || authUser?.displayName || authUser?.username ||
       profile?.display_name || profile?.full_name || profile?.name ||
       (normIdentifier ? normIdentifier.split('@')[0] : 'User');
-    const displayPicture = authUser?.picture || authUser?.displayPicture ||
-      profile?.display_picture || profile?.profile_picture || null;
+    const displayPicture = authUser?.picture || authUser?.avatar_url || authUser?.displayPicture ||
+      profile?.display_picture || profile?.avatar_url || profile?.profile_picture || null;
     const role = authUser?.role || profile?.role || 'user';
 
     const saveRememberedProfile = () => {
@@ -1189,6 +1189,16 @@ export class AuthController {
 
     if (response.attestationObject) {
       result.response.attestationObject = this.bytesToBase64Url(response.attestationObject);
+      if (typeof response.getPublicKey === 'function') {
+        const pk = response.getPublicKey();
+        if (pk) result.response.publicKey = this.bytesToBase64Url(pk);
+      }
+      if (typeof response.getPublicKeyAlgorithm === 'function') {
+        result.response.publicKeyAlgorithm = response.getPublicKeyAlgorithm();
+      }
+      if (typeof response.getTransports === 'function') {
+        result.response.transports = response.getTransports();
+      }
     }
     if (response.authenticatorData) {
       result.response.authenticatorData = this.bytesToBase64Url(response.authenticatorData);
@@ -1233,8 +1243,8 @@ export class AuthController {
       const rawOptions = await optionsRes.json();
       const optionsData = rawOptions?.data || rawOptions || {};
       if (optionsData.enabled === false || !optionsData.options) return;
-      const challengeKey = optionsData.challengeKey;
-      const options = this.prepareAuthenticationOptions(optionsData);
+      const challengeKey = optionsData.challenge_key || optionsData.challengeKey;
+      const options = this.prepareAuthenticationOptions(optionsData.options || optionsData);
 
       this.abortPendingWebAuthn();
       this.webAuthnAbortController = new AbortController();
@@ -1246,21 +1256,25 @@ export class AuthController {
       });
 
       if (assertion) {
-        const { deviceName, deviceType, clientType } = await this.getDeviceInfo();
+        const serialized = this.serializeCredential(assertion);
         const response = await fetch('/api/v1/auth/nexus/webauthn/authentication-verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            challengeKey,
-            deviceName,
-            deviceType,
-            clientType,
-            response: this.serializeCredential(assertion)
+            challenge_key: challengeKey,
+            id: serialized.id,
+            response: serialized.response
           })
         });
 
-        const resData = await response.json();
-        if (response.ok) {
+        const resRaw = await response.json().catch(() => ({}));
+        const resData = resRaw?.data || resRaw || {};
+        if (response.ok && resRaw?.ok !== false) {
+          const token = resData.access_token || resData.token || null;
+          if (token) {
+            localStorage.setItem('nexus_token', token);
+            if (window.ErpV1?.setToken) window.ErpV1.setToken(token);
+          }
           const resolvedIdentifier = resData?.user?.username || resData?.user?.email;
           if (resolvedIdentifier) {
             localStorage.setItem('macos_user_identifier', resolvedIdentifier);
@@ -1339,7 +1353,9 @@ export class AuthController {
       });
       if (!optionsRes.ok) throw new Error('Unable to prepare Passkey setup');
       const optionsRaw = await optionsRes.json();
-      const options = this.prepareRegistrationOptions(optionsRaw?.data || optionsRaw);
+      const optionsPayload = optionsRaw?.data || optionsRaw || {};
+      const challengeKey = optionsPayload.challenge_key || optionsPayload.challengeKey;
+      const options = this.prepareRegistrationOptions(optionsPayload.options || optionsPayload);
       const credential = await navigator.credentials.create({
         publicKey: options,
         signal: this.webAuthnAbortController.signal
@@ -1352,13 +1368,19 @@ export class AuthController {
             navigator.userAgent.includes('iPhone') ? 'iCloud Keychain (iPhone)' :
               navigator.userAgent.includes('Android') ? 'Android Passkey' : (deviceName || 'Passkey');
 
+        const serialized = this.serializeCredential(credential);
         const verifyRes = await fetch('/api/v1/auth/nexus/webauthn/registration-verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({
-            ...this.serializeCredential(credential),
-            friendlyName,
-            deviceName
+            challenge_key: challengeKey,
+            id: serialized.id,
+            raw_id: serialized.rawId,
+            device_name: friendlyName,
+            transports: serialized.response?.transports,
+            algorithm: serialized.response?.publicKeyAlgorithm,
+            public_key: serialized.response?.publicKey,
+            response: serialized.response
           })
         });
         if (!verifyRes.ok) throw new Error('Passkey registration was not verified');
@@ -1395,31 +1417,35 @@ export class AuthController {
 
       const optionsRes = await fetch(url);
       if (!optionsRes.ok) throw new Error('Passkey sign-in is not configured');
-      const optionsData = await optionsRes.json();
-      const challengeKey = optionsData.challengeKey;
-      const options = this.prepareAuthenticationOptions(optionsData);
+      const optionsRaw = await optionsRes.json();
+      const optionsData = optionsRaw?.data || optionsRaw || {};
+      const challengeKey = optionsData.challenge_key || optionsData.challengeKey;
+      const options = this.prepareAuthenticationOptions(optionsData.options || optionsData);
       const assertion = await navigator.credentials.get({
         publicKey: options,
         signal: this.webAuthnAbortController.signal
       });
 
       if (assertion) {
-        const { deviceName, deviceType, clientType } = await this.getDeviceInfo();
+        const serialized = this.serializeCredential(assertion);
         const response = await fetch('/api/v1/auth/nexus/webauthn/authentication-verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            identifier: identifier || undefined,
-            challengeKey,
-            deviceName,
-            deviceType,
-            clientType,
-            response: this.serializeCredential(assertion)
+            challenge_key: challengeKey,
+            id: serialized.id,
+            response: serialized.response
           })
         });
 
-        const resData = await response.json();
-        if (response.ok) {
+        const resRaw = await response.json().catch(() => ({}));
+        const resData = resRaw?.data || resRaw || {};
+        if (response.ok && resRaw?.ok !== false) {
+          const token = resData.access_token || resData.token || null;
+          if (token) {
+            localStorage.setItem('nexus_token', token);
+            if (window.ErpV1?.setToken) window.ErpV1.setToken(token);
+          }
           const resolvedIdentifier = identifier || resData?.user?.username || resData?.user?.email;
           if (resolvedIdentifier) {
             localStorage.setItem('macos_user_identifier', resolvedIdentifier);
