@@ -99,6 +99,33 @@ services:
       timeout: 3s
       retries: 5
 
+  macos-shell-green:
+    image: ${MACOS_SHELL_IMAGE:-ghcr.io/md-faizal/macos-shell:latest}
+    container_name: macos-shell-green
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4202:4200"
+    environment:
+      - SHELL_HOST=0.0.0.0
+      - SHELL_PORT=4200
+      - SHELL_STATIC_DIR=/app/public
+      - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/macos_shell.db}
+    volumes:
+      - ./database:/app/database
+      - ./logs:/app/logs
+    mem_limit: ${SHELL_MEM_LIMIT:-48m}
+    cpus: ${SHELL_CPUS:-0.25}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4200/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   customer-portal-blue:
     image: ${CUSTOMER_PORTAL_IMAGE:-ghcr.io/md-faizal/customer-portal:latest}
     container_name: customer-portal-blue
