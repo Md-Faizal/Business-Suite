@@ -1,23 +1,9 @@
-# syntax=docker/dockerfile:1
-# Multi-stage minimal production image for the headless ERP+CRM Rust backend
-FROM rust:1-slim-bookworm AS builder
-
-RUN apt-get update && apt-get install -y --no-install-recommends cmake pkg-config clang libclang-dev && rm -rf /var/lib/apt/lists/*
-WORKDIR /src
-COPY packages/suite-core ./packages/suite-core
-COPY services/erp-crm-core ./services/erp-crm-core
-
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/cargo/git \
-    --mount=type=cache,target=/src/services/erp-crm-core/target \
-    cargo build --release --manifest-path services/erp-crm-core/Cargo.toml --bin erp-crm-server \
-    && cp /src/services/erp-crm-core/target/release/erp-crm-server /usr/local/bin/erp-crm-server
-
+# Minimal runtime image — binary is compiled on the CI runner with Swatinem/rust-cache@v2.
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
-COPY --from=builder /usr/local/bin/erp-crm-server /usr/local/bin/erp-crm-server
+COPY services/erp-crm-core/erp-crm-server /usr/local/bin/erp-crm-server
 
 ENV NODE_ENV=production \
     ERP_HOST=0.0.0.0 \
