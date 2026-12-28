@@ -109,7 +109,9 @@ class LogoDisplay {
       altText: options.altText || 'Logo',
       onClick: options.onClick || (async () => {
         try {
-          await fetch('https://faizal.uk/api/auth/logout', { method: 'POST' });
+          localStorage.removeItem('nexus_token');
+          localStorage.removeItem('auth_token');
+          await fetch('/api/v1/auth/nexus/logout', { method: 'POST' });
         } finally {
           window.location.href = './index.html';
         }

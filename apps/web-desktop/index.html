@@ -53,7 +53,9 @@
     (async function () {
       try {
         sessionStorage.removeItem('macos_session_active');
-        const res = await fetch('https://faizal.uk/api/auth/logout', { method: 'POST' });
+        localStorage.removeItem('nexus_token');
+        localStorage.removeItem('auth_token');
+        const res = await fetch('/api/v1/auth/nexus/logout', { method: 'POST' });
         if (res.ok) {
           console.log('✓ Session terminated (Flag cleared & Backend logout)');
         }

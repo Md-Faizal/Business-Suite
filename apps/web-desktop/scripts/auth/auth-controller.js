@@ -584,9 +584,14 @@ export class AuthController {
 
   async loadAuthenticatedProfile() {
     try {
-      const response = await fetch('https://faizal.uk/api/auth/me', { credentials: 'include' });
+      const token = localStorage.getItem('nexus_token') || localStorage.getItem('auth_token');
+      if (!token) return null;
+      const response = await fetch('/api/v1/auth/nexus/me', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       if (!response.ok) return null;
-      const data = await response.json();
+      const raw = await response.json().catch(() => ({}));
+      const data = raw?.data || raw || {};
       return data.profile || null;
     } catch (error) {
       console.warn('Profile cache update failed:', error);
@@ -614,15 +619,21 @@ export class AuthController {
     const { deviceName, deviceType, clientType } = await this.getDeviceInfo();
 
     try {
-      const response = await fetch('https://faizal.uk/api/auth/login', {
+      const response = await fetch('/api/v1/auth/nexus/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier, password, deviceName, deviceType, clientType })
+        body: JSON.stringify({ identifier, password, device_name: deviceName, deviceName, deviceType, clientType })
       });
 
-      const data = await response.json();
+      const raw = await response.json().catch(() => ({}));
+      const data = raw?.data || raw || {};
 
-      if (response.ok) {
+      if (response.ok && raw?.ok !== false) {
+        const token = data.access_token || data.token || null;
+        if (token) {
+          localStorage.setItem('nexus_token', token);
+          if (window.ErpV1?.setToken) window.ErpV1.setToken(token);
+        }
         await this.finishAuthenticatedLogin(data, identifier);
       } else {
         if (this.passwordInput) {
@@ -640,7 +651,7 @@ export class AuthController {
 
   async finishAuthenticatedLogin(data, identifier) {
     sessionStorage.setItem('macos_session_active', 'true');
-    if (data.role) sessionStorage.setItem('macos_user_role', data.role);
+    if (data.role || data.user?.role) sessionStorage.setItem('macos_user_role', data.role || data.user.role);
     if (data.user?.id) sessionStorage.setItem('macos_user_id', data.user.id);
     if (Array.isArray(data.permissions?.allowedApps) && data.permissions.allowedApps.length > 0) {
       sessionStorage.setItem('macos_allowed_apps', JSON.stringify(data.permissions.allowedApps));
@@ -1216,10 +1227,12 @@ export class AuthController {
       const isAvailable = await PublicKeyCredential.isConditionalMediationAvailable();
       if (!isAvailable) return;
 
-      const optionsRes = await fetch('https://faizal.uk/api/auth/webauthn/authentication-options');
+      const optionsRes = await fetch('/api/v1/auth/nexus/webauthn/authentication-options');
       const optionsCt = optionsRes.headers.get('content-type') || '';
       if (!optionsRes.ok || !optionsCt.includes('application/json')) return;
-      const optionsData = await optionsRes.json();
+      const rawOptions = await optionsRes.json();
+      const optionsData = rawOptions?.data || rawOptions || {};
+      if (optionsData.enabled === false || !optionsData.options) return;
       const challengeKey = optionsData.challengeKey;
       const options = this.prepareAuthenticationOptions(optionsData);
 
@@ -1295,7 +1308,7 @@ export class AuthController {
     this.touchIdRegistrationInFlight = true;
 
     try {
-      const authRes = await fetch('https://faizal.uk/api/auth/login', {
+      const authRes = await fetch('/api/v1/auth/nexus/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: this.loginIdentifierInput?.value.trim(), password })
@@ -1365,8 +1378,8 @@ export class AuthController {
 
       const identifier = autoIdentifier || localStorage.getItem('macos_user_identifier') || this.loginIdentifierInput?.value?.trim() || null;
       const url = identifier
-        ? `https://faizal.uk/api/auth/webauthn/authentication-options?identifier=${encodeURIComponent(identifier)}`
-        : 'https://faizal.uk/api/auth/webauthn/authentication-options';
+        ? `/api/v1/auth/nexus/webauthn/authentication-options?identifier=${encodeURIComponent(identifier)}`
+        : '/api/v1/auth/nexus/webauthn/authentication-options';
 
       const optionsRes = await fetch(url);
       if (!optionsRes.ok) throw new Error('Passkey sign-in is not configured');
@@ -1427,10 +1440,11 @@ export class AuthController {
       return;
     }
     try {
-      const configResponse = await fetch('/api/auth/google/config');
+      const configResponse = await fetch('/api/v1/auth/nexus/google/config');
       const configCt = configResponse.headers.get('content-type') || '';
       if (!configResponse.ok || !configCt.includes('application/json')) return;
-      const config = await configResponse.json();
+      const rawConfig = await configResponse.json();
+      const config = rawConfig?.data || rawConfig || {};
       if (!config?.clientId) return;
 
       window.google.accounts.id.initialize({
@@ -1626,7 +1640,7 @@ export class AuthController {
 
           if (isRecoveryKey) {
             // Verify recovery key via auth endpoint
-            const recRes = await fetch('https://faizal.uk/api/auth/login', {
+            const recRes = await fetch('/api/v1/auth/nexus/login', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ identifier, password: answer })
@@ -1789,8 +1803,11 @@ export class AuthController {
         this.profileManager.clearAllUsers();
       }
       sessionStorage.removeItem('macos_session_active');
+      localStorage.removeItem('nexus_token');
+      localStorage.removeItem('auth_token');
+      if (window.ErpV1?.setToken) window.ErpV1.setToken(null);
       if (this.profileMenu) this.profileMenu.classList.remove('active');
-      try { await fetch('https://faizal.uk/api/auth/logout', { method: 'POST' }); } catch (e) {}
+      try { await fetch('/api/v1/auth/nexus/logout', { method: 'POST' }); } catch (e) {}
       await this.syncProfile();
       this.updateLoginHint();
     });
