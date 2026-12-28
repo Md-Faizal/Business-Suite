@@ -568,10 +568,6 @@ class LedgerView {
               <p class="macos-loader-subtitle" style="color: #888888; font-size: 11px;">Syncing ledger</p>
             </div>
           </div>
-
-          <div style="height: 36px; padding: 4px; border-top: 1px solid #1a1a1a; background: #0a0a0a; display: flex; justify-content: center; align-items: center; flex-shrink: 0;">
-            <button id="ledgerRefreshBtn" title="Refresh ledger from database" style="width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(255,255,255,0.12); cursor: pointer; color: #fff; font-size: 14px; display: flex; align-items: center; justify-content: center;">↻</button>
-          </div>
         </div>
 
         <!-- MAIN WORKSPACE: Bills & Payments -->
@@ -791,21 +787,6 @@ class LedgerView {
         this.renderLedgerSidebar(ledgerData);
         this.renderLedgerBillsAndPayments(ledgerData, null);
         this.setupViewToggleButtons(ledgerData);
-      }
-      const refreshBtn = document.getElementById('ledgerRefreshBtn');
-      if (refreshBtn && !refreshBtn.dataset.bound) {
-        refreshBtn.dataset.bound = 'true';
-        refreshBtn.addEventListener('click', async () => {
-          refreshBtn.style.opacity = '0.5';
-          refreshBtn.style.cursor = 'wait';
-          try {
-            if (this.billingApp?.api?.invalidateCache) this.billingApp.api.invalidateCache();
-            await this.loadDualLedgerView();
-          } finally {
-            refreshBtn.style.opacity = '1';
-            refreshBtn.style.cursor = 'pointer';
-          }
-        });
       }
     } catch (e) {
       log.error('Error loading ledger:', e);

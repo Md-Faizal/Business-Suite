@@ -818,6 +818,9 @@ export class BillingApp extends AppWindow {
         <button class="billing-menu-item" data-view="payment-credit">💳 Payment/Credit Note</button>
         <span style="display: block; padding: 8px 12px; font-size: 11px; font-weight: 600; color: #999; text-transform: uppercase;">Archives</span>
         <button class="billing-menu-item" data-view="history">📚 History</button>
+        <div class="contacts-sidebar-footer" style="margin-top: auto; height: 36px; padding: 4px; border-top: 1px solid rgba(0,0,0,0.08); background: #f3f4f6; display: flex; justify-content: center; align-items: center; border-radius: 0 0 0 12px; flex-shrink: 0;">
+          <button class="refresh-btn" id="billingSidebarRefreshBtn" title="Refresh billing data from database" style="width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(255,255,255,0.6); cursor: pointer; color: #333; font-size: 14px; display: flex; align-items: center; justify-content: center;">↻</button>
+        </div>
       </div>
 
       <!-- Main View -->
@@ -828,6 +831,24 @@ export class BillingApp extends AppWindow {
 
     // Setup element references
     this.sidebar = contentArea.querySelector('.billing-sidebar');
+    this.sidebar?.querySelector('#billingSidebarRefreshBtn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.style.opacity = '0.5';
+      btn.style.cursor = 'wait';
+      try {
+        if (this.api?.invalidateCache) this.api.invalidateCache();
+        if (typeof this.checkBackendConnection === 'function') await this.checkBackendConnection();
+        if (typeof this.loadBillingDataFromAPI === 'function') {
+          await this.loadBillingDataFromAPI({ forceRefresh: true }).catch(() => {});
+        }
+        if (typeof this.switchView === 'function') {
+          await this.switchView(this.currentView || 'dashboard');
+        }
+      } finally {
+        btn.style.opacity = '1';
+        btn.style.cursor = 'pointer';
+      }
+    });
     this.mainView = contentArea.querySelector('.billing-main');
     this.viewContainer = contentArea.querySelector('.billing-view-container');
     this.menuItems = contentArea.querySelectorAll('.billing-menu-item');
