@@ -1226,8 +1226,10 @@ export class AuthController {
 
   handleTouchID() {
     this.abortPendingWebAuthn();
-    const isEnabled = localStorage.getItem('touchIdEnabled') === 'true';
-    if (!isEnabled && localStorage.getItem('macos_remember_account') !== 'true') {
+    const activeUser = this.profileManager.getActiveUser();
+    const isEnabled = activeUser?.isTouchIdEnabled === true || localStorage.getItem('touchIdEnabled') === 'true';
+    const isRemembered = Boolean(activeUser) || localStorage.getItem('macos_remember_account') === 'true';
+    if (!isEnabled && !isRemembered) {
       this.openLoginModal();
       return;
     }
@@ -1235,7 +1237,7 @@ export class AuthController {
     if (!isEnabled) {
       this.dialogManager.openModal(this.touchIdSetupModal, this.setupPasswordInput);
     } else {
-      this.authenticateBiometrics();
+      this.authenticateBiometrics(activeUser?.identifier || null);
     }
   }
 
