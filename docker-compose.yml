@@ -140,8 +140,6 @@ services:
       - PORTAL_STATIC_DIR=/app/apps/customer-portal/dist
       - PORTAL_READ_RPM=${PORTAL_READ_RPM:-90}
       - PORTAL_WRITE_RPM=${PORTAL_WRITE_RPM:-15}
-    volumes:
-      - ./apps/customer-portal/dist:/app/apps/customer-portal/dist:ro
     mem_limit: ${PORTAL_MEM_LIMIT:-32m}
     cpus: ${PORTAL_CPUS:-0.25}
     depends_on:
