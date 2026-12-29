@@ -13,11 +13,10 @@ This workspace combines:
 
 ```text
 apps/
-  web-desktop/          Vanilla HTML/CSS/JS macOS web desktop (Vite)
-  zentra/               React 19 + TypeScript analytics & ERP dashboard
+  web-desktop/          Vanilla HTML/CSS/JS Business Suite web UI (Vite)
   customer-portal/      React 19 + TypeScript unified customer portal
   android/              Kotlin + Jetpack Compose POS app (Gradle)
-  uca-compliance-site/  Static marketing/compliance site
+  uca-brand-site/       Static UCA brand & catalog site
 
 services/
   api/                  Shared Express + SQLite backend API

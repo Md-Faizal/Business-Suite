@@ -7,7 +7,6 @@ name: 🌐 Deploy — Full Stack
 #
 # For day-to-day work, let path-based auto-triggers handle it:
 #   services/erp-crm-core/** → deploy-erp-crm.yml fires automatically
-#   apps/zentra/**           → deploy-zentra.yml fires automatically
 # ──────────────────────────────────────────────────────────────
 on:
   workflow_dispatch:
@@ -19,10 +18,9 @@ on:
         options:
           - 'all'
           - 'backend-only'
-          - 'zentra-only'
         default: 'all'
       bump_version:
-        description: 'Auto-bump backend version? (ignored for zentra-only)'
+        description: 'Auto-bump backend version?'
         required: true
         type: choice
         options: ['none', 'patch', 'minor']
@@ -40,18 +38,5 @@ jobs:
   # ── ERP + CRM Rust Backend ──────────────────────────────────
   deploy-erp-crm:
     name: 🦀 ERP + CRM Rust Backend
-    if: ${{ github.event.inputs.components != 'zentra-only' }}
     uses: ./.github/workflows/deploy-erp-crm.yml
-    secrets: inherit
-
-  # ── Zentra Dashboard ──────────────────────────────────────────
-  # Runs independently (no 'needs: deploy-backend') so both can
-  # deploy in parallel — they use separate resources (backend
-  # touches Docker, Zentra only rsyncs a static dist folder).
-  deploy-zentra:
-    name: 🎯 Zentra Dashboard
-    if: ${{ github.event.inputs.components != 'backend-only' }}
-    uses: ./.github/workflows/deploy-zentra.yml
-    with:
-      dry_run: ${{ github.event.inputs.dry_run == 'true' }}
     secrets: inherit

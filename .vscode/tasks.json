@@ -70,24 +70,6 @@
 				"clear": false
 			},
 			"detail": "Pushes local commits on main branch to GitHub"
-		},
-		{
-			"label": "▶ Start Zentra Frontend + Backend",
-			"type": "shell",
-			"command": "npm run dev:zentra",
-			"isBackground": true,
-			"problemMatcher": [],
-			"group": "build",
-			"detail": "Runs the Zentra dashboard plus the local backend"
-		},
-		{
-			"label": "▶ Start All 3: Business Suite + Zentra + Backend",
-			"type": "shell",
-			"command": "concurrently \"npm run backend\" \"npm run dev -- --host 0.0.0.0 --port 5173\" \"npm --prefix apps/zentra run dev -- --host 0.0.0.0 --port 3000\"",
-			"isBackground": true,
-			"problemMatcher": [],
-			"group": "build",
-			"detail": "Starts the local backend, the Business Suite web interface, and the Zentra dashboard together"
 		}
 	]
 }
