@@ -124,10 +124,57 @@ fn err_resp(status: StatusCode, msg: impl Into<String>) -> Response {
     (status, Json(json!({ "ok": false, "error": msg.into() }))).into_response()
 }
 
+fn read_node_name() -> String {
+    std::env::var("NODE_NAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            std::fs::read_to_string("/etc/hostname")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
+fn read_load_1m() -> f64 {
+    std::fs::read_to_string("/proc/loadavg")
+        .ok()
+        .and_then(|s| s.split_whitespace().next()?.parse::<f64>().ok())
+        .map(|v| (v * 100.0).round() / 100.0)
+        .unwrap_or(0.0)
+}
+
+fn read_ram_used_pct() -> u64 {
+    let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") else {
+        return 0;
+    };
+    let mut total_kb = 0u64;
+    let mut avail_kb = 0u64;
+    for line in meminfo.lines() {
+        if let Some(rest) = line.strip_prefix("MemTotal:") {
+            total_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0);
+        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            avail_kb = rest.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0);
+        }
+    }
+    if total_kb == 0 {
+        return 0;
+    }
+    total_kb.saturating_sub(avail_kb).saturating_mul(100) / total_kb
+}
+
 async fn health() -> Json<serde_json::Value> {
     Json(json!({
         "ok": true,
+        "healthy": true,
+        "status": "healthy",
         "service": "shell-workspace-core",
+        "node": read_node_name(),
+        "load_1m": read_load_1m(),
+        "ram_used_pct": read_ram_used_pct(),
         "owns": ["notes", "calendar", "reminders", "desktop_state", "wallpapers", "shell_preferences"]
     }))
 }
