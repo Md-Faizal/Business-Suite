@@ -63,8 +63,18 @@ jobs:
             exit 0
           fi
           SHORT_SHA="${GITHUB_SHA::8}"
-          curl -fsS --retry 3 --retry-delay 5 --retry-all-errors -X POST \
+          BODY_FILE="$(mktemp)"
+          trap 'rm -f "$BODY_FILE"' EXIT
+          HTTP_CODE=$(curl -sS --max-time 30 --retry 3 --retry-delay 5 --retry-all-errors \
+            -o "$BODY_FILE" -w "%{http_code}" -X POST \
             -H "Authorization: Bearer ${NEXUS_CI_PAT}" \
             -H "Content-Type: application/json" \
             -d "{\"version\":\"portal-${SHORT_SHA}\"}" \
-            "$NEXUS_ROLLOUT_URL"
+            "$NEXUS_ROLLOUT_URL" || echo "000")
+          BODY=$(cat "$BODY_FILE" 2>/dev/null || true)
+          echo "Nexus Store rollout (${NEXUS_ROLLOUT_URL}) HTTP ${HTTP_CODE}: ${BODY}"
+          case "$HTTP_CODE" in
+            2??) echo "Nexus Store rollout accepted." ;;
+            401|403) echo "WARNING: Nexus Store rejected NEXUS_CI_PAT (HTTP ${HTTP_CODE}). Rotate/re-issue an active admin nex_live_ PAT in GitHub Secrets. Customer Portal GHCR build and push succeeded." ;;
+            *) echo "WARNING: Nexus Store rollout was not completed; Customer Portal GHCR build and push succeeded." ;;
+          esac

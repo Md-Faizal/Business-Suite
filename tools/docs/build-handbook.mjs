@@ -216,10 +216,10 @@ function buildHtml(legacyNodeSchemaTables, rustSchemaTables) {
 
 async function collectInventory() {
   const rootPackage = JSON.parse(await readFile(path.join(repositoryRoot, 'package.json'), 'utf8'));
-  const zentraPackage = JSON.parse(await readFile(path.join(repositoryRoot, 'apps/zentra', 'package.json'), 'utf8'));
+  const portalPackage = JSON.parse(await readFile(path.join(repositoryRoot, 'apps/customer-portal', 'package.json'), 'utf8'));
   const lockfiles = await Promise.all([
     ['package-lock.json', 'package.json'],
-    ['apps/zentra/package-lock.json', 'apps/zentra/package.json'],
+    ['apps/customer-portal/package-lock.json', 'apps/customer-portal/package.json'],
   ].map(async ([lockPath, manifestPath]) => {
     const lock = JSON.parse(await readFile(path.join(repositoryRoot, lockPath), 'utf8'));
     const rootMetadata = lock.packages?.[''] ?? {};
@@ -260,12 +260,12 @@ async function collectInventory() {
         source: 'package.json',
       },
       {
-        name: zentraPackage.name,
-        version: zentraPackage.version,
-        scripts: zentraPackage.scripts,
-        dependencies: zentraPackage.dependencies,
-        devDependencies: zentraPackage.devDependencies,
-        source: 'apps/zentra/package.json',
+        name: portalPackage.name,
+        version: portalPackage.version,
+        scripts: portalPackage.scripts,
+        dependencies: portalPackage.dependencies,
+        devDependencies: portalPackage.devDependencies,
+        source: 'apps/customer-portal/package.json',
       },
     ],
     lockfiles,
@@ -320,7 +320,7 @@ function sourceOwner(filePath) {
   if (parts[0] === 'services' && parts[1] === 'api') return `Node backend / ${parts[2] ?? 'shared'}`;
   if (parts[0] === 'apps' && parts[1] === 'android') return `Android / ${parts[2] ?? 'project'}`;
   if (parts[0] === 'packages' && parts[1] === 'suite-core') return `Rust core / ${parts[2] ?? 'crate'}`;
-  if (parts[0] === 'apps/zentra') return `Zentra / ${parts[1] ?? 'project'}`;
+  if (parts[0] === 'apps/customer-portal') return `Customer Portal / ${parts[1] ?? 'project'}`;
   if (parts[0] === 'docs') return `Documentation / ${parts[1] ?? 'index'}`;
   if (parts[0] === 'tools') return `Tooling / ${parts[1] ?? 'scripts'}`;
   if (parts[0] === 'deploy') return `Deployment / ${parts[1] ?? 'scripts'}`;
