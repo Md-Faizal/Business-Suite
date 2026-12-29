@@ -18,7 +18,7 @@ services:
       - NODE_ENV=production
       - ERP_HOST=0.0.0.0
       - ERP_PORT=4100
-      - TURSO_DATABASE_URL=${TURSO_DATABASE_URL:-file:/app/database/erp_core.db}
+      - TURSO_DATABASE_URL=${TURSO_DATABASE_URL:-file:/app/database/business_suite.db}
       - ERP_JWT_SECRET=${ERP_JWT_SECRET:-}
       - NEXUS_AUTH_HUB_URL=${NEXUS_AUTH_HUB_URL:-http://auth.faizal.uk/api/auth}
       - NEXUS_INTERNAL_KEY=${NEXUS_INTERNAL_KEY:-}
@@ -52,7 +52,7 @@ services:
       - NODE_ENV=production
       - ERP_HOST=0.0.0.0
       - ERP_PORT=4100
-      - TURSO_DATABASE_URL=${TURSO_DATABASE_URL:-file:/app/database/erp_core.db}
+      - TURSO_DATABASE_URL=${TURSO_DATABASE_URL:-file:/app/database/business_suite.db}
       - ERP_JWT_SECRET=${ERP_JWT_SECRET:-}
       - NEXUS_AUTH_HUB_URL=${NEXUS_AUTH_HUB_URL:-http://auth.faizal.uk/api/auth}
       - NEXUS_INTERNAL_KEY=${NEXUS_INTERNAL_KEY:-}
@@ -84,7 +84,7 @@ services:
       - SHELL_HOST=0.0.0.0
       - SHELL_PORT=4200
       - SHELL_STATIC_DIR=/app/public
-      - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/macos_shell.db}
+      - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/macos-shell/macos_shell.db}
     volumes:
       - ./database:/app/database
       - ./logs:/app/logs
@@ -111,7 +111,7 @@ services:
       - SHELL_HOST=0.0.0.0
       - SHELL_PORT=4200
       - SHELL_STATIC_DIR=/app/public
-      - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/macos_shell.db}
+      - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/macos-shell/macos_shell.db}
     volumes:
       - ./database:/app/database
       - ./logs:/app/logs
