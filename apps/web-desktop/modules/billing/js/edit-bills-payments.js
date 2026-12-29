@@ -108,7 +108,9 @@ class EditBillsPayments {
    */
   formatDateForInput(dateInput) {
     if (!dateInput) return '';
-    const date = this.parseDateSafe(dateInput);
+    const date = typeof this.parseDateSafe === 'function'
+      ? this.parseDateSafe(dateInput)
+      : (dateInput ? new Date(dateInput) : null);
     if (!date) return '';
 
     const year = date.getFullYear();
@@ -126,7 +128,9 @@ class EditBillsPayments {
     if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(dateInput.trim())) {
       return dateInput.trim().slice(0, 16);
     }
-    const date = this.parseDateSafe(dateInput);
+    const date = typeof this.parseDateSafe === 'function'
+      ? this.parseDateSafe(dateInput)
+      : (dateInput ? new Date(dateInput) : null);
     if (!date) return '';
 
     const year = date.getFullYear();

@@ -110,6 +110,7 @@ const allowedOrigins = [
   'http://127.0.0.1:5173',
   'https://erp.faizal.uk',
   'https://mac.faizal.uk',
+  'https://mac2.faizal.uk',
   'https://uca.faizal.uk',
   'https://utkal.faizal.uk',
 ];
@@ -126,6 +127,24 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-request-id', 'Accept'],
 }));
+
+// Temporary compatibility for MacOS UI builds that have migrated to `/api/v1/*`
+// while the archived Node backend is used on mac2.faizal.uk. Rewrite before
+// route mounting so legacy `/api/*` handlers remain the data authority.
+app.use((req, res, next) => {
+  if (req.path === '/api/v1/health') {
+    req.url = '/health';
+    return next();
+  }
+  if (req.path === '/api/v1/meta') {
+    req.url = '/api';
+    return next();
+  }
+  if (req.path.startsWith('/api/v1/')) {
+    req.url = req.url.replace(/^\/api\/v1/, '/api');
+  }
+  next();
+});
 
 const trafficMonitor = require('../core/telemetry/traffic-monitor');
 app.use(trafficMonitor.middleware());
@@ -351,6 +370,9 @@ app.use('/modules', express.static(path.join(__dirname, '../../../apps/web-deskt
 app.use('/scripts', express.static(path.join(__dirname, '../../../apps/web-desktop/scripts'), staticOptions));
 app.use('/shared', express.static(path.join(__dirname, '../../../apps/web-desktop/shared'), staticOptions));
 
+const legacyStorageRoot = path.join(__dirname, '../../../storage');
+app.use('/storage', express.static(legacyStorageRoot, staticOptions));
+
 // Serve large wallpaper assets from root to keep them out of frontend build
 const wallpaperPath = path.join(__dirname, '../../../Wallpapers');
 app.use('/assets/Wallpaper', express.static(wallpaperPath, staticOptions));
@@ -399,6 +421,8 @@ const defaultDevOrigins = new Set([
 const defaultProductionOrigins = new Set([
   'https://mac.faizal.uk',
   'http://mac.faizal.uk',
+  'https://mac2.faizal.uk',
+  'http://mac2.faizal.uk',
   'https://erp.faizal.uk',
   'http://erp.faizal.uk',
   'https://uca.faizal.uk',
@@ -737,6 +761,20 @@ for (const route of routes) {
     app.use(route.path, authModule.authMiddleware, route.router);
   }
 }
+
+// Backward-compatible direct aliases used by older Billing UI builds.
+app.use('/api/payments', authModule.authMiddleware, (req, res, next) => {
+  req.url = `/invoices/payments${req.url}`;
+  return billingRouter(req, res, next);
+});
+app.use('/api/invoices', authModule.authMiddleware, (req, res, next) => {
+  req.url = `/invoices${req.url}`;
+  return billingRouter(req, res, next);
+});
+app.use('/api/creditnotes', authModule.authMiddleware, (req, res, next) => {
+  req.url = `/creditnotes${req.url}`;
+  return billingRouter(req, res, next);
+});
 console.log(`✓ All ${routes.length} API routes mounted and secured\n`);
 
 // Global error handler for malformed requests

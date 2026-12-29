@@ -1338,7 +1338,7 @@ class PaymentCreditNote {
             </div>
           </div>
           <div class="transaction-amount" style="color: ${txn.type === 'PAYMENT' ? '#22c55e' : '#f59e0b'}">
-            ₹${(txn.amount || txn.credit_amount || 0).toFixed(2)}
+            ₹${(Number(txn.amount ?? txn.credit_amount ?? 0)).toFixed(2)}
           </div>
           <div class="transaction-date">${new Date(txn.created_at).toLocaleDateString()}</div>
         </div>
@@ -1493,7 +1493,7 @@ class PaymentCreditNote {
               <div class="sub-title">${txn.customer_name || 'Unknown'}</div>
             </div>
           </div>
-          <div class="card-amount">${txn.type === 'PAYMENT' ? '+' : '-'}₹${(txn.type === 'PAYMENT' ? txn.amount : txn.credit_amount).toFixed(2)}</div>
+          <div class="card-amount">${txn.type === 'PAYMENT' ? '+' : '-'}₹${(txn.type === 'PAYMENT' ? Number(txn.amount ?? 0) : Number(txn.credit_amount ?? txn.amount ?? 0)).toFixed(2)}</div>
         </div>
         <div class="card-body">
           <div class="detail-row">

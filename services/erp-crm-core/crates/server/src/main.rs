@@ -834,7 +834,82 @@ mod tests {
         assert_eq!(kpi["data"]["total_collected"], 600.0);
         assert_eq!(kpi["data"]["total_outstanding_due"], 900.0);
 
-        // 5. Ledger PDF export must be a real Rust endpoint, not a retired Node route.
+        // 5. Ledger customer projection uses canonical account-status terms.
+        let ledger_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/billing/ledger/customers")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ledger_resp.status(), StatusCode::OK);
+        let ledger: serde_json::Value =
+            serde_json::from_slice(&ledger_resp.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        let ledger_customer = ledger["data"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["id"].as_i64() == Some(customer_id)))
+            .expect("ledger customer must be returned");
+        assert_eq!(ledger_customer["balance_due"], 900.0);
+        assert_eq!(ledger_customer["current_status"], "OUTSTANDING");
+
+        let credit_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/invoices/creditnotes")
+                    .header("content-type", "application/json")
+                    .body(Body::from(format!(
+                        r#"{{"customer_id":{customer_id},"invoice_id":{invoice_id},"amount":1000.0,"credit_amount":1000.0}}"#
+                    )))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(credit_resp.status(), StatusCode::CREATED);
+        let credit_json: serde_json::Value =
+            serde_json::from_slice(&credit_resp.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        let credit_id = credit_json["data"]["id"].as_i64().unwrap();
+
+        let ledger_credit_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/billing/ledger/customers")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let ledger_after_credit: serde_json::Value =
+            serde_json::from_slice(&ledger_credit_resp.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        let ledger_after_credit = ledger_after_credit["data"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["id"].as_i64() == Some(customer_id)))
+            .expect("ledger customer must exist after credit note");
+        assert_eq!(ledger_after_credit["balance_due"], -100.0);
+        assert_eq!(ledger_after_credit["current_status"], "CREDIT_BALANCE");
+
+        let delete_credit_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri(format!("/api/v1/payments/{credit_id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(delete_credit_resp.status(), StatusCode::OK);
+
+        // 6. Ledger PDF export must be a real Rust endpoint, not a retired Node route.
         let ledger_pdf = app
             .oneshot(
                 Request::builder()

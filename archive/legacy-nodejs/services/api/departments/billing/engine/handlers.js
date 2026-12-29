@@ -1380,10 +1380,10 @@ module.exports = function (db) {
         const current_due = ledgerTotals.total_debit - total_credit;
 
         // Determine current status based on current_due
-        let current_status = 'PENDING';
-        if (current_due < 0) {
-          current_status = 'CREDIT';
-        } else if (current_due === 0) {
+        let current_status = 'OUTSTANDING';
+        if (current_due < -0.01) {
+          current_status = 'CREDIT_BALANCE';
+        } else if (Math.abs(current_due) <= 0.01) {
           current_status = 'SETTLED';
         }
 

@@ -159,7 +159,13 @@ async fn outstanding_customers(State(state): State<AppState>) -> Response {
             let total_payments: f64 = payments
                 .iter()
                 .filter(|p| p.customer_id == c.id)
-                .map(|p| p.amount)
+                .map(|p| {
+                    if p.payment_type.eq_ignore_ascii_case("CREDIT_NOTE") {
+                        if p.credit_amount > 0.0 { p.credit_amount } else { p.amount }
+                    } else {
+                        p.amount
+                    }
+                })
                 .sum();
             let balance = c.opening_balance + total_bills - total_payments;
             if balance > 0.01 {
@@ -292,7 +298,13 @@ async fn ledger_customers(State(state): State<AppState>) -> Response {
             let total_payments: f64 = payments
                 .iter()
                 .filter(|p| p.customer_id == c.id)
-                .map(|p| p.amount)
+                .map(|p| {
+                    if p.payment_type.eq_ignore_ascii_case("CREDIT_NOTE") {
+                        if p.credit_amount > 0.0 { p.credit_amount } else { p.amount }
+                    } else {
+                        p.amount
+                    }
+                })
                 .sum();
             let balance = c.opening_balance + total_bills - total_payments;
             let last_bill_date = invoices
@@ -307,6 +319,13 @@ async fn ledger_customers(State(state): State<AppState>) -> Response {
                 .max();
             let remaining_opening = (c.opening_balance - total_payments).max(0.0);
             let remaining_invoices = (balance - remaining_opening).max(0.0);
+            let current_status = if balance > 0.01 {
+                "OUTSTANDING"
+            } else if balance < -0.01 {
+                "CREDIT_BALANCE"
+            } else {
+                "SETTLED"
+            };
 
             json!({
                 "id": c.id,
@@ -325,6 +344,7 @@ async fn ledger_customers(State(state): State<AppState>) -> Response {
                 "amountDue": balance,
                 "balance_due": balance,
                 "outstanding_balance": balance,
+                "current_status": current_status,
                 "remaining_opening": remaining_opening,
                 "remaining_invoices": remaining_invoices,
                 "bills_count": cust_bills.len(),

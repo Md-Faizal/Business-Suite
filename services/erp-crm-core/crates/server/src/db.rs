@@ -41,9 +41,12 @@ impl Database {
         let _ = conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
         init_schema(&conn).map_err(|e| format!("init schema: {e}"))?;
 
-        Ok(Self {
+        let db = Self {
             conn: Arc::new(Mutex::new(conn)),
-        })
+        };
+        db.recalculate_ledgers()
+            .map_err(|e| format!("initial ledger reconciliation: {}", e.message))?;
+        Ok(db)
     }
 
     pub fn list_contacts(&self) -> Result<Vec<ContactRecord>, DomainError> {
@@ -592,6 +595,7 @@ impl Database {
         .map_err(db_err)?;
         let id = conn.last_insert_rowid();
         drop(conn);
+        self.recalculate_ledgers()?;
         self.get_invoice(id)?
             .ok_or_else(|| DomainError::not_found("Invoice"))
     }
@@ -632,6 +636,7 @@ impl Database {
         if affected == 0 {
             Ok(None)
         } else {
+            self.recalculate_ledgers()?;
             self.get_invoice(id)
         }
     }
@@ -641,6 +646,10 @@ impl Database {
         let affected = conn
             .execute("DELETE FROM invoices WHERE id = ?1", params![id])
             .map_err(db_err)?;
+        drop(conn);
+        if affected > 0 {
+            self.recalculate_ledgers()?;
+        }
         Ok(affected > 0)
     }
 
@@ -695,7 +704,11 @@ impl Database {
                  WHERE id = ?1",
             )
             .map_err(db_err)?;
-        stmt.query_row(params![id], map_payment_row).map_err(db_err)
+        let payment = stmt.query_row(params![id], map_payment_row).map_err(db_err)?;
+        drop(stmt);
+        drop(conn);
+        self.recalculate_ledgers()?;
+        Ok(payment)
     }
 
     pub fn update_payment(
@@ -757,6 +770,7 @@ impl Database {
         if affected == 0 {
             Ok(None)
         } else {
+            self.recalculate_ledgers()?;
             self.list_payments()?.into_iter().find(|p| p.id == id).ok_or_else(|| DomainError::not_found("Payment")).map(Some)
         }
     }
@@ -766,6 +780,10 @@ impl Database {
         let affected = conn
             .execute("DELETE FROM payments WHERE id = ?1", params![id])
             .map_err(db_err)?;
+        drop(conn);
+        if affected > 0 {
+            self.recalculate_ledgers()?;
+        }
         Ok(affected > 0)
     }
 
@@ -821,11 +839,11 @@ impl Database {
                 .map_err(db_err)?;
             let current_due = opening_balance + total_bills - total_payments - total_credits;
             let status = if current_due > 0.01 {
-                "PENDING"
+                "OUTSTANDING"
             } else if current_due < -0.01 {
-                "CREDIT"
+                "CREDIT_BALANCE"
             } else {
-                "PAID"
+                "SETTLED"
             };
             conn.execute(
                 "INSERT INTO ledger (
@@ -851,6 +869,95 @@ impl Database {
                 ],
             )
             .map_err(db_err)?;
+            let mut invoice_stmt = conn
+                .prepare(
+                    "SELECT id, COALESCE(invoice_date, created_at, ''), COALESCE(created_at, ''),
+                            COALESCE(grand_total, 0)
+                     FROM invoices
+                     WHERE customer_id = ?1
+                     ORDER BY COALESCE(invoice_date, created_at) ASC, id ASC",
+                )
+                .map_err(db_err)?;
+            let invoices = invoice_stmt
+                .query_map(params![customer_id], |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, f64>(3)?,
+                    ))
+                })
+                .map_err(db_err)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(db_err)?;
+            drop(invoice_stmt);
+
+            let mut payment_stmt = conn
+                .prepare(
+                    "SELECT id, type, COALESCE(amount, 0), COALESCE(credit_amount, 0),
+                            COALESCE(payment_date, created_at, ''), COALESCE(created_at, '')
+                     FROM payments
+                     WHERE customer_id = ?1",
+                )
+                .map_err(db_err)?;
+            let payments = payment_stmt
+                .query_map(params![customer_id], |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, f64>(2)?,
+                        row.get::<_, f64>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                    ))
+                })
+                .map_err(db_err)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(db_err)?;
+            drop(payment_stmt);
+
+            for (invoice_id, invoice_date, invoice_created, _) in &invoices {
+                let prior_invoices: f64 = invoices
+                    .iter()
+                    .filter(|(id, date, created, _)| {
+                        is_strictly_prior(
+                            date,
+                            created,
+                            *id,
+                            invoice_date,
+                            invoice_created,
+                            Some(*invoice_id),
+                        )
+                    })
+                    .map(|(_, _, _, total)| *total)
+                    .sum();
+                let prior_credits: f64 = payments
+                    .iter()
+                    .filter(|(id, _, _, _, date, created)| {
+                        is_strictly_prior(
+                            date,
+                            created,
+                            *id,
+                            invoice_date,
+                            invoice_created,
+                            None,
+                        )
+                    })
+                    .map(|(_, kind, amount, credit_amount, _, _)| {
+                        if kind.eq_ignore_ascii_case("CREDIT_NOTE") {
+                            if *credit_amount > 0.0 { *credit_amount } else { *amount }
+                        } else {
+                            *amount
+                        }
+                    })
+                    .sum();
+                let previous_due = opening_balance + prior_invoices - prior_credits;
+                conn.execute(
+                    "UPDATE invoices SET previous_due = ?1 WHERE id = ?2",
+                    params![previous_due, invoice_id],
+                )
+                .map_err(db_err)?;
+            }
             updated += 1;
         }
         Ok(updated)
@@ -2402,6 +2509,34 @@ impl Database {
     }
 }
 
+fn is_strictly_prior(
+    date_a: &str,
+    created_a: &str,
+    id_a: i64,
+    date_b: &str,
+    created_b: &str,
+    id_b: Option<i64>,
+) -> bool {
+    let day_a = &date_a[..date_a.len().min(10)];
+    let day_b = &date_b[..date_b.len().min(10)];
+    if day_a < day_b {
+        return true;
+    }
+    if day_a > day_b {
+        return false;
+    }
+    if created_a < created_b {
+        return true;
+    }
+    if created_a > created_b {
+        return false;
+    }
+    match id_b {
+        Some(id_b) => id_a < id_b,
+        None => false,
+    }
+}
+
 fn db_err(e: rusqlite::Error) -> DomainError {
     DomainError {
         code: "DB_ERROR".to_string(),
@@ -2672,7 +2807,7 @@ fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             current_due REAL DEFAULT 0,
             total_debit REAL DEFAULT 0,
             total_credit REAL DEFAULT 0,
-            current_status TEXT DEFAULT 'PENDING',
+            current_status TEXT DEFAULT 'SETTLED',
             total_bills INTEGER DEFAULT 0,
             total_payments INTEGER DEFAULT 0,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -2861,5 +2996,17 @@ fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             payment_date DATE,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );",
-    )
+    )?;
+
+    conn.execute(
+        "UPDATE ledger
+         SET current_status = CASE
+             WHEN current_due > 0.01 THEN 'OUTSTANDING'
+             WHEN current_due < -0.01 THEN 'CREDIT_BALANCE'
+             ELSE 'SETTLED'
+         END
+         WHERE current_status IN ('PENDING', 'CREDIT', 'OVERPAID', 'PAID', 'OUTSTANDING', 'SETTLED', 'CREDIT_BALANCE')",
+        [],
+    )?;
+    Ok(())
 }

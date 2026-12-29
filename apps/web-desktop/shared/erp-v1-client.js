@@ -164,6 +164,15 @@
       const isV1 = url.startsWith('/api/v1/') || url.includes('/api/v1/');
       if (!isV1) return rawFetch(input, init);
 
+      if (typeof global.location !== 'undefined' && global.location.hostname === 'mac2.faizal.uk') {
+        const rewritten = url
+          .replace('/api/v1/health', '/health')
+          .replace('/api/v1/meta', '/api')
+          .replace('/api/v1/', '/api/');
+        const rewrittenInput = typeof input === 'string' ? rewritten : new Request(rewritten, input);
+        input = rewrittenInput;
+      }
+
       const opts = Object.assign({}, init || {});
       const headers = new Headers(opts.headers || (typeof input !== 'string' && input && input.headers) || {});
       if (!headers.has('authorization')) {
