@@ -18,7 +18,7 @@ from pathlib import Path
 from PIL import Image, ImageChops
 import fitz  # PyMuPDF
 
-WORKSPACE = Path(r"c:\Users\HP\Desktop\MacOS Project\MacOS-Development")
+WORKSPACE = Path(__file__).resolve().parent.parent
 OUT_DIR = WORKSPACE / "scratch" / "studio_parity"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 

@@ -55,6 +55,8 @@ jobs:
       - name: Trigger Nexus Store Rolling Update
         env:
           NEXUS_CI_PAT: ${{ secrets.NEXUS_CI_PAT }}
+          # Uses legacy macos-server slug until nexus-fleet defines a dedicated customer-portal app ID.
+          NEXUS_ROLLOUT_URL: ${{ vars.NEXUS_PORTAL_ROLLOUT_URL || 'https://faizal.uk/api/store/apps/macos-server/rollout' }}
         run: |
           if [ -z "$NEXUS_CI_PAT" ]; then
             echo "SKIP: NEXUS_CI_PAT not configured."
@@ -65,4 +67,4 @@ jobs:
             -H "Authorization: Bearer ${NEXUS_CI_PAT}" \
             -H "Content-Type: application/json" \
             -d "{\"version\":\"portal-${SHORT_SHA}\"}" \
-            "https://faizal.uk/api/store/apps/macos-server/rollout"
+            "$NEXUS_ROLLOUT_URL"

@@ -1,6 +1,8 @@
-name: macos-rust-stack
+name: business-suite-stack
 
 # Multi-VM GHCR-based Rust backend stack (replaces legacy Node.js macos-server containers).
+# Note: VM directory remains /home/ubuntu/stack/apps/macos-rust until nexus-fleet store_runner.rs is updated.
+# erp-crm-core (erp_core.db) is separate from macos-shell (macos_shell.db).
 # Pulls pre-built images from GitHub Container Registry for fast, low-RAM deploys on my-mac, cos, and pro.
 
 services:

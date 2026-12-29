@@ -7,7 +7,7 @@
 	},
 	"tasks": [
 		{
-			"label": "⚡ Start MacOS UI (Local HMR → Live Prod API)",
+			"label": "⚡ Start Business Suite UI (Local HMR → Live Prod API)",
 			"type": "shell",
 			"command": "npm run dev -- --host 127.0.0.1 --port 5173",
 			"options": {
@@ -20,12 +20,12 @@
 			"detail": "Instant local Vite HMR proxying /api and /storage directly to live https://mac.faizal.uk"
 		},
 		{
-			"label": "▶ Start MacOS Frontend + Backend",
+			"label": "▶ Start Business Suite Frontend + Backend",
 			"type": "shell",
 			"command": "npm run dev:local",
 			"isBackground": true,
 			"problemMatcher": [],
-			"detail": "Runs the main MacOS web frontend and the shared backend together"
+			"detail": "Runs the Business Suite web frontend and the local backend together (separate from macos-shell)"
 		},
 		{
 			"label": "🏷️ Bump Version (Patch) & Push Tags",
@@ -78,16 +78,16 @@
 			"isBackground": true,
 			"problemMatcher": [],
 			"group": "build",
-			"detail": "Runs the Zentra dashboard plus the shared MacOS backend"
+			"detail": "Runs the Zentra dashboard plus the local backend"
 		},
 		{
-			"label": "▶ Start All 3: MacOS + Zentra + Backend",
+			"label": "▶ Start All 3: Business Suite + Zentra + Backend",
 			"type": "shell",
 			"command": "concurrently \"npm run backend\" \"npm run dev -- --host 0.0.0.0 --port 5173\" \"npm --prefix apps/zentra run dev -- --host 0.0.0.0 --port 3000\"",
 			"isBackground": true,
 			"problemMatcher": [],
 			"group": "build",
-			"detail": "Starts the shared backend, the main MacOS interface, and the Zentra alternative frontend together"
+			"detail": "Starts the local backend, the Business Suite web interface, and the Zentra dashboard together"
 		}
 	]
 }

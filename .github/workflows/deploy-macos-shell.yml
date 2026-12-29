@@ -73,6 +73,8 @@ jobs:
       - name: Trigger Nexus Store Rolling Update
         env:
           NEXUS_CI_PAT: ${{ secrets.NEXUS_CI_PAT }}
+          # Uses legacy macos-server slug until nexus-fleet defines a dedicated macos-shell app ID.
+          NEXUS_ROLLOUT_URL: ${{ vars.NEXUS_SHELL_ROLLOUT_URL || 'https://faizal.uk/api/store/apps/macos-server/rollout' }}
         run: |
           if [ -z "$NEXUS_CI_PAT" ]; then
             echo "SKIP: NEXUS_CI_PAT not configured."
@@ -80,16 +82,18 @@ jobs:
           fi
           SHORT_SHA="${GITHUB_SHA::8}"
           PAYLOAD="{\"version\":\"shell-${SHORT_SHA}\",\"docker_image\":\"ghcr.io/md-faizal/macos-shell:${GITHUB_SHA}\"}"
-          RESPONSE=$(curl -sS --max-time 30 --retry 3 --retry-delay 5 --retry-all-errors \
-            -w "\n%{http_code}" -X POST \
+          BODY_FILE="$(mktemp)"
+          trap 'rm -f "$BODY_FILE"' EXIT
+          HTTP_CODE=$(curl -sS --max-time 30 --retry 3 --retry-delay 5 --retry-all-errors \
+            -o "$BODY_FILE" -w "%{http_code}" -X POST \
             -H "Authorization: Bearer ${NEXUS_CI_PAT}" \
             -H "Content-Type: application/json" \
             -d "$PAYLOAD" \
-            "https://faizal.uk/api/store/apps/macos-server/rollout" || true)
-          HTTP_CODE=$(printf '%s\n' "$RESPONSE" | tail -n1)
-          BODY=$(printf '%s\n' "$RESPONSE" | sed '$d')
-          echo "Nexus Store rollout HTTP ${HTTP_CODE}: ${BODY}"
+            "$NEXUS_ROLLOUT_URL" || echo "000")
+          BODY=$(cat "$BODY_FILE" 2>/dev/null || true)
+          echo "Nexus Store rollout (${NEXUS_ROLLOUT_URL}) HTTP ${HTTP_CODE}: ${BODY}"
           case "$HTTP_CODE" in
             2??) echo "Nexus Store rollout accepted." ;;
+            401|403) echo "WARNING: Nexus Store rejected NEXUS_CI_PAT (HTTP ${HTTP_CODE}). Rotate/re-issue an active admin nex_live_ PAT in GitHub Secrets. GHCR image build and push succeeded." ;;
             *) echo "WARNING: Nexus Store rollout was not completed; GHCR image build and push succeeded." ;;
           esac

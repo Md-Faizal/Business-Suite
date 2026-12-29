@@ -6,8 +6,8 @@ name: 🌐 Deploy — Full Stack
 # and Zentra dashboard at once.
 #
 # For day-to-day work, let path-based auto-triggers handle it:
-#   backend/** changes → deploy-backend.yml fires automatically
-#   zentra/**  changes → deploy-zentra.yml fires automatically
+#   services/erp-crm-core/** → deploy-erp-crm.yml fires automatically
+#   apps/zentra/**           → deploy-zentra.yml fires automatically
 # ──────────────────────────────────────────────────────────────
 on:
   workflow_dispatch:
@@ -37,15 +37,11 @@ permissions:
   contents: write
 
 jobs:
-  # ── Backend + MacOS Frontend ──────────────────────────────────
-  deploy-backend:
-    name: 🚀 Backend & MacOS Frontend
+  # ── ERP + CRM Rust Backend ──────────────────────────────────
+  deploy-erp-crm:
+    name: 🦀 ERP + CRM Rust Backend
     if: ${{ github.event.inputs.components != 'zentra-only' }}
-    uses: ./.github/workflows/deploy-backend.yml
-    with:
-      bump_version: ${{ github.event.inputs.bump_version }}
-      dry_run:      ${{ github.event.inputs.dry_run == 'true' }}
-      skip_npm_install: false
+    uses: ./.github/workflows/deploy-erp-crm.yml
     secrets: inherit
 
   # ── Zentra Dashboard ──────────────────────────────────────────

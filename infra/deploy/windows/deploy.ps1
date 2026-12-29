@@ -14,7 +14,7 @@ param(
     [switch]$Force
 )
 
-$DevDir = "C:\Users\HP\Desktop\MacOS Project\MacOS-Development"
+$DevDir = "E:\Workspaces\core\Business-Suite\Business-Suite"
 $ProdDir = "C:\Users\HP\Desktop\MacOS Project\MacOS-Production"
 $Timestamp = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
 

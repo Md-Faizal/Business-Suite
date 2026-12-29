@@ -1,6 +1,8 @@
-# MacOS-Development Workspace
+# Business-Suite Workspace
 
-A MacOS-inspired desktop experience built for the web. This project combines:
+Formerly `MacOS-Development` / `Md-Faizal/MacOS-Web-and-App`. The Business Suite ERP/CRM API (`services/erp-crm-core`, using `erp_core.db`) is separate from the macOS desktop shell (`services/shell-workspace-core`, using `macos_shell.db`).
+
+This workspace combines:
 
 - A Vite-based frontend (multi-page, `index.html` + `home.html`)
 - A consolidated Node/Express backend (`macos-api-server.js`)
