@@ -11,7 +11,7 @@ Treat every map as navigation metadata, not proof of behavior. Verify claims aga
 | `00-components.md` | Workspace roots, package boundaries, and owners |
 | `01-backend-api.md` | Express startup, routes, middleware and API diagnostics |
 | `02-data-domains.md` | Database, department ownership, core-domain boundaries |
-| `03-client-platforms.md` | Main web, Zentra, Android, Rust callers |
+| `03-client-platforms.md` | Main web, Customer Portal, Android, Rust callers |
 | `04-runtime-operations.md` | Local commands, build targets, deployment and owner gates |
 | `05-source-catalog.md` | Generated path-by-path source discovery map |
 | `06-dependencies-and-validation.md` | Dependency authorities and stack check routing |

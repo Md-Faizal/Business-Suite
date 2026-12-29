@@ -8,7 +8,9 @@
 | Main web pages | `frontend/` | `vite.config.js` | Relevant HTML entry, then imported module |
 | Active ERP/CRM API | `services/erp-crm-core/crates/server/` | Rust workspace manifest and lockfile | Route registration, database initializer and contract test |
 | Archived Node API | `archive/legacy-nodejs/services/api/` | Archived implementation snapshot | Legacy route/schema only; not the active Rust API |
-| Zentra app | `zentra-analytics-dashboard/` | Its package and lockfiles, `vite.config.ts`, `tsconfig.json` | Component/page and API client |
+| Customer Portal | `apps/customer-portal/` | Its package and lockfiles, `vite.config.ts`, `tsconfig.json` | Paired with `services/portal-gateway/` |
+| UCA Brand Site | `apps/uca-brand-site/` | Static HTML/CSS/JS (no build step) | `index.html`, `catalog-fallback.json` |
+| macOS Desktop Shell | `services/shell-workspace-core/` | Cargo manifest and lockfile | Separate from `erp-crm-core` (`macos_shell.db`) |
 | Android app | `android/` | Gradle wrapper/build files/version catalog | Navigation, ViewModel/repository, screen |
 | Rust compute crate | `packages/suite-core/` | Cargo manifest and lockfile | Domain module, export, caller, test |
 | Deployment automation | `deploy/`, `.github/workflows/` | Exact script and workflow | Workflow triggers and deployment step |
@@ -36,15 +38,9 @@
 - `archive/legacy-nodejs/services/api/core/db/schema-master.js` is the archived Node schema source; handbook generation uses a separate copy under `tools/docs/`.
 - `backend/storage/`, `backend/uploads/`, and top-level runtime data folders are not documentation assets; inspect ignore and mount rules before touching.
 
-## Zentra Roots
+## Zentra (Archived)
 
-- `zentra-analytics-dashboard/src/` owns the React/TypeScript application source.
-- `zentra-analytics-dashboard/src/components/` contains reusable UI and feature components where present.
-- `zentra-analytics-dashboard/src/` data/client modules define actual network request shapes; search by API path for the owner.
-- `zentra-analytics-dashboard/public/` holds static files copied/served by its Vite build.
-- `zentra-analytics-dashboard/assets/` contains app assets; avoid confusing logos/media with UI screenshots.
-- `zentra-analytics-dashboard/package.json` owns its scripts and dependency ranges, not the root manifest.
-- `zentra-analytics-dashboard/.env.example` is a template; its URL defaults may differ from root backend defaults.
+Zentra was moved out of this repository to `E:\Workspaces\core\Business-Suite\_archive\zentra-2026-12` (alongside the older `zentra-legacy-2026-09`). Historical architecture notes remain in `docs/handbook/chapters/14-zentra-architecture.md`.
 
 ## Android Roots
 

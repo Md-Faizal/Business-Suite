@@ -5,17 +5,17 @@
 | Runtime | Version authority | Graph command |
 | --- | --- | --- |
 | Root Node API/main web | `package.json`, `package-lock.json` | `npm ls --all` from repository root |
-| Zentra Node web | `zentra-analytics-dashboard/package.json` and lock | `npm --prefix zentra-analytics-dashboard ls --all` |
+| Customer Portal web | `apps/customer-portal/package.json` and lock | `npm --prefix apps/customer-portal ls --all` |
 | Android plugins/libraries | `android/gradle/libs.versions.toml`, app build | From `android/`, `./gradlew.bat app:dependencies` on Windows |
 | Rust crate | `shared/suite_core/Cargo.toml` and `Cargo.lock` | `cargo tree --manifest-path shared/suite_core/Cargo.toml` |
 | Handbook renderer | Root package and lock | `npm ls markdown-it puppeteer` |
 
-The generated npm inventory is `docs/handbook/site/inventory.json`. It includes declared scripts/manifests and locked package entries for root and Zentra. Regenerate after lockfile changes. It does not resolve Gradle or Cargo metadata into npm's schema.
+The generated npm inventory is `docs/handbook/site/inventory.json`. It includes declared scripts/manifests and locked package entries for root. Regenerate after lockfile changes. It does not resolve Gradle or Cargo metadata into npm's schema.
 
 ## Known Compatibility Notes
 
 - Root `engines.node` starts at Node 20, but the locked root Vite release requires Node `^20.19.0` or `>=22.12.0`.
-- Root Vite and Zentra Vite are independent and on different major versions.
+- Zentra has been archived outside this repository (`_archive/zentra-2026-12`).
 - CI workflows may specify a broader Node major than the effective bundler minimum; validate clean `npm ci` and build on the exact runner version.
 - Android uses Java/Kotlin toolchain 17 and compile/target SDK 36 in current checked-in app config.
 - Host `cargo test` does not prove a WASM or Android JNI target can build or load.
@@ -26,8 +26,7 @@ The generated npm inventory is `docs/handbook/site/inventory.json`. It includes 
 | Concern | Command | Proof boundary |
 | --- | --- | --- |
 | Main Vite web build | `npm run build` | Main web build only; inspect build warnings |
-| Zentra typecheck | `npm --prefix zentra-analytics-dashboard run lint` | `tsc --noEmit`, not ESLint |
-| Zentra bundle | `npm --prefix zentra-analytics-dashboard run build` | Dashboard production bundle |
+| Customer Portal bundle | `npm --prefix apps/customer-portal run build` | Portal production bundle |
 | Root contract: account | `npm run test:account-flow` | Specific account-flow contract assertions |
 | Root contract: departments | `npm run test:departments` | Department registry contract only |
 | Root contract: calendar | `npm run test:calendar` | Calendar contract behavior only |

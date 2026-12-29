@@ -26,15 +26,17 @@ Classify important findings as `source-verified`, `test-verified`, `historical`,
 | Component | Owns | Start at |
 | --- | --- | --- |
 | Main browser suite | Vanilla HTML, CSS, JavaScript, app windows, module UI | `apps/web-desktop/`, `vite.config.js` |
-| Zentra | Separate React/TypeScript analytics UI and its own Vite/dependency graph | `apps/zentra/src/`, its `package.json` and `vite.config.ts` |
+| Customer Portal | React 19 + TypeScript portal paired with Rust Axum gateway | `apps/customer-portal/`, `services/portal-gateway/` |
+| UCA Brand Site | Static HTML/CSS/JS brand, catalog, and policy site | `apps/uca-brand-site/` |
 | ERP/CRM API | Active Axum server, `/api/v1` routes and Rust database initialization | `services/erp-crm-core/crates/server/src/main.rs`, `db.rs`, and the owning route |
+| macOS Desktop Shell | Separate desktop shell service (`macos_shell.db`); do not confuse with `erp-crm-core` | `services/shell-workspace-core/` |
 | Legacy Node API | Archived Node.js implementation retained for legacy recovery/reference | `archive/legacy-nodejs/services/api/`; do not treat it as the Rust runtime |
 | Data | Rust SQLite initialization plus the separate archived Node schema | `services/erp-crm-core/crates/server/src/db.rs`; legacy snapshot at `archive/legacy-nodejs/services/api/core/db/schema-master.js` |
 | Rust compute | Shared compute crate, native/WASM build features and parity tests | `packages/suite-core/Cargo.toml`, `src/`, `tests/` |
 | Android POS | Kotlin UI, Compose/Material 3, networking, native platform capabilities | `apps/android/app/src/main/`, Gradle files and version catalog |
 | Operations | Local tasks, build/deployment automation, health checks | `.vscode/tasks.json`, `package.json`, active `.github/workflows/`, exact `infra/deploy/` script |
 
-These are repository ownership boundaries, not a claim that every app shares one runtime, build graph, database connection, or release process. The root and Zentra npm projects have independent manifests and lockfiles. Android uses Gradle; Rust uses Cargo. Verify cross-platform integrations from both ends of the boundary.
+These are repository ownership boundaries, not a claim that every app shares one runtime, build graph, database connection, or release process. The root and `apps/customer-portal` npm projects have independent manifests and lockfiles. Android uses Gradle; Rust uses Cargo. Verify cross-platform integrations from both ends of the boundary. (Zentra was archived outside this repository.)
 
 ## Task Routing
 
@@ -45,8 +47,8 @@ These are repository ownership boundaries, not a claim that every app shares one
 | Find code ownership or trace a change across the repository | `docs/handbook/chapters/08-repository-map.md` | Owning package, imported entry point, exact caller, test and workflow |
 | Diagnose a local/prod request path or app not reaching the API | `docs/handbook/chapters/09-runtime-paths.md` | `vite.config.js`, `server-prod.js`, API startup, Docker/PM2 configuration, browser network target |
 | Change middleware, auth policy, route ownership, or persistence | `docs/handbook/chapters/10-department-boundaries.md` | Exact route mount, middleware order, department contract, schema/migration and test |
-| Trace browser, Zentra, Android or Rust-client behavior | `docs/ai-reference/03-client-platforms.md` | Client request/bridge and matching server/export call site |
-| Set up a workstation or start a local app | `docs/handbook/chapters/01-setup.md` | Root and Zentra scripts, `.vscode/tasks.json`, environment examples, active Vite config |
+| Trace browser, Android or Rust-client behavior | `docs/ai-reference/03-client-platforms.md` | Client request/bridge and matching server/export call site |
+| Set up a workstation or start a local app | `docs/handbook/chapters/01-setup.md` | Root scripts, `.vscode/tasks.json`, environment examples, active Vite config |
 | Change an ERP/CRM API endpoint or Rust persistence behavior | `docs/handbook/chapters/03-rust-core.md`, `docs/handbook/chapters/11-persistence.md` | `services/erp-crm-core/crates/server/`, route, authorization, `db.rs`, callers and tests |
 | Change or inspect the archived Node API/schema | `docs/handbook/chapters/02-node-api.md`, `docs/handbook/chapters/11-persistence.md` | `archive/legacy-nodejs/services/api/`; keep it separate from Rust runtime behavior |
 | Change schema, migration, or persistent data behavior | `docs/handbook/chapters/11-persistence.md` | Determine the runtime first; compare the Rust initializer and Node schema catalogs only where parity is intended |
@@ -69,9 +71,8 @@ These are repository ownership boundaries, not a claim that every app shares one
 | Trace order stages or convert an order to invoice | `docs/handbook/chapters/24-order-lifecycle.md` | Main/Android order UI, order handler, server calculation, invoice write and stage update |
 | Trace SSE/BroadcastChannel refresh or review event-stream access | `docs/handbook/chapters/17-realtime-sync.md` | Mutation publisher, `/api/events` route policy, client bus, subscriber and refetch |
 | Trace Notes, Calendar, or Cloud Storage behavior | `docs/handbook/chapters/27-workspace-modules.md` | Feature owner, route handler, storage/auth exceptions and per-module sync path |
-| Change Zentra | `docs/handbook/chapters/04-web-frontends.md` | Zentra component, data client, access control, Vite config and independent scripts |
 | Trace Notes SSE, Calendar CRUD, or Cloud Storage sharing/uploads | `docs/handbook/chapters/27-workspace-modules.md` | Owning department routes, auth exceptions, data/file storage and client sync state |
-| Trace Zentra navigation/auth/data state | `docs/handbook/chapters/14-zentra-architecture.md` | `App.tsx`, view/data client, event producer and backend access check |
+| View historical Zentra notes | `docs/handbook/chapters/14-zentra-architecture.md` | Archived outside this repo (`_archive/zentra-2026-12`) |
 | Change native Android feature | `docs/handbook/chapters/05-android.md` | Kotlin screen/view-model/repository, API contract, version catalog, Gradle task and test |
 | Trace Android tabs, session, or configurable API URL | `docs/handbook/chapters/15-android-architecture.md` | Navigation, `MainViewModel`, `SessionManager`, `NetworkClient` and route |
 | Trace Android billing, local cache, or mutation refresh | `docs/handbook/chapters/22-android-billing.md` | `BillingViewModel`, scoped cache, Retrofit response and billing route |
@@ -94,10 +95,9 @@ Commands below are run from the repository root unless a working directory is st
 | --- | --- | --- |
 | Install root JS graph | `npm ci` | Replaces root `node_modules` from root lockfile |
 | Start MacOS web plus API | `npm run dev:local` | Long-running local processes; root scripts configure Vite 5173 and API 3002 |
-| Start Zentra plus API | `npm run dev:zentra` | Long-running local processes; check Zentra API URL configuration independently |
 | Build main web UI | `npm run build` | Root Vite frontend build; not a build of every app |
-| Build Zentra | `npm --prefix apps/zentra run build` | Independent dashboard build |
-| Type-check Zentra | `npm --prefix apps/zentra run lint` | Executes `tsc --noEmit`; it is not ESLint |
+| Start Customer Portal | `npm run dev:portal` | Long-running local Vite process for `apps/customer-portal` |
+| Build Customer Portal | `npm run build:portal` | Independent portal production build |
 | Run named root contract tests | `npm run test:account-flow`, `npm run test:departments`, `npm run test:calendar`, `npm run test:notes` | These named scripts exist; root has no generic `npm test` script |
 | Test Rust host target | `cargo test --manifest-path packages/suite-core/Cargo.toml` | Does not alone verify WASM or Android/JNI target builds |
 | Inspect Rust dependencies | `cargo tree --manifest-path packages/suite-core/Cargo.toml` | Reads the Rust dependency graph |
@@ -112,9 +112,9 @@ The following operations can mutate a remote service, publish an artifact, or ch
 
 ## Dependencies and Runtime Notes
 
-Use the root `package.json` and `package-lock.json` for the main app/API graph and `apps/zentra/package.json` plus its lockfile for Zentra. Use `apps/android/gradle/libs.versions.toml`, Gradle files, and wrapper properties for Android. Use `packages/suite-core/Cargo.toml` and `Cargo.lock` for Rust. The generated `docs/handbook/site/inventory.json` contains locked npm package versions and root/Zentra scripts; regenerate before treating it as current. `docs/handbook/site/schema-catalog.json` contains the master SQLite declaration introspected in memory; it is not the deployed/migrated schema. `artifacts/documentation/handbook-metrics.json` records actual master/volume pages, chapter words, AI-reference lines, cataloged paths, schema table/column counts and screenshot placeholders. These generated files do not replace the Gradle or Cargo dependency graphs.
+Use the root `package.json` and `package-lock.json` for the main app/API graph and `apps/customer-portal/package.json` plus its lockfile for the Customer Portal. Use `apps/android/gradle/libs.versions.toml`, Gradle files, and wrapper properties for Android. Use `packages/suite-core/Cargo.toml` and `Cargo.lock` for Rust. The generated `docs/handbook/site/inventory.json` contains locked npm package versions and scripts; regenerate before treating it as current. `docs/handbook/site/schema-catalog.json` contains the master SQLite declaration introspected in memory; it is not the deployed/migrated schema. `artifacts/documentation/handbook-metrics.json` records actual master/volume pages, chapter words, AI-reference lines, cataloged paths, schema table/column counts and screenshot placeholders. These generated files do not replace the Gradle or Cargo dependency graphs.
 
-Known compatibility issue: the root manifest permits Node `>=20`, while locked root Vite 8 requires `^20.19.0` or `>=22.12.0`. Select a compatible patch version rather than interpreting the broad engine range literally. Root and Zentra use different Vite majors. Verify exact versions in lockfiles because manifest ranges are not resolved versions.
+Known compatibility issue: the root manifest permits Node `>=20`, while locked root Vite 8 requires `^20.19.0` or `>=22.12.0`. Select a compatible patch version rather than interpreting the broad engine range literally. Verify exact versions in lockfiles because manifest ranges are not resolved versions.
 
 ## Conflict and Safety Rules
 

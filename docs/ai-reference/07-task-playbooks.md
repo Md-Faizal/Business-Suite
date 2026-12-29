@@ -41,14 +41,9 @@ These recipes route investigation; they do not replace tests or authorize a prod
 5. Check only the selected endpoint's server route/middleware.
 6. Avoid adding permissive origins or disabling session protections as a connectivity shortcut.
 
-## Zentra Data or Route Is Missing
+## Zentra (Archived)
 
-1. Confirm the app is running as Vite port 3000 or under the API's `/zentra` host/path route.
-2. Read Zentra package scripts and `vite.config.ts`, not root Vite assumptions.
-3. Inspect effective API base URL and browser request URL.
-4. Follow the React route/guard and data hook to the exact API path.
-5. Inspect server hostname dispatch and built SPA availability only for the deployment mode in question.
-6. Run Zentra's TypeScript check and build after the narrow behavior test.
+Zentra has been moved out of this repository to `E:\Workspaces\core\Business-Suite\_archive\zentra-2026-12`. Historical notes remain in `docs/handbook/chapters/14-zentra-architecture.md`.
 
 ## Android Connectivity or Authentication Fails
 
