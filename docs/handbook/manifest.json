@@ -6,8 +6,8 @@
   "chapters": [
     { "id": "system-map", "title": "System Map", "file": "chapters/00-system-map.md" },
     { "id": "setup", "title": "Workstation Setup", "file": "chapters/01-setup.md" },
-    { "id": "node-api", "title": "Node.js Backend and API", "file": "chapters/02-node-api.md" },
-    { "id": "rust-core", "title": "Rust Compute Core", "file": "chapters/03-rust-core.md" },
+    { "id": "node-api", "title": "Legacy Node.js Backend and API", "file": "chapters/02-node-api.md" },
+    { "id": "rust-core", "title": "Rust API and Compute Core", "file": "chapters/03-rust-core.md" },
     { "id": "web-frontends", "title": "Web Frontends", "file": "chapters/04-web-frontends.md" },
     { "id": "android", "title": "Android POS", "file": "chapters/05-android.md" },
     { "id": "dependencies", "title": "Dependencies and Toolchains", "file": "chapters/06-dependencies.md" },
@@ -49,7 +49,7 @@
     {
       "id": "backend-rust",
       "title": "Backend and Rust Core",
-      "description": "The Express API, data ownership, Rust targets, and native integration boundaries.",
+      "description": "The active Axum API, legacy Node boundary, Rust targets, and native integration boundaries.",
       "chapters": ["node-api", "rust-core", "rust-module-map"]
     },
     {
@@ -62,7 +62,7 @@
       "id": "data-and-domains",
       "title": "Data and Core Domain Boundaries",
       "description": "SQLite ownership, schema relationships, startup migrations, and safe data changes.",
-      "chapters": ["department-boundaries", "persistence", "inventory-lifecycle", "analytics-contracts", "contacts-scope", "schema-catalog"]
+      "chapters": ["department-boundaries", "persistence", "inventory-lifecycle", "analytics-contracts", "contacts-scope", "schema-catalog", "rust-schema-catalog"]
     },
     {
       "id": "billing-workflows",

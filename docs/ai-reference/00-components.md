@@ -6,12 +6,11 @@
 | --- | --- | --- | --- |
 | Main API and web app package | Repository root | `package.json`, `package-lock.json` | Root script and implementation entry |
 | Main web pages | `frontend/` | `vite.config.js` | Relevant HTML entry, then imported module |
-| Shared API | `backend/` | Root package plus API server | Route registration, then handler |
-| Department APIs | `backend/departments/` | Department metadata and contracts | Owning department `index.js` |
-| Shared backend core | `backend/core/` | Root package and core module | Core implementation plus callers |
+| Active ERP/CRM API | `services/erp-crm-core/crates/server/` | Rust workspace manifest and lockfile | Route registration, database initializer and contract test |
+| Archived Node API | `archive/legacy-nodejs/services/api/` | Archived implementation snapshot | Legacy route/schema only; not the active Rust API |
 | Zentra app | `zentra-analytics-dashboard/` | Its package and lockfiles, `vite.config.ts`, `tsconfig.json` | Component/page and API client |
 | Android app | `android/` | Gradle wrapper/build files/version catalog | Navigation, ViewModel/repository, screen |
-| Rust crate | `shared/suite_core/` | Cargo manifest and lockfile | Domain module, export, caller, test |
+| Rust compute crate | `packages/suite-core/` | Cargo manifest and lockfile | Domain module, export, caller, test |
 | Deployment automation | `deploy/`, `.github/workflows/` | Exact script and workflow | Workflow triggers and deployment step |
 | Health/support tools | `tools/` | Root package or workflow command | Invoking script and expected target |
 | Handbook | `docs/handbook/`, `docs/AI-INDEX.md` | Manifest and docs build script | The task-specific chapter |
@@ -29,16 +28,12 @@
 - `frontend/styles/` contains app-level styling; inspect HTML imports and module-local styles as well.
 - `frontend/public/` is served as public frontend assets; verify how each asset is referenced.
 
-## Backend Roots
+## Active Rust API and Archived Node Roots
 
-- `backend/main/macos-api-server.js` is the central Express startup and route composition file.
-- `backend/departments/README.md` defines intended department conventions and migration boundaries.
-- `backend/departments/index.js` is the department registry; follow its `create` factory for concrete wiring.
-- `backend/core/db/database-manager.js` owns database open/startup/repair/migration lifecycle.
-- `backend/core/db/schema-master.js` contains the current master schema SQL.
-- `backend/shared/api/response.js` contains shared JSON response helper behavior.
-- `backend/core/sync/` contains synchronization services; verify every route/event consumer.
-- `backend/core/billing/`, `orders/`, `payments/`, `products/`, `variants/`, and `creditnotes/` contain cross-cutting domain modules.
+- `services/erp-crm-core/crates/server/src/main.rs` is the active Axum API startup and route composition file.
+- `services/erp-crm-core/crates/server/src/db.rs` initializes the active Rust schema and contains its database access methods.
+- `archive/legacy-nodejs/services/api/main/macos-api-server.js` is the archived Node.js startup snapshot.
+- `archive/legacy-nodejs/services/api/core/db/schema-master.js` is the archived Node schema source; handbook generation uses a separate copy under `tools/docs/`.
 - `backend/storage/`, `backend/uploads/`, and top-level runtime data folders are not documentation assets; inspect ignore and mount rules before touching.
 
 ## Zentra Roots
@@ -64,12 +59,12 @@
 
 ## Rust Roots
 
-- `shared/suite_core/src/lib.rs` declares public module structure; follow it before browsing every Rust source.
-- `shared/suite_core/src/` contains domain implementation; check `cfg` and feature gates before claiming target availability.
-- `shared/suite_core/tests/` contains parity/integration test code; see which APIs it actually calls.
-- `shared/suite_core/Cargo.toml` describes crate types, features and direct dependencies.
-- `shared/suite_core/Cargo.lock` records resolved crate versions.
-- `shared/suite_core/suite_core_bridge.js` may be a consumer bridge; verify path/caller exists in current checkout before relying on historical docs.
+- `services/erp-crm-core/crates/server/` contains the active ERP/CRM Axum API, route modules and SQLite initializer.
+- `services/erp-crm-core/Cargo.toml` and `Cargo.lock` define the ERP/CRM server workspace.
+- `packages/suite-core/src/lib.rs` declares the shared compute crate's public module structure.
+- `packages/suite-core/src/` contains compute implementation; check `cfg` and feature gates before claiming target availability.
+- `packages/suite-core/tests/` contains parity/integration tests; see which APIs they actually call.
+- `packages/suite-core/Cargo.toml` and `Cargo.lock` describe the compute crate and its resolved dependencies.
 
 ## Evidence Rule
 

@@ -8,274 +8,599 @@
 | `.github/workflows/android-deploy.yml` | Workspace / .github | .yml |
 | `.github/workflows/build-documentation.yml` | Workspace / .github | .yml |
 | `.github/workflows/deploy-all.yml` | Workspace / .github | .yml |
-| `.github/workflows/deploy-backend.yml` | Workspace / .github | .yml |
+| `.github/workflows/deploy-customer-portal.yml` | Workspace / .github | .yml |
+| `.github/workflows/deploy-erp-crm.yml` | Workspace / .github | .yml |
+| `.github/workflows/deploy-macos-shell.yml` | Workspace / .github | .yml |
 | `.github/workflows/deploy-zentra.yml` | Workspace / .github | .yml |
-| `.github/workflows/deploy.yml` | Workspace / .github | .yml |
 | `.vscode/tasks.json` | Workspace / .vscode | .json |
 | `AGENTS.md` | Workspace / AGENTS.md | .md |
-| `android/app/build.gradle.kts` | Android / app | .kts |
-| `android/app/src/androidTest/java/com/example/macosbusinesssuite/ui/main/MainScreenTest.kt` | Android / app | .kt |
-| `android/app/src/main/AndroidManifest.xml` | Android / app | .xml |
-| `android/app/src/main/java/com/example/macosbusinesssuite/App.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/AppUpdateNotificationManager.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/AppUpdateUtils.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/api/ApiService.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/api/MultiUserManager.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/api/NetworkClient.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/api/SecureTokenStore.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/api/SessionManager.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/cache/UserScopedCacheManager.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/DataRepository.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/model/BillCalculator.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/model/DashboardModels.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/model/LogModels.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/data/model/Models.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/domain/calculation/BillCalculator.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/domain/calculation/DashboardCalculator.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/domain/calculation/FifoSettlementCalculator.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/MainActivity.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/Navigation.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/NavigationKeys.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/theme/Color.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/theme/Theme.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/theme/Type.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/components/FloatingIslandBar.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/components/M3ExpressiveHighlightModifier.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/components/M3SyncStatusPill.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/components/PixelComponents.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/main/MainScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/main/MainScreenViewModel.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/analytics/AnalyticsScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/auth/LoginScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/BillingDashboardScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/BillingHistoryScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/BillingScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/components/BillingComponents.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/CustomerLedgerScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/DetailedLedgerScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/EditBillingScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/NewBillScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/NewOrderScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/PaymentsCreditNoteScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/contacts/ContactsScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/products/ProductsScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/profile/ProfileScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/server/ServerConfigScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/settings/SettingsScreen.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/theme/Color.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/theme/Theme.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/theme/Type.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/viewmodels/BillingDashboardViewModel.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/viewmodels/BillingViewModel.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/ui/viewmodels/MainViewModel.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/util/BiometricAuthHelper.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/util/DateTimeUtils.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/util/FlexibleTypeAdapters.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/util/GoogleAuthHelper.kt` | Android / app | .kt |
-| `android/app/src/main/java/com/example/macosbusinesssuite/util/RemoteLogger.kt` | Android / app | .kt |
-| `android/app/src/main/res/drawable/ic_google_logo.xml` | Android / app | .xml |
-| `android/app/src/main/res/drawable/ic_launcher_background.xml` | Android / app | .xml |
-| `android/app/src/main/res/drawable/ic_launcher_foreground.xml` | Android / app | .xml |
-| `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml` | Android / app | .xml |
-| `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | Android / app | .xml |
-| `android/app/src/main/res/values/strings.xml` | Android / app | .xml |
-| `android/app/src/main/res/values/themes.xml` | Android / app | .xml |
-| `android/app/src/main/res/xml/backup_rules.xml` | Android / app | .xml |
-| `android/app/src/main/res/xml/data_extraction_rules.xml` | Android / app | .xml |
-| `android/app/src/main/res/xml/file_paths.xml` | Android / app | .xml |
-| `android/app/src/test/java/com/example/macosbusinesssuite/BillCalculatorTest.kt` | Android / app | .kt |
-| `android/app/src/test/java/com/example/macosbusinesssuite/ui/main/MainScreenViewModelTest.kt` | Android / app | .kt |
-| `android/app/src/test/java/com/example/macosbusinesssuite/VersionCompareTest.kt` | Android / app | .kt |
-| `android/build.gradle.kts` | Android / build.gradle.kts | .kts |
-| `android/docs/REMOTE_LOGGING.md` | Android / docs | .md |
-| `android/gradle/libs.versions.toml` | Android / gradle | .toml |
-| `android/settings.gradle.kts` | Android / settings.gradle.kts | .kts |
-| `backend/core/android-updates.js` | Node backend / core | .js |
-| `backend/core/audit/activity-logger.js` | Node backend / core | .js |
-| `backend/core/backup-manager.js` | Node backend / core | .js |
-| `backend/core/batches/handlers.js` | Node backend / core | .js |
-| `backend/core/batches/index.js` | Node backend / core | .js |
-| `backend/core/batches/modules/batches.js` | Node backend / core | .js |
-| `backend/core/batches/routes.js` | Node backend / core | .js |
-| `backend/core/batches/schema.js` | Node backend / core | .js |
-| `backend/core/billing/calculator.js` | Node backend / core | .js |
-| `backend/core/billing/invoice-ledger-ref.js` | Node backend / core | .js |
-| `backend/core/billing/invoice-ledger-ref.test.js` | Node backend / core | .js |
-| `backend/core/billing/ledger-token.js` | Node backend / core | .js |
-| `backend/core/creditnotes/handlers.js` | Node backend / core | .js |
-| `backend/core/creditnotes/index.js` | Node backend / core | .js |
-| `backend/core/creditnotes/modules/creditnotes.js` | Node backend / core | .js |
-| `backend/core/creditnotes/routes.js` | Node backend / core | .js |
-| `backend/core/creditnotes/schema.js` | Node backend / core | .js |
-| `backend/core/db/database-manager.js` | Node backend / core | .js |
-| `backend/core/db/migrations/025-ensure-owner-account.js` | Node backend / core | .js |
-| `backend/core/db/migrations/026-purge-dummy-seed-data.js` | Node backend / core | .js |
-| `backend/core/db/schema-master.js` | Node backend / core | .js |
-| `backend/core/invoices/handlers.js` | Node backend / core | .js |
-| `backend/core/invoices/index.js` | Node backend / core | .js |
-| `backend/core/invoices/payments.js` | Node backend / core | .js |
-| `backend/core/invoices/routes.js` | Node backend / core | .js |
-| `backend/core/orders/handlers.js` | Node backend / core | .js |
-| `backend/core/orders/index.js` | Node backend / core | .js |
-| `backend/core/orders/invoice-qr-resolver.test.js` | Node backend / core | .js |
-| `backend/core/orders/modules/orders.js` | Node backend / core | .js |
-| `backend/core/orders/routes.js` | Node backend / core | .js |
-| `backend/core/orders/schema.js` | Node backend / core | .js |
-| `backend/core/payments/handlers.js` | Node backend / core | .js |
-| `backend/core/payments/index.js` | Node backend / core | .js |
-| `backend/core/payments/modules/payments.js` | Node backend / core | .js |
-| `backend/core/payments/routes.js` | Node backend / core | .js |
-| `backend/core/payments/schema.js` | Node backend / core | .js |
-| `backend/core/products/pdf-generator.js` | Node backend / core | .js |
-| `backend/core/qr-routing.js` | Node backend / core | .js |
-| `backend/core/sync/data-bus.js` | Node backend / core | .js |
-| `backend/core/telemetry/traffic-monitor.js` | Node backend / core | .js |
-| `backend/core/variants/handlers.js` | Node backend / core | .js |
-| `backend/core/variants/index.js` | Node backend / core | .js |
-| `backend/core/variants/modules/variants.js` | Node backend / core | .js |
-| `backend/core/variants/routes.js` | Node backend / core | .js |
-| `backend/core/variants/schema.js` | Node backend / core | .js |
-| `backend/core/widgets/clock.js` | Node backend / core | .js |
-| `backend/core/widgets/quick-notes.js` | Node backend / core | .js |
-| `backend/core/widgets/reminders.js` | Node backend / core | .js |
-| `backend/core/widgets/weather-settings.js` | Node backend / core | .js |
-| `backend/departments/admin/index.js` | Backend department / admin | .js |
-| `backend/departments/ai/engine/db-context.js` | Backend department / ai | .js |
-| `backend/departments/ai/engine/handlers.js` | Backend department / ai | .js |
-| `backend/departments/ai/engine/index.js` | Backend department / ai | .js |
-| `backend/departments/ai/engine/navigation.js` | Backend department / ai | .js |
-| `backend/departments/ai/engine/routes.js` | Backend department / ai | .js |
-| `backend/departments/ai/engine/vision-service.js` | Backend department / ai | .js |
-| `backend/departments/ai/index.js` | Backend department / ai | .js |
-| `backend/departments/analytics/engine/handlers.js` | Backend department / analytics | .js |
-| `backend/departments/analytics/engine/routes.js` | Backend department / analytics | .js |
-| `backend/departments/analytics/index.js` | Backend department / analytics | .js |
-| `backend/departments/analytics/README.md` | Backend department / analytics | .md |
-| `backend/departments/analytics/service.js` | Backend department / analytics | .js |
-| `backend/departments/auth/engine/admin.js` | Backend department / auth | .js |
-| `backend/departments/auth/engine/audit-service.js` | Backend department / auth | .js |
-| `backend/departments/auth/engine/auth.js` | Backend department / auth | .js |
-| `backend/departments/auth/engine/identity-service.js` | Backend department / auth | .js |
-| `backend/departments/auth/engine/mobile-session-service.js` | Backend department / auth | .js |
-| `backend/departments/auth/engine/oauth.js` | Backend department / auth | .js |
-| `backend/departments/auth/engine/permissions.js` | Backend department / auth | .js |
-| `backend/departments/auth/engine/profile.js` | Backend department / auth | .js |
-| `backend/departments/auth/engine/providers/provider-registry.js` | Backend department / auth | .js |
-| `backend/departments/auth/engine/providers/README.md` | Backend department / auth | .md |
-| `backend/departments/auth/engine/session-service.js` | Backend department / auth | .js |
-| `backend/departments/auth/engine/worker-google-auth.js` | Backend department / auth | .js |
-| `backend/departments/auth/index.js` | Backend department / auth | .js |
-| `backend/departments/billing/engine/handlers.js` | Backend department / billing | .js |
-| `backend/departments/billing/engine/routes.js` | Backend department / billing | .js |
-| `backend/departments/billing/index.js` | Backend department / billing | .js |
-| `backend/departments/billing/README.md` | Backend department / billing | .md |
-| `backend/departments/billing/service.js` | Backend department / billing | .js |
-| `backend/departments/billing/services/email-reminder-scheduler.js` | Backend department / billing | .js |
-| `backend/departments/calendar/index.js` | Backend department / calendar | .js |
-| `backend/departments/calendar/routes.js` | Backend department / calendar | .js |
-| `backend/departments/calendar/service.js` | Backend department / calendar | .js |
-| `backend/departments/cloud-storage/engine/handlers.js` | Backend department / cloud-storage | .js |
-| `backend/departments/cloud-storage/engine/routes.js` | Backend department / cloud-storage | .js |
-| `backend/departments/cloud-storage/index.js` | Backend department / cloud-storage | .js |
-| `backend/departments/compliance/engine/handlers.js` | Backend department / compliance | .js |
-| `backend/departments/compliance/engine/routes.js` | Backend department / compliance | .js |
-| `backend/departments/compliance/engine/vault-ai.js` | Backend department / compliance | .js |
-| `backend/departments/compliance/index.js` | Backend department / compliance | .js |
-| `backend/departments/contacts/engine/handlers.js` | Backend department / contacts | .js |
-| `backend/departments/contacts/engine/routes.js` | Backend department / contacts | .js |
-| `backend/departments/contacts/index.js` | Backend department / contacts | .js |
-| `backend/departments/contacts/README.md` | Backend department / contacts | .md |
-| `backend/departments/contacts/service.js` | Backend department / contacts | .js |
-| `backend/departments/desktop/index.js` | Backend department / desktop | .js |
-| `backend/departments/desktop/routes.js` | Backend department / desktop | .js |
-| `backend/departments/index.js` | Backend department / index.js | .js |
-| `backend/departments/logs/engine/handlers.js` | Backend department / logs | .js |
-| `backend/departments/logs/engine/routes.js` | Backend department / logs | .js |
-| `backend/departments/logs/index.js` | Backend department / logs | .js |
-| `backend/departments/logs/README.md` | Backend department / logs | .md |
-| `backend/departments/manufacturing/engine/handlers.js` | Backend department / manufacturing | .js |
-| `backend/departments/manufacturing/engine/routes.js` | Backend department / manufacturing | .js |
-| `backend/departments/manufacturing/index.js` | Backend department / manufacturing | .js |
-| `backend/departments/notes/index.js` | Backend department / notes | .js |
-| `backend/departments/notes/native/handlers.js` | Backend department / notes | .js |
-| `backend/departments/notes/native/routes.js` | Backend department / notes | .js |
-| `backend/departments/product-list/engine/catalog-pdf.test.js` | Backend department / product-list | .js |
-| `backend/departments/product-list/engine/catalog-print-assets.test.js` | Backend department / product-list | .js |
-| `backend/departments/product-list/engine/handlers.js` | Backend department / product-list | .js |
-| `backend/departments/product-list/engine/routes.js` | Backend department / product-list | .js |
-| `backend/departments/product-list/index.js` | Backend department / product-list | .js |
-| `backend/departments/product-list/README.md` | Backend department / product-list | .md |
-| `backend/departments/product-list/service.js` | Backend department / product-list | .js |
-| `backend/departments/README.md` | Backend department / README.md | .md |
-| `backend/departments/settings/engine/handlers.js` | Backend department / settings | .js |
-| `backend/departments/settings/engine/routes.js` | Backend department / settings | .js |
-| `backend/departments/settings/index.js` | Backend department / settings | .js |
-| `backend/departments/shared/index.js` | Backend department / shared | .js |
-| `backend/departments/shared/README.md` | Backend department / shared | .md |
-| `backend/departments/suggestions/engine/handlers.js` | Backend department / suggestions | .js |
-| `backend/departments/suggestions/engine/modules/suggestions.js` | Backend department / suggestions | .js |
-| `backend/departments/suggestions/engine/routes.js` | Backend department / suggestions | .js |
-| `backend/departments/suggestions/index.js` | Backend department / suggestions | .js |
-| `backend/departments/wallpaper-content/engine/index.js` | Backend department / wallpaper-content | .js |
-| `backend/departments/wallpaper-content/engine/marketplace-catalog.js` | Backend department / wallpaper-content | .js |
-| `backend/departments/wallpaper-content/engine/storage-manager.js` | Backend department / wallpaper-content | .js |
-| `backend/departments/wallpaper-content/index.js` | Backend department / wallpaper-content | .js |
-| `backend/main/diagnose-connectivity.js` | Node backend / main | .js |
-| `backend/main/macos-api-server.js` | Node backend / main | .js |
-| `backend/scripts/phase0-baseline-check.js` | Node backend / scripts | .js |
-| `backend/scripts/phase1-api-foundation-check.js` | Node backend / scripts | .js |
-| `backend/scripts/phase2-billing-contract-check.js` | Node backend / scripts | .js |
-| `backend/scripts/phase3-analytics-contract-check.js` | Node backend / scripts | .js |
-| `backend/scripts/phase4-product-list-contract-check.js` | Node backend / scripts | .js |
-| `backend/scripts/phase5-contacts-contract-check.js` | Node backend / scripts | .js |
-| `backend/scripts/set-admin-defaults.js` | Node backend / scripts | .js |
-| `backend/scripts/test-account-flow-contracts.js` | Node backend / scripts | .js |
-| `backend/scripts/test-activity-logging-and-analytics-scoping.js` | Node backend / scripts | .js |
-| `backend/scripts/test-ai-fuzzy-intelligence.js` | Node backend / scripts | .js |
-| `backend/scripts/test-audit-name-and-ai-scoping.js` | Node backend / scripts | .js |
-| `backend/scripts/test-auth-multiuser.js` | Node backend / scripts | .js |
-| `backend/scripts/test-billing-api-cache-races.js` | Node backend / scripts | .js |
-| `backend/scripts/test-billing-server-processing.js` | Node backend / scripts | .js |
-| `backend/scripts/test-calendar-department.js` | Node backend / scripts | .js |
-| `backend/scripts/test-calendar-realtime-permissions.js` | Node backend / scripts | .js |
-| `backend/scripts/test-decoupled-preferences.js` | Node backend / scripts | .js |
-| `backend/scripts/test-department-registry.js` | Node backend / scripts | .js |
-| `backend/scripts/test-manufacturing-engine.js` | Node backend / scripts | .js |
-| `backend/scripts/test-notes-department.js` | Node backend / scripts | .js |
-| `backend/scripts/test-notes-realtime-permissions.js` | Node backend / scripts | .js |
-| `backend/scripts/test-passkey-upgrade.js` | Node backend / scripts | .js |
-| `backend/scripts/test-payment-dues-qr.js` | Node backend / scripts | .js |
-| `backend/scripts/test-payments-credit-notes-sync.js` | Node backend / scripts | .js |
-| `backend/scripts/test-profile-update-endpoint.js` | Node backend / scripts | .js |
-| `backend/scripts/test-pwa-android-distinction-and-security-screening.js` | Node backend / scripts | .js |
-| `backend/scripts/test-realtime-event-access.js` | Node backend / scripts | .js |
-| `backend/scripts/test-service-worker-api-bypass.js` | Node backend / scripts | .js |
-| `backend/scripts/test-settings-dock-defaults.js` | Node backend / scripts | .js |
-| `backend/scripts/test-smart-identifier-and-security.js` | Node backend / scripts | .js |
-| `backend/scripts/test-user-scoped-preferences.js` | Node backend / scripts | .js |
-| `backend/scripts/test-worker-audit-badges.js` | Node backend / scripts | .js |
-| `backend/scripts/test-worker-deletion-purge.js` | Node backend / scripts | .js |
-| `backend/scripts/test-worker-scoping-dual-stats.js` | Node backend / scripts | .js |
-| `backend/scripts/test-zentra-routing.js` | Node backend / scripts | .js |
-| `backend/scripts/verify-4-core-apps-parity.js` | Node backend / scripts | .js |
-| `backend/scripts/verify-desktop-state.js` | Node backend / scripts | .js |
-| `backend/shared/api/analytics-contract.js` | Node backend / shared | .js |
-| `backend/shared/api/billing-contract.js` | Node backend / shared | .js |
-| `backend/shared/api/compat.js` | Node backend / shared | .js |
-| `backend/shared/api/contacts-contract.js` | Node backend / shared | .js |
-| `backend/shared/api/product-list-contract.js` | Node backend / shared | .js |
-| `backend/shared/api/response.js` | Node backend / shared | .js |
-| `backend/storage/wallpapers/manifest.json` | Node backend / storage | .json |
-| `deploy/android/publish.ps1` | Deployment / android | .ps1 |
-| `deploy/android/publish.sh` | Deployment / android | .sh |
-| `deploy/DEPLOYMENT_GUIDE.md` | Deployment / DEPLOYMENT_GUIDE.md | .md |
-| `deploy/README.md` | Deployment / README.md | .md |
-| `deploy/ubuntu/deploy-docker.sh` | Deployment / ubuntu | .sh |
-| `deploy/ubuntu/deploy.sh` | Deployment / ubuntu | .sh |
-| `deploy/ubuntu/healthwatch.sh` | Deployment / ubuntu | .sh |
-| `deploy/ubuntu/setup-erp-vhost.sh` | Deployment / ubuntu | .sh |
-| `deploy/ubuntu/setup-prod.ps1` | Deployment / ubuntu | .ps1 |
-| `deploy/windows/deploy.ps1` | Deployment / windows | .ps1 |
+| `apps/android/app/build.gradle.kts` | Android / app | .kts |
+| `apps/android/app/src/androidTest/java/com/example/macosbusinesssuite/ui/main/MainScreenTest.kt` | Android / app | .kt |
+| `apps/android/app/src/main/AndroidManifest.xml` | Android / app | .xml |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/App.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/AppUpdateNotificationManager.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/AppUpdateUtils.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/api/ApiService.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/api/MultiUserManager.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/api/NetworkClient.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/api/SecureTokenStore.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/api/SessionManager.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/cache/UserScopedCacheManager.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/DataRepository.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/model/BillCalculator.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/model/DashboardModels.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/model/LogModels.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/data/model/Models.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/domain/calculation/BillCalculator.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/domain/calculation/DashboardCalculator.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/domain/calculation/FifoSettlementCalculator.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/MainActivity.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/Navigation.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/NavigationKeys.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/theme/Color.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/theme/Theme.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/theme/Type.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/components/FloatingIslandBar.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/components/M3ExpressiveHighlightModifier.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/components/M3SyncStatusPill.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/components/PixelComponents.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/main/MainScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/main/MainScreenViewModel.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/analytics/AnalyticsScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/auth/LoginScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/BillingDashboardScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/BillingHistoryScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/BillingScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/components/BillingComponents.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/CustomerLedgerScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/DetailedLedgerScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/EditBillingScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/NewBillScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/NewOrderScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/billing/PaymentsCreditNoteScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/contacts/ContactsScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/products/ProductsScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/profile/ProfileScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/server/ServerConfigScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/screens/settings/SettingsScreen.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/theme/Color.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/theme/Theme.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/theme/Type.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/viewmodels/BillingDashboardViewModel.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/viewmodels/BillingViewModel.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/ui/viewmodels/MainViewModel.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/util/BiometricAuthHelper.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/util/DateTimeUtils.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/util/FlexibleTypeAdapters.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/util/GoogleAuthHelper.kt` | Android / app | .kt |
+| `apps/android/app/src/main/java/com/example/macosbusinesssuite/util/RemoteLogger.kt` | Android / app | .kt |
+| `apps/android/app/src/main/res/drawable/ic_google_logo.xml` | Android / app | .xml |
+| `apps/android/app/src/main/res/drawable/ic_launcher_background.xml` | Android / app | .xml |
+| `apps/android/app/src/main/res/drawable/ic_launcher_foreground.xml` | Android / app | .xml |
+| `apps/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml` | Android / app | .xml |
+| `apps/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | Android / app | .xml |
+| `apps/android/app/src/main/res/values/strings.xml` | Android / app | .xml |
+| `apps/android/app/src/main/res/values/themes.xml` | Android / app | .xml |
+| `apps/android/app/src/main/res/xml/backup_rules.xml` | Android / app | .xml |
+| `apps/android/app/src/main/res/xml/data_extraction_rules.xml` | Android / app | .xml |
+| `apps/android/app/src/main/res/xml/file_paths.xml` | Android / app | .xml |
+| `apps/android/app/src/test/java/com/example/macosbusinesssuite/BillCalculatorTest.kt` | Android / app | .kt |
+| `apps/android/app/src/test/java/com/example/macosbusinesssuite/ui/main/MainScreenViewModelTest.kt` | Android / app | .kt |
+| `apps/android/app/src/test/java/com/example/macosbusinesssuite/VersionCompareTest.kt` | Android / app | .kt |
+| `apps/android/build.gradle.kts` | Android / build.gradle.kts | .kts |
+| `apps/android/docs/REMOTE_LOGGING.md` | Android / docs | .md |
+| `apps/android/gradle/libs.versions.toml` | Android / gradle | .toml |
+| `apps/android/settings.gradle.kts` | Android / settings.gradle.kts | .kts |
+| `apps/customer-portal/index.html` | Workspace / apps | .html |
+| `apps/customer-portal/package-lock.json` | Workspace / apps | .json |
+| `apps/customer-portal/package.json` | Workspace / apps | .json |
+| `apps/customer-portal/src/App.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/features/checkout/PaymentPage.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/features/ledger/LedgerPage.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/features/order/OrderPage.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/index.css` | Workspace / apps | .css |
+| `apps/customer-portal/src/main.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/shared/api/portalApi.ts` | Workspace / apps | .ts |
+| `apps/customer-portal/src/shared/api/types.ts` | Workspace / apps | .ts |
+| `apps/customer-portal/src/shared/theme/ThemeProvider.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/shared/ui/AnimatedNumber.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/shared/ui/AnimatedSegmentedSlider.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/shared/ui/FloatingDock.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/shared/ui/format.ts` | Workspace / apps | .ts |
+| `apps/customer-portal/src/shared/ui/MagneticRangeSlider.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/shared/ui/UcaLogo.tsx` | Workspace / apps | .tsx |
+| `apps/customer-portal/src/vite-env.d.ts` | Workspace / apps | .ts |
+| `apps/customer-portal/tsconfig.json` | Workspace / apps | .json |
+| `apps/customer-portal/vite.config.ts` | Workspace / apps | .ts |
+| `apps/uca-compliance-site/app.js` | Workspace / apps | .js |
+| `apps/uca-compliance-site/catalog-fallback.json` | Workspace / apps | .json |
+| `apps/uca-compliance-site/contact.html` | Workspace / apps | .html |
+| `apps/uca-compliance-site/index.html` | Workspace / apps | .html |
+| `apps/uca-compliance-site/privacy.html` | Workspace / apps | .html |
+| `apps/uca-compliance-site/product-descriptions.js` | Workspace / apps | .js |
+| `apps/uca-compliance-site/refund-policy.html` | Workspace / apps | .html |
+| `apps/uca-compliance-site/shipping-policy.html` | Workspace / apps | .html |
+| `apps/uca-compliance-site/styles.css` | Workspace / apps | .css |
+| `apps/uca-compliance-site/terms.html` | Workspace / apps | .html |
+| `apps/web-desktop/customer-ledger.html` | Workspace / apps | .html |
+| `apps/web-desktop/home.html` | Workspace / apps | .html |
+| `apps/web-desktop/index.html` | Workspace / apps | .html |
+| `apps/web-desktop/modules/ai-vision/css/ai-vision.css` | MacOS web / ai-vision | .css |
+| `apps/web-desktop/modules/ai-vision/html/ai-vision.html` | MacOS web / ai-vision | .html |
+| `apps/web-desktop/modules/ai-vision/js/ai-vision-app.js` | MacOS web / ai-vision | .js |
+| `apps/web-desktop/modules/ai-vision/js/ai-vision-service.js` | MacOS web / ai-vision | .js |
+| `apps/web-desktop/modules/analytics/api/README.md` | MacOS web / analytics | .md |
+| `apps/web-desktop/modules/analytics/css/analytics.css` | MacOS web / analytics | .css |
+| `apps/web-desktop/modules/analytics/css/compliance-reports.css` | MacOS web / analytics | .css |
+| `apps/web-desktop/modules/analytics/css/customer-profile.css` | MacOS web / analytics | .css |
+| `apps/web-desktop/modules/analytics/css/dashboard.css` | MacOS web / analytics | .css |
+| `apps/web-desktop/modules/analytics/css/product-metrics.css` | MacOS web / analytics | .css |
+| `apps/web-desktop/modules/analytics/css/sales-reports.css` | MacOS web / analytics | .css |
+| `apps/web-desktop/modules/analytics/js/analytics.js` | MacOS web / analytics | .js |
+| `apps/web-desktop/modules/analytics/js/comparative-analytics.js` | MacOS web / analytics | .js |
+| `apps/web-desktop/modules/analytics/js/compliance-reports.js` | MacOS web / analytics | .js |
+| `apps/web-desktop/modules/analytics/js/customer-aging.js` | MacOS web / analytics | .js |
+| `apps/web-desktop/modules/analytics/js/customer-profile.js` | MacOS web / analytics | .js |
+| `apps/web-desktop/modules/analytics/js/dashboard.js` | MacOS web / analytics | .js |
+| `apps/web-desktop/modules/analytics/js/order-analytics.js` | MacOS web / analytics | .js |
+| `apps/web-desktop/modules/analytics/js/product-metrics.js` | MacOS web / analytics | .js |
+| `apps/web-desktop/modules/analytics/js/sales-reports.js` | MacOS web / analytics | .js |
+| `apps/web-desktop/modules/billing/api/README.md` | MacOS web / billing | .md |
+| `apps/web-desktop/modules/billing/css/billing-app.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/css/customer-ledger.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/css/dashboard.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/css/edit-bills-payments.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/css/estimate.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/css/history.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/css/ledger.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/css/new-bill.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/css/new-order.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/css/payment-credit-note.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/css/payment-gateway.css` | MacOS web / billing | .css |
+| `apps/web-desktop/modules/billing/js/billing-app.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/customer-kiosk.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/customer-ledger.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/dashboard.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/edit-bills-payments.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/history.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/ledger-file-utils.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/ledger-file-utils.test.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/ledger.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/new-bill.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/new-estimate.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/new-estimate.test.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/new-order.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/order-fulfillment.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/payment-credit-note.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/billing/js/payment-gateway.js` | MacOS web / billing | .js |
+| `apps/web-desktop/modules/calculator/css/calculator.css` | MacOS web / calculator | .css |
+| `apps/web-desktop/modules/calculator/js/calculator.js` | MacOS web / calculator | .js |
+| `apps/web-desktop/modules/calendar/api/README.md` | MacOS web / calendar | .md |
+| `apps/web-desktop/modules/calendar/css/calendar.css` | MacOS web / calendar | .css |
+| `apps/web-desktop/modules/calendar/js/calendar-icon-generator.js` | MacOS web / calendar | .js |
+| `apps/web-desktop/modules/calendar/js/calendar.js` | MacOS web / calendar | .js |
+| `apps/web-desktop/modules/cloud/css/cloud.css` | MacOS web / cloud | .css |
+| `apps/web-desktop/modules/cloud/js/cloud.js` | MacOS web / cloud | .js |
+| `apps/web-desktop/modules/compliance/css/compliance.css` | MacOS web / compliance | .css |
+| `apps/web-desktop/modules/compliance/css/document-vault.css` | MacOS web / compliance | .css |
+| `apps/web-desktop/modules/compliance/css/staff-view.css` | MacOS web / compliance | .css |
+| `apps/web-desktop/modules/compliance/js/compliance.js` | MacOS web / compliance | .js |
+| `apps/web-desktop/modules/compliance/js/document-vault-explorer.js` | MacOS web / compliance | .js |
+| `apps/web-desktop/modules/compliance/js/staff-view.js` | MacOS web / compliance | .js |
+| `apps/web-desktop/modules/contacts/api/README.md` | MacOS web / contacts | .md |
+| `apps/web-desktop/modules/contacts/css/contacts.css` | MacOS web / contacts | .css |
+| `apps/web-desktop/modules/contacts/js/contacts.js` | MacOS web / contacts | .js |
+| `apps/web-desktop/modules/launchpad/css/launchpad.css` | MacOS web / launchpad | .css |
+| `apps/web-desktop/modules/launchpad/js/launchpad.js` | MacOS web / launchpad | .js |
+| `apps/web-desktop/modules/manufacturing/css/manufacturing.css` | MacOS web / manufacturing | .css |
+| `apps/web-desktop/modules/manufacturing/js/bmr-pipeline.js` | MacOS web / manufacturing | .js |
+| `apps/web-desktop/modules/manufacturing/js/inward-procurement.js` | MacOS web / manufacturing | .js |
+| `apps/web-desktop/modules/manufacturing/js/manufacturing.js` | MacOS web / manufacturing | .js |
+| `apps/web-desktop/modules/manufacturing/js/master-formulas.js` | MacOS web / manufacturing | .js |
+| `apps/web-desktop/modules/manufacturing/js/raw-materials.js` | MacOS web / manufacturing | .js |
+| `apps/web-desktop/modules/manufacturing/js/statutory-audit.js` | MacOS web / manufacturing | .js |
+| `apps/web-desktop/modules/manufacturing/js/technical-staff.js` | MacOS web / manufacturing | .js |
+| `apps/web-desktop/modules/notes/api/README.md` | MacOS web / notes | .md |
+| `apps/web-desktop/modules/notes/css/notes.css` | MacOS web / notes | .css |
+| `apps/web-desktop/modules/notes/js/notes.js` | MacOS web / notes | .js |
+| `apps/web-desktop/modules/product-list/api/README.md` | MacOS web / product-list | .md |
+| `apps/web-desktop/modules/product-list/css/product-list.css` | MacOS web / product-list | .css |
+| `apps/web-desktop/modules/product-list/css/qr-styles.css` | MacOS web / product-list | .css |
+| `apps/web-desktop/modules/product-list/js/product-list.js` | MacOS web / product-list | .js |
+| `apps/web-desktop/modules/product-list/js/qr-generator.js` | MacOS web / product-list | .js |
+| `apps/web-desktop/modules/product-list/js/qrcode.min.js` | MacOS web / product-list | .js |
+| `apps/web-desktop/modules/settings/api/README.md` | MacOS web / settings | .md |
+| `apps/web-desktop/modules/settings/css/Admin.css` | MacOS web / settings | .css |
+| `apps/web-desktop/modules/settings/css/Appearance.css` | MacOS web / settings | .css |
+| `apps/web-desktop/modules/settings/css/BillingSettings.css` | MacOS web / settings | .css |
+| `apps/web-desktop/modules/settings/css/EmailRemindersSettings.css` | MacOS web / settings | .css |
+| `apps/web-desktop/modules/settings/css/NetworkTraffic.css` | MacOS web / settings | .css |
+| `apps/web-desktop/modules/settings/css/Profile.css` | MacOS web / settings | .css |
+| `apps/web-desktop/modules/settings/css/settings.css` | MacOS web / settings | .css |
+| `apps/web-desktop/modules/settings/css/Storage.css` | MacOS web / settings | .css |
+| `apps/web-desktop/modules/settings/css/SystemLogs.css` | MacOS web / settings | .css |
+| `apps/web-desktop/modules/settings/css/WorkerAccess.css` | MacOS web / settings | .css |
+| `apps/web-desktop/modules/settings/js/Admin.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/Appearance.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/BackupComponent.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/BillingSettings.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/EmailRemindersSettings.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/NetworkTrafficComponent.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/Profile.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/settings.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/Storage.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/SystemLogs.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/WallpaperComponent.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/workers/AccountsBoardView.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/workers/WorkerAccessComponent.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/workers/WorkerAuditView.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/workers/WorkerModals.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/workers/WorkerRequestsView.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/settings/js/workers/WorkersListView.js` | MacOS web / settings | .js |
+| `apps/web-desktop/modules/widgets/css/battery.css` | MacOS web / widgets | .css |
+| `apps/web-desktop/modules/widgets/css/calendar.css` | MacOS web / widgets | .css |
+| `apps/web-desktop/modules/widgets/css/clock.css` | MacOS web / widgets | .css |
+| `apps/web-desktop/modules/widgets/css/desktop-widgets.css` | MacOS web / widgets | .css |
+| `apps/web-desktop/modules/widgets/css/notes.css` | MacOS web / widgets | .css |
+| `apps/web-desktop/modules/widgets/css/reminders.css` | MacOS web / widgets | .css |
+| `apps/web-desktop/modules/widgets/css/shared.css` | MacOS web / widgets | .css |
+| `apps/web-desktop/modules/widgets/css/weather.css` | MacOS web / widgets | .css |
+| `apps/web-desktop/modules/widgets/css/welcome-clock.css` | MacOS web / widgets | .css |
+| `apps/web-desktop/modules/widgets/css/widgets.css` | MacOS web / widgets | .css |
+| `apps/web-desktop/modules/widgets/js/BatteryWidget.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/CalendarWidget.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/celestial-utils.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/ClockBigViewModal.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/ClockSettingsModal.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/ClockWidget.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/desktop-widgets.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/NotesWidget.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/RemindersWidget.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/weather-utils.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/WeatherBigViewModal.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/WeatherLocationModal.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/WeatherWidget.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/WelcomeClockWidget.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/modules/widgets/js/widget-factory.js` | MacOS web / widgets | .js |
+| `apps/web-desktop/offline.html` | Workspace / apps | .html |
+| `apps/web-desktop/order-fulfillment.html` | Workspace / apps | .html |
+| `apps/web-desktop/payment-gateway.html` | Workspace / apps | .html |
+| `apps/web-desktop/public-product.html` | Workspace / apps | .html |
+| `apps/web-desktop/public/manifest.json` | Workspace / apps | .json |
+| `apps/web-desktop/public/scripts/shared/csrf.js` | Workspace / apps | .js |
+| `apps/web-desktop/public/service-worker.js` | Workspace / apps | .js |
+| `apps/web-desktop/public/shared/macos-cursor-assets.js` | Workspace / apps | .js |
+| `apps/web-desktop/public/shared/macos-cursor.css` | Workspace / apps | .css |
+| `apps/web-desktop/public/shared/macos-cursor.js` | Workspace / apps | .js |
+| `apps/web-desktop/public/shared/vendor/zxing-browser.min.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/ai-assistant/ai-assistant.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/app-bar/modules/app-bar.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/app-bar/modules/app-window.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/app-bar/modules/desktop.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/app-bar/modules/logo.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/app-bar/modules/recent-app-tracker.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/app-bar/modules/window-geometry-contract.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/auth/auth-controller.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/auth/dialog-manager.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/auth/lockscreen-drag.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/auth/profiles.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/clock-display/modules/clock.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/mission-control/css/mission-control.css` | Workspace / apps | .css |
+| `apps/web-desktop/scripts/mission-control/modules/mission-control.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/public-product.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/quick-settings/modules/quick-settings.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/shared/connectivity.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/shared/csrf.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/shared/media-manager.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/shared/notifications.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/weather/modules/weather.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/welcome/modules/context-menu-actions.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/welcome/modules/desktop-context-menu.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/welcome/modules/desktop.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/welcome/modules/logo.js` | Workspace / apps | .js |
+| `apps/web-desktop/scripts/welcome/modules/welcome.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/bill-calculator.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/catalog-qr-url.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/catalog-qr-url.test.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/catalog-qr.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/catalog-qr.test.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/connectivity.css` | Workspace / apps | .css |
+| `apps/web-desktop/shared/connectivity.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/core-databus.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/customer-pattern-engine.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/erp-v1-client.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/invoice-qr-link.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/invoice-qr-link.test.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/ledger-tracking-modal.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/logger.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/macos-cursor-assets.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/macos-cursor.css` | Workspace / apps | .css |
+| `apps/web-desktop/shared/macos-cursor.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/macos-loader.css` | Workspace / apps | .css |
+| `apps/web-desktop/shared/macos-loader.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/macos-store.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/notifications.css` | Workspace / apps | .css |
+| `apps/web-desktop/shared/notifications.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/order-invoice-matcher.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/order-invoice-matcher.test.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/qc-quantity.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/qc-quantity.test.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/qr-scan-policy.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/qr-scan-policy.test.mjs` | Workspace / apps | .mjs |
+| `apps/web-desktop/shared/qr-scanner.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/screensaver-manager.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/screensaver.css` | Workspace / apps | .css |
+| `apps/web-desktop/shared/suite_core_bridge.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/wallpaper-engine.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/worker-audit-overlay.css` | Workspace / apps | .css |
+| `apps/web-desktop/shared/worker-audit-overlay.js` | Workspace / apps | .js |
+| `apps/web-desktop/shared/worker-badges.css` | Workspace / apps | .css |
+| `apps/web-desktop/shared/worker-badges.js` | Workspace / apps | .js |
+| `apps/web-desktop/shipment-track.html` | Workspace / apps | .html |
+| `apps/web-desktop/styles/ai-assistant/ai-assistant.css` | Workspace / apps | .css |
+| `apps/web-desktop/styles/app-bar/modules/app-bar.css` | Workspace / apps | .css |
+| `apps/web-desktop/styles/auth/lockscreen.css` | Workspace / apps | .css |
+| `apps/web-desktop/styles/auth/modals.css` | Workspace / apps | .css |
+| `apps/web-desktop/styles/clock-display/modules/clock-display.css` | Workspace / apps | .css |
+| `apps/web-desktop/styles/glass-effect/modules/desktop-context-menu.css` | Workspace / apps | .css |
+| `apps/web-desktop/styles/glass-effect/modules/glass-effect.css` | Workspace / apps | .css |
+| `apps/web-desktop/styles/public-product.css` | Workspace / apps | .css |
+| `apps/web-desktop/styles/quick-settings/modules/quick-settings.css` | Workspace / apps | .css |
+| `apps/web-desktop/styles/weather/modules/weather.css` | Workspace / apps | .css |
+| `apps/web-desktop/styles/welcome/modules/welcome.css` | Workspace / apps | .css |
+| `apps/zentra/index.html` | Workspace / apps | .html |
+| `apps/zentra/metadata.json` | Workspace / apps | .json |
+| `apps/zentra/package-lock.json` | Workspace / apps | .json |
+| `apps/zentra/package.json` | Workspace / apps | .json |
+| `apps/zentra/public/qrcode.min.js` | Workspace / apps | .js |
+| `apps/zentra/README.md` | Workspace / apps | .md |
+| `apps/zentra/src/ai-bubble.css` | Workspace / apps | .css |
+| `apps/zentra/src/App.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/AIBubble.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/cards/CustomersCard.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/cards/ExplorePanel.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/cards/GrossVolumeCard.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/cards/InsightCard.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/cards/PaymentsCard.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/cards/RetentionCard.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/cards/TransactionsCard.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/charts/PaymentsFunnelChart.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/common/BrandLogo.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/common/CustomScrollbar.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/common/OverflowMenu.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/DynamicHalftoneBackground.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/Header.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/LoginScreen.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/modals/AddWidgetModal.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/PageHeading.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/components/RollingCounter.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/data/mockData.ts` | Workspace / apps | .ts |
+| `apps/zentra/src/index.css` | Workspace / apps | .css |
+| `apps/zentra/src/lib/auth.session.test.ts` | Workspace / apps | .ts |
+| `apps/zentra/src/lib/auth.ts` | Workspace / apps | .ts |
+| `apps/zentra/src/lib/dashboard-data.ts` | Workspace / apps | .ts |
+| `apps/zentra/src/main.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/types.ts` | Workspace / apps | .ts |
+| `apps/zentra/src/views/BalancesView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/views/BillingView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/views/ConnectView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/views/CustomersView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/views/HomeView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/views/PaymentsView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/views/ProductsView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/views/ProfileView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/views/ReportsView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/views/WorkerAccessView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/src/views/WorkspaceSettingsView.tsx` | Workspace / apps | .tsx |
+| `apps/zentra/tsconfig.json` | Workspace / apps | .json |
+| `apps/zentra/vite.config.ts` | Workspace / apps | .ts |
+| `archive/legacy-nodejs/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/server-prod.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/android-updates.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/audit/activity-logger.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/backup-manager.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/batches/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/batches/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/batches/modules/batches.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/batches/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/batches/schema.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/billing/calculator.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/billing/gst-reverse-mrp.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/billing/invoice-ledger-ref.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/billing/invoice-ledger-ref.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/billing/ledger-token.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/billing/link-telemetry.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/billing/payment-gateway-service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/creditnotes/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/creditnotes/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/creditnotes/modules/creditnotes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/creditnotes/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/creditnotes/schema.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/database-manager.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/migrations/025-ensure-owner-account.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/migrations/026-purge-dummy-seed-data.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/migrations/027-compliance-record-links.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/migrations/028-remove-compliance-demo-records.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/migrations/029-add-order-dispatch-details.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/migrations/029-add-order-dispatch-details.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/migrations/030-ledger-link-tracking.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/migrations/031-link-source-and-freshness.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/migrations/032-add-shipments-table.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/migrations/032-add-shipments-table.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/db/schema-master.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/invoices/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/invoices/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/invoices/payments.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/invoices/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/orders/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/orders/handlers.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/orders/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/orders/invoice-qr-resolver.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/orders/manifest-handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/orders/modules/orders.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/orders/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/orders/schema.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/payments/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/payments/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/payments/modules/payments.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/payments/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/payments/schema.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/products/pdf-generator.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/qr-routing.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/sync/data-bus.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/telemetry/traffic-monitor.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/variants/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/variants/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/variants/modules/variants.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/variants/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/variants/schema.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/widgets/clock.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/widgets/quick-notes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/widgets/reminders.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/core/widgets/weather-settings.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/admin/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/ai/engine/db-context.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/ai/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/ai/engine/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/ai/engine/navigation.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/ai/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/ai/engine/vision-service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/ai/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/analytics/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/analytics/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/analytics/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/analytics/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/services/api/departments/analytics/service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/admin.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/audit-service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/auth.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/identity-service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/mobile-session-service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/nexus-auth-gateway.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/oauth.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/permissions.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/profile.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/providers/provider-registry.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/providers/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/session-service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/engine/worker-google-auth.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/auth/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/engine/estimate-handlers.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/engine/invoice-order-details.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/engine/invoice-order-details.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/public/demo-data.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/public/razorpay-controller.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/public/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/public/webhook-controller.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/services/api/departments/billing/service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/billing/services/email-reminder-scheduler.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/calendar/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/calendar/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/calendar/service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/cloud-storage/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/cloud-storage/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/cloud-storage/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/compliance/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/compliance/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/compliance/engine/vault-ai.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/compliance/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/compliance/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/services/api/departments/contacts/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/contacts/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/contacts/engine/shipments.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/contacts/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/contacts/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/services/api/departments/contacts/service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/logs/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/logs/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/logs/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/logs/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/services/api/departments/manufacturing/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/manufacturing/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/manufacturing/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/notes/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/notes/native/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/notes/native/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/product-list/engine/catalog-pdf.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/product-list/engine/catalog-print-assets.test.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/product-list/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/product-list/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/product-list/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/product-list/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/services/api/departments/product-list/service.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/services/api/departments/settings/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/settings/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/settings/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/shared/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/shared/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/services/api/departments/suggestions/engine/handlers.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/suggestions/engine/modules/suggestions.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/suggestions/engine/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/departments/suggestions/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/main/diagnose-connectivity.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/main/macos-api-server.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/phase0-baseline-check.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/phase1-api-foundation-check.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/phase2-billing-contract-check.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/phase3-analytics-contract-check.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/phase4-product-list-contract-check.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/phase5-contacts-contract-check.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/set-admin-defaults.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-account-flow-contracts.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-activity-logging-and-analytics-scoping.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-ai-fuzzy-intelligence.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-audit-name-and-ai-scoping.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-auth-multiuser.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-billing-api-cache-races.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-billing-server-processing.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-calendar-department.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-calendar-realtime-permissions.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-compliance-workspace.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-decoupled-preferences.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-department-registry.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-manufacturing-engine.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-notes-department.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-notes-realtime-permissions.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-passkey-upgrade.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-payment-dues-qr.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-payment-gateway.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-payments-credit-notes-sync.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-plant-fulfillment.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-profile-update-endpoint.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-pwa-android-distinction-and-security-screening.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-realtime-event-access.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-service-worker-api-bypass.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-settings-dock-defaults.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-smart-identifier-and-security.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-user-scoped-preferences.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-worker-audit-badges.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-worker-deletion-purge.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-worker-scoping-dual-stats.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/test-zentra-routing.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/verify-4-core-apps-parity.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/scripts/verify-desktop-state.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shared/api/analytics-contract.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shared/api/billing-contract.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shared/api/compat.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shared/api/contacts-contract.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shared/api/product-list-contract.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shared/api/response.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shell-macos/desktop/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shell-macos/desktop/routes.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shell-macos/README.md` | Workspace / archive | .md |
+| `archive/legacy-nodejs/services/api/shell-macos/wallpaper-content/engine/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shell-macos/wallpaper-content/engine/marketplace-catalog.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shell-macos/wallpaper-content/engine/storage-manager.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/shell-macos/wallpaper-content/index.js` | Workspace / archive | .js |
+| `archive/legacy-nodejs/services/api/storage/wallpapers/manifest.json` | Workspace / archive | .json |
+| `archive/legacy-nodejs/workflows/deploy-backend.yml` | Workspace / archive | .yml |
+| `archive/legacy-nodejs/workflows/deploy-rust-backends.yml` | Workspace / archive | .yml |
 | `docker-compose.yml` | Workspace / docker-compose.yml | .yml |
 | `docs/AI-INDEX.md` | Documentation / AI-INDEX.md | .md |
 | `docs/ai-reference/00-components.md` | Documentation / ai-reference | .md |
@@ -341,273 +666,142 @@
 | `docs/PROJECT_CONTEXT.md` | Documentation / PROJECT_CONTEXT.md | .md |
 | `docs/realtime-data-sync-issue-and-architecture.md` | Documentation / realtime-data-sync-issue-and-architecture.md | .md |
 | `docs/RUST_ENTERPRISE_MIGRATION_DIARY.md` | Documentation / RUST_ENTERPRISE_MIGRATION_DIARY.md | .md |
+| `docs/RUST_MIGRATION_STATUS.md` | Documentation / RUST_MIGRATION_STATUS.md | .md |
 | `ecosystem.config.js` | Workspace / ecosystem.config.js | .js |
-| `frontend/customer-ledger.html` | Workspace / frontend | .html |
-| `frontend/home.html` | Workspace / frontend | .html |
-| `frontend/index.html` | Workspace / frontend | .html |
-| `frontend/modules/ai-vision/css/ai-vision.css` | MacOS web / ai-vision | .css |
-| `frontend/modules/ai-vision/html/ai-vision.html` | MacOS web / ai-vision | .html |
-| `frontend/modules/ai-vision/js/ai-vision-app.js` | MacOS web / ai-vision | .js |
-| `frontend/modules/ai-vision/js/ai-vision-service.js` | MacOS web / ai-vision | .js |
-| `frontend/modules/analytics/api/README.md` | MacOS web / analytics | .md |
-| `frontend/modules/analytics/css/analytics.css` | MacOS web / analytics | .css |
-| `frontend/modules/analytics/css/compliance-reports.css` | MacOS web / analytics | .css |
-| `frontend/modules/analytics/css/customer-profile.css` | MacOS web / analytics | .css |
-| `frontend/modules/analytics/css/dashboard.css` | MacOS web / analytics | .css |
-| `frontend/modules/analytics/css/product-metrics.css` | MacOS web / analytics | .css |
-| `frontend/modules/analytics/css/sales-reports.css` | MacOS web / analytics | .css |
-| `frontend/modules/analytics/js/analytics.js` | MacOS web / analytics | .js |
-| `frontend/modules/analytics/js/comparative-analytics.js` | MacOS web / analytics | .js |
-| `frontend/modules/analytics/js/compliance-reports.js` | MacOS web / analytics | .js |
-| `frontend/modules/analytics/js/customer-aging.js` | MacOS web / analytics | .js |
-| `frontend/modules/analytics/js/customer-profile.js` | MacOS web / analytics | .js |
-| `frontend/modules/analytics/js/dashboard.js` | MacOS web / analytics | .js |
-| `frontend/modules/analytics/js/order-analytics.js` | MacOS web / analytics | .js |
-| `frontend/modules/analytics/js/product-metrics.js` | MacOS web / analytics | .js |
-| `frontend/modules/analytics/js/sales-reports.js` | MacOS web / analytics | .js |
-| `frontend/modules/billing/api/README.md` | MacOS web / billing | .md |
-| `frontend/modules/billing/css/billing-app.css` | MacOS web / billing | .css |
-| `frontend/modules/billing/css/customer-ledger.css` | MacOS web / billing | .css |
-| `frontend/modules/billing/css/dashboard.css` | MacOS web / billing | .css |
-| `frontend/modules/billing/css/edit-bills-payments.css` | MacOS web / billing | .css |
-| `frontend/modules/billing/css/history.css` | MacOS web / billing | .css |
-| `frontend/modules/billing/css/ledger.css` | MacOS web / billing | .css |
-| `frontend/modules/billing/css/new-bill.css` | MacOS web / billing | .css |
-| `frontend/modules/billing/css/new-order.css` | MacOS web / billing | .css |
-| `frontend/modules/billing/css/payment-credit-note.css` | MacOS web / billing | .css |
-| `frontend/modules/billing/js/billing-app.js` | MacOS web / billing | .js |
-| `frontend/modules/billing/js/customer-ledger.js` | MacOS web / billing | .js |
-| `frontend/modules/billing/js/dashboard.js` | MacOS web / billing | .js |
-| `frontend/modules/billing/js/edit-bills-payments.js` | MacOS web / billing | .js |
-| `frontend/modules/billing/js/history.js` | MacOS web / billing | .js |
-| `frontend/modules/billing/js/ledger-file-utils.js` | MacOS web / billing | .js |
-| `frontend/modules/billing/js/ledger.js` | MacOS web / billing | .js |
-| `frontend/modules/billing/js/new-bill.js` | MacOS web / billing | .js |
-| `frontend/modules/billing/js/new-order.js` | MacOS web / billing | .js |
-| `frontend/modules/billing/js/payment-credit-note.js` | MacOS web / billing | .js |
-| `frontend/modules/calculator/css/calculator.css` | MacOS web / calculator | .css |
-| `frontend/modules/calculator/js/calculator.js` | MacOS web / calculator | .js |
-| `frontend/modules/calendar/api/README.md` | MacOS web / calendar | .md |
-| `frontend/modules/calendar/css/calendar.css` | MacOS web / calendar | .css |
-| `frontend/modules/calendar/js/calendar-icon-generator.js` | MacOS web / calendar | .js |
-| `frontend/modules/calendar/js/calendar.js` | MacOS web / calendar | .js |
-| `frontend/modules/cloud/css/cloud.css` | MacOS web / cloud | .css |
-| `frontend/modules/cloud/js/cloud.js` | MacOS web / cloud | .js |
-| `frontend/modules/compliance/css/compliance.css` | MacOS web / compliance | .css |
-| `frontend/modules/compliance/css/document-vault.css` | MacOS web / compliance | .css |
-| `frontend/modules/compliance/css/staff-view.css` | MacOS web / compliance | .css |
-| `frontend/modules/compliance/js/compliance.js` | MacOS web / compliance | .js |
-| `frontend/modules/compliance/js/document-vault-explorer.js` | MacOS web / compliance | .js |
-| `frontend/modules/compliance/js/staff-view.js` | MacOS web / compliance | .js |
-| `frontend/modules/contacts/api/README.md` | MacOS web / contacts | .md |
-| `frontend/modules/contacts/css/contacts.css` | MacOS web / contacts | .css |
-| `frontend/modules/contacts/js/contacts.js` | MacOS web / contacts | .js |
-| `frontend/modules/launchpad/css/launchpad.css` | MacOS web / launchpad | .css |
-| `frontend/modules/launchpad/js/launchpad.js` | MacOS web / launchpad | .js |
-| `frontend/modules/manufacturing/css/manufacturing.css` | MacOS web / manufacturing | .css |
-| `frontend/modules/manufacturing/js/bmr-pipeline.js` | MacOS web / manufacturing | .js |
-| `frontend/modules/manufacturing/js/inward-procurement.js` | MacOS web / manufacturing | .js |
-| `frontend/modules/manufacturing/js/manufacturing.js` | MacOS web / manufacturing | .js |
-| `frontend/modules/manufacturing/js/master-formulas.js` | MacOS web / manufacturing | .js |
-| `frontend/modules/manufacturing/js/raw-materials.js` | MacOS web / manufacturing | .js |
-| `frontend/modules/manufacturing/js/statutory-audit.js` | MacOS web / manufacturing | .js |
-| `frontend/modules/manufacturing/js/technical-staff.js` | MacOS web / manufacturing | .js |
-| `frontend/modules/notes/api/README.md` | MacOS web / notes | .md |
-| `frontend/modules/notes/css/notes.css` | MacOS web / notes | .css |
-| `frontend/modules/notes/js/notes.js` | MacOS web / notes | .js |
-| `frontend/modules/product-list/api/README.md` | MacOS web / product-list | .md |
-| `frontend/modules/product-list/css/product-list.css` | MacOS web / product-list | .css |
-| `frontend/modules/product-list/css/qr-styles.css` | MacOS web / product-list | .css |
-| `frontend/modules/product-list/js/product-list.js` | MacOS web / product-list | .js |
-| `frontend/modules/product-list/js/qr-generator.js` | MacOS web / product-list | .js |
-| `frontend/modules/product-list/js/qrcode.min.js` | MacOS web / product-list | .js |
-| `frontend/modules/settings/api/README.md` | MacOS web / settings | .md |
-| `frontend/modules/settings/css/Admin.css` | MacOS web / settings | .css |
-| `frontend/modules/settings/css/Appearance.css` | MacOS web / settings | .css |
-| `frontend/modules/settings/css/BillingSettings.css` | MacOS web / settings | .css |
-| `frontend/modules/settings/css/EmailRemindersSettings.css` | MacOS web / settings | .css |
-| `frontend/modules/settings/css/NetworkTraffic.css` | MacOS web / settings | .css |
-| `frontend/modules/settings/css/Profile.css` | MacOS web / settings | .css |
-| `frontend/modules/settings/css/settings.css` | MacOS web / settings | .css |
-| `frontend/modules/settings/css/Storage.css` | MacOS web / settings | .css |
-| `frontend/modules/settings/css/SystemLogs.css` | MacOS web / settings | .css |
-| `frontend/modules/settings/css/WorkerAccess.css` | MacOS web / settings | .css |
-| `frontend/modules/settings/js/Admin.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/Appearance.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/BackupComponent.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/BillingSettings.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/EmailRemindersSettings.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/NetworkTrafficComponent.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/Profile.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/settings.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/Storage.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/SystemLogs.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/WallpaperComponent.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/workers/AccountsBoardView.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/workers/WorkerAccessComponent.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/workers/WorkerAuditView.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/workers/WorkerModals.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/workers/WorkerRequestsView.js` | MacOS web / settings | .js |
-| `frontend/modules/settings/js/workers/WorkersListView.js` | MacOS web / settings | .js |
-| `frontend/modules/widgets/css/battery.css` | MacOS web / widgets | .css |
-| `frontend/modules/widgets/css/calendar.css` | MacOS web / widgets | .css |
-| `frontend/modules/widgets/css/clock.css` | MacOS web / widgets | .css |
-| `frontend/modules/widgets/css/desktop-widgets.css` | MacOS web / widgets | .css |
-| `frontend/modules/widgets/css/notes.css` | MacOS web / widgets | .css |
-| `frontend/modules/widgets/css/reminders.css` | MacOS web / widgets | .css |
-| `frontend/modules/widgets/css/shared.css` | MacOS web / widgets | .css |
-| `frontend/modules/widgets/css/weather.css` | MacOS web / widgets | .css |
-| `frontend/modules/widgets/css/welcome-clock.css` | MacOS web / widgets | .css |
-| `frontend/modules/widgets/css/widgets.css` | MacOS web / widgets | .css |
-| `frontend/modules/widgets/js/BatteryWidget.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/CalendarWidget.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/celestial-utils.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/ClockBigViewModal.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/ClockSettingsModal.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/ClockWidget.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/desktop-widgets.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/NotesWidget.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/RemindersWidget.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/weather-utils.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/WeatherBigViewModal.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/WeatherLocationModal.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/WeatherWidget.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/WelcomeClockWidget.js` | MacOS web / widgets | .js |
-| `frontend/modules/widgets/js/widget-factory.js` | MacOS web / widgets | .js |
-| `frontend/offline.html` | Workspace / frontend | .html |
-| `frontend/public-product.html` | Workspace / frontend | .html |
-| `frontend/public/manifest.json` | Workspace / frontend | .json |
-| `frontend/public/scripts/shared/csrf.js` | Workspace / frontend | .js |
-| `frontend/public/service-worker.js` | Workspace / frontend | .js |
-| `frontend/public/shared/vendor/zxing-browser.min.js` | Workspace / frontend | .js |
-| `frontend/scripts/ai-assistant/ai-assistant.js` | Workspace / frontend | .js |
-| `frontend/scripts/app-bar/modules/app-bar.js` | Workspace / frontend | .js |
-| `frontend/scripts/app-bar/modules/app-window.js` | Workspace / frontend | .js |
-| `frontend/scripts/app-bar/modules/desktop.js` | Workspace / frontend | .js |
-| `frontend/scripts/app-bar/modules/logo.js` | Workspace / frontend | .js |
-| `frontend/scripts/app-bar/modules/recent-app-tracker.js` | Workspace / frontend | .js |
-| `frontend/scripts/app-bar/modules/window-geometry-contract.js` | Workspace / frontend | .js |
-| `frontend/scripts/auth/auth-controller.js` | Workspace / frontend | .js |
-| `frontend/scripts/auth/dialog-manager.js` | Workspace / frontend | .js |
-| `frontend/scripts/auth/lockscreen-drag.js` | Workspace / frontend | .js |
-| `frontend/scripts/auth/profiles.js` | Workspace / frontend | .js |
-| `frontend/scripts/clock-display/modules/clock.js` | Workspace / frontend | .js |
-| `frontend/scripts/mission-control/css/mission-control.css` | Workspace / frontend | .css |
-| `frontend/scripts/mission-control/modules/mission-control.js` | Workspace / frontend | .js |
-| `frontend/scripts/public-product.js` | Workspace / frontend | .js |
-| `frontend/scripts/quick-settings/modules/quick-settings.js` | Workspace / frontend | .js |
-| `frontend/scripts/shared/connectivity.js` | Workspace / frontend | .js |
-| `frontend/scripts/shared/csrf.js` | Workspace / frontend | .js |
-| `frontend/scripts/shared/media-manager.js` | Workspace / frontend | .js |
-| `frontend/scripts/shared/notifications.js` | Workspace / frontend | .js |
-| `frontend/scripts/weather/modules/weather.js` | Workspace / frontend | .js |
-| `frontend/scripts/welcome/modules/context-menu-actions.js` | Workspace / frontend | .js |
-| `frontend/scripts/welcome/modules/desktop-context-menu.js` | Workspace / frontend | .js |
-| `frontend/scripts/welcome/modules/desktop.js` | Workspace / frontend | .js |
-| `frontend/scripts/welcome/modules/logo.js` | Workspace / frontend | .js |
-| `frontend/scripts/welcome/modules/welcome.js` | Workspace / frontend | .js |
-| `frontend/shared/bill-calculator.js` | Workspace / frontend | .js |
-| `frontend/shared/catalog-qr-url.mjs` | Workspace / frontend | .mjs |
-| `frontend/shared/catalog-qr-url.test.mjs` | Workspace / frontend | .mjs |
-| `frontend/shared/catalog-qr.mjs` | Workspace / frontend | .mjs |
-| `frontend/shared/catalog-qr.test.mjs` | Workspace / frontend | .mjs |
-| `frontend/shared/connectivity.css` | Workspace / frontend | .css |
-| `frontend/shared/connectivity.js` | Workspace / frontend | .js |
-| `frontend/shared/core-databus.js` | Workspace / frontend | .js |
-| `frontend/shared/invoice-qr-link.mjs` | Workspace / frontend | .mjs |
-| `frontend/shared/invoice-qr-link.test.mjs` | Workspace / frontend | .mjs |
-| `frontend/shared/logger.js` | Workspace / frontend | .js |
-| `frontend/shared/macos-cursor-assets.js` | Workspace / frontend | .js |
-| `frontend/shared/macos-cursor.css` | Workspace / frontend | .css |
-| `frontend/shared/macos-cursor.js` | Workspace / frontend | .js |
-| `frontend/shared/macos-loader.css` | Workspace / frontend | .css |
-| `frontend/shared/macos-loader.js` | Workspace / frontend | .js |
-| `frontend/shared/macos-store.js` | Workspace / frontend | .js |
-| `frontend/shared/notifications.css` | Workspace / frontend | .css |
-| `frontend/shared/notifications.js` | Workspace / frontend | .js |
-| `frontend/shared/qc-quantity.mjs` | Workspace / frontend | .mjs |
-| `frontend/shared/qc-quantity.test.mjs` | Workspace / frontend | .mjs |
-| `frontend/shared/qr-scan-policy.mjs` | Workspace / frontend | .mjs |
-| `frontend/shared/qr-scan-policy.test.mjs` | Workspace / frontend | .mjs |
-| `frontend/shared/qr-scanner.js` | Workspace / frontend | .js |
-| `frontend/shared/screensaver-manager.js` | Workspace / frontend | .js |
-| `frontend/shared/screensaver.css` | Workspace / frontend | .css |
-| `frontend/shared/suite_core_bridge.js` | Workspace / frontend | .js |
-| `frontend/shared/wallpaper-engine.js` | Workspace / frontend | .js |
-| `frontend/shared/worker-audit-overlay.css` | Workspace / frontend | .css |
-| `frontend/shared/worker-audit-overlay.js` | Workspace / frontend | .js |
-| `frontend/shared/worker-badges.css` | Workspace / frontend | .css |
-| `frontend/shared/worker-badges.js` | Workspace / frontend | .js |
-| `frontend/styles/ai-assistant/ai-assistant.css` | Workspace / frontend | .css |
-| `frontend/styles/app-bar/modules/app-bar.css` | Workspace / frontend | .css |
-| `frontend/styles/auth/lockscreen.css` | Workspace / frontend | .css |
-| `frontend/styles/auth/modals.css` | Workspace / frontend | .css |
-| `frontend/styles/clock-display/modules/clock-display.css` | Workspace / frontend | .css |
-| `frontend/styles/glass-effect/modules/desktop-context-menu.css` | Workspace / frontend | .css |
-| `frontend/styles/glass-effect/modules/glass-effect.css` | Workspace / frontend | .css |
-| `frontend/styles/public-product.css` | Workspace / frontend | .css |
-| `frontend/styles/quick-settings/modules/quick-settings.css` | Workspace / frontend | .css |
-| `frontend/styles/weather/modules/weather.css` | Workspace / frontend | .css |
-| `frontend/styles/welcome/modules/welcome.css` | Workspace / frontend | .css |
+| `infra/deploy/android/publish.ps1` | Workspace / infra | .ps1 |
+| `infra/deploy/android/publish.sh` | Workspace / infra | .sh |
+| `infra/deploy/DEPLOYMENT_GUIDE.md` | Workspace / infra | .md |
+| `infra/deploy/README.md` | Workspace / infra | .md |
+| `infra/deploy/ubuntu/deploy-docker.sh` | Workspace / infra | .sh |
+| `infra/deploy/ubuntu/deploy.sh` | Workspace / infra | .sh |
+| `infra/deploy/ubuntu/healthwatch.sh` | Workspace / infra | .sh |
+| `infra/deploy/ubuntu/setup-erp-vhost.sh` | Workspace / infra | .sh |
+| `infra/deploy/ubuntu/setup-prod.ps1` | Workspace / infra | .ps1 |
+| `infra/deploy/windows/deploy.ps1` | Workspace / infra | .ps1 |
+| `infra/scripts/start-container.sh` | Workspace / infra | .sh |
+| `jsconfig.json` | Workspace / jsconfig.json | .json |
 | `package-lock.json` | Workspace / package-lock.json | .json |
 | `package.json` | Workspace / package.json | .json |
+| `packages/suite-core/.cargo/config.toml` | Rust core / .cargo | .toml |
+| `packages/suite-core/Cargo.toml` | Rust core / Cargo.toml | .toml |
+| `packages/suite-core/examples/render_invoice_json.rs` | Rust core / examples | .rs |
+| `packages/suite-core/src/analytics/aging.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/analytics/customer_health.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/analytics/kpi.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/analytics/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/auth/biometric.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/auth/config.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/auth/crypto.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/auth/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/auth/passkey.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/catalog/expiry.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/catalog/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/catalog/search.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/docx.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/bmr_dossier.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/catalog_labels.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/catalog.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/compliance.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/font.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/invoice.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/ledger_statement.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/letterhead.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/payment.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/report_table.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/pdf/writer.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/documents/words.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/ffi/fast_path.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/ffi/jni.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/ffi/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/ffi/wasm.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/finance/invoicing/bill.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/finance/invoicing/item.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/finance/invoicing/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/finance/invoicing/tax.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/finance/ledger/entry.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/finance/ledger/fifo.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/finance/ledger/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/finance/ledger/sequencing.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/finance/ledger/statement.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/finance/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/inventory/depletion.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/inventory/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/lib.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/manufacturing/bmr.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/manufacturing/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/sales/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/sales/orders.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/storage/dimensions.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/storage/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/storage/wallpaper.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/sync/fingerprint.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/sync/mod.rs` | Rust core / src | .rs |
+| `packages/suite-core/src/types.rs` | Rust core / src | .rs |
+| `packages/suite-core/tests/compliance_reports_test.rs` | Rust core / tests | .rs |
+| `packages/suite-core/tests/manufacturing_test.rs` | Rust core / tests | .rs |
+| `packages/suite-core/tests/parity_tests.rs` | Rust core / tests | .rs |
+| `packages/suite-core/tests/verify-depletion.js` | Rust core / tests | .js |
 | `README.md` | Workspace / README.md | .md |
-| `server-prod.js` | Workspace / server-prod.js | .js |
-| `shared/suite_core/.cargo/config.toml` | Rust core / .cargo | .toml |
-| `shared/suite_core/Cargo.toml` | Rust core / Cargo.toml | .toml |
-| `shared/suite_core/examples/render_invoice_json.rs` | Rust core / examples | .rs |
-| `shared/suite_core/src/analytics/aging.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/analytics/customer_health.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/analytics/kpi.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/analytics/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/catalog/expiry.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/catalog/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/catalog/search.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/docx.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/bmr_dossier.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/catalog_labels.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/catalog.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/compliance.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/font.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/invoice.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/letterhead.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/payment.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/report_table.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/pdf/writer.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/documents/words.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/ffi/fast_path.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/ffi/jni.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/ffi/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/ffi/wasm.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/finance/invoicing/bill.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/finance/invoicing/item.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/finance/invoicing/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/finance/invoicing/tax.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/finance/ledger/entry.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/finance/ledger/fifo.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/finance/ledger/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/finance/ledger/sequencing.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/finance/ledger/statement.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/finance/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/inventory/depletion.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/inventory/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/lib.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/manufacturing/bmr.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/manufacturing/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/sales/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/sales/orders.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/storage/dimensions.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/storage/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/storage/wallpaper.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/sync/fingerprint.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/sync/mod.rs` | Rust core / src | .rs |
-| `shared/suite_core/src/types.rs` | Rust core / src | .rs |
-| `shared/suite_core/tests/compliance_reports_test.rs` | Rust core / tests | .rs |
-| `shared/suite_core/tests/manufacturing_test.rs` | Rust core / tests | .rs |
-| `shared/suite_core/tests/parity_tests.rs` | Rust core / tests | .rs |
-| `shared/suite_core/tests/verify-depletion.js` | Rust core / tests | .js |
+| `services/erp-crm-core/Cargo.toml` | Rust ERP/CRM / Cargo.toml | .toml |
+| `services/erp-crm-core/crates/analytics/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/analytics/src/lib.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/billing/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/billing/src/lib.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/catalog/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/catalog/src/lib.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/crm/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/crm/src/lib.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/directory/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/directory/src/lib.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/documents/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/documents/src/lib.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/ffi/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/ffi/src/lib.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/manufacturing/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/manufacturing/src/lib.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/server/src/auth.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/bin/erp-schema-catalog.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/config.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/db.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/main.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/rate_limit.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/advanced.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/analytics.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/auth.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/billing.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/catalog.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/contacts.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/final_parity.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/medium.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/mod.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/nexus.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/openapi.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/parity.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/routes/subresources.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/seed.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/server/src/turso.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/settings/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/settings/src/lib.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/crates/shared-kernel/Cargo.toml` | Rust ERP/CRM / crates | .toml |
+| `services/erp-crm-core/crates/shared-kernel/src/lib.rs` | Rust ERP/CRM / crates | .rs |
+| `services/erp-crm-core/deploy/blue-green-rollout.sh` | Rust ERP/CRM / deploy | .sh |
+| `services/erp-crm-core/deploy/TURSO_SELF_HOSTED.md` | Rust ERP/CRM / deploy | .md |
+| `services/erp-crm-core/deploy/verify-db-migration.sh` | Rust ERP/CRM / deploy | .sh |
+| `services/erp-crm-core/deploy/vm-full-cutover.sh` | Rust ERP/CRM / deploy | .sh |
+| `services/erp-crm-core/docker-compose.yml` | Rust ERP/CRM / docker-compose.yml | .yml |
+| `services/erp-crm-core/README.md` | Rust ERP/CRM / README.md | .md |
+| `services/erp-crm-core/sdk/erp-client.js` | Rust ERP/CRM / sdk | .js |
+| `services/portal-gateway/Cargo.toml` | Workspace / services | .toml |
+| `services/portal-gateway/src/cache.rs` | Workspace / services | .rs |
+| `services/portal-gateway/src/config.rs` | Workspace / services | .rs |
+| `services/portal-gateway/src/main.rs` | Workspace / services | .rs |
+| `services/portal-gateway/src/rate_limit.rs` | Workspace / services | .rs |
+| `services/shell-workspace-core/Cargo.toml` | Workspace / services | .toml |
+| `services/shell-workspace-core/docker-compose.yml` | Workspace / services | .yml |
+| `services/shell-workspace-core/src/main.rs` | Workspace / services | .rs |
 | `storage/wallpapers/builtin/cyber-matrix-pulse/metadata.json` | Workspace / storage | .json |
 | `storage/wallpapers/builtin/cyberpunk-neon/metadata.json` | Workspace / storage | .json |
 | `storage/wallpapers/builtin/golden-gate/metadata.json` | Workspace / storage | .json |
@@ -628,6 +822,7 @@
 | `storage/wallpapers/marketplace/market-dolomites-peaks/metadata.json` | Workspace / storage | .json |
 | `tools/compare-docker-pm2.js` | Tooling / compare-docker-pm2.js | .js |
 | `tools/docs/build-handbook.mjs` | Tooling / docs | .mjs |
+| `tools/docs/legacy-nodejs-schema.js` | Tooling / docs | .js |
 | `tools/generate-dynamic-wallpapers.js` | Tooling / generate-dynamic-wallpapers.js | .js |
 | `tools/generate-existing-thumbnails.js` | Tooling / generate-existing-thumbnails.js | .js |
 | `tools/healthcheck.mjs` | Tooling / healthcheck.mjs | .mjs |
@@ -640,55 +835,10 @@
 | `tools/seed-vault-compliance-folders.js` | Tooling / seed-vault-compliance-folders.js | .js |
 | `tools/seed-vault-mohanta.js` | Tooling / seed-vault-mohanta.js | .js |
 | `tools/seed-vault-paper-trails.js` | Tooling / seed-vault-paper-trails.js | .js |
+| `tools/test-dual-signature-export.js` | Tooling / test-dual-signature-export.js | .js |
 | `tools/test-letterhead-export-parity.py` | Tooling / test-letterhead-export-parity.py | .py |
 | `tools/test-smtp.js` | Tooling / test-smtp.js | .js |
 | `tools/test-studio-multiformat-pixel-parity.py` | Tooling / test-studio-multiformat-pixel-parity.py | .py |
 | `tools/test-vault-document-exports.js` | Tooling / test-vault-document-exports.js | .js |
 | `tools/verify-docker.js` | Tooling / verify-docker.js | .js |
 | `vite.config.js` | Workspace / vite.config.js | .js |
-| `zentra-analytics-dashboard/index.html` | Zentra / index.html | .html |
-| `zentra-analytics-dashboard/metadata.json` | Zentra / metadata.json | .json |
-| `zentra-analytics-dashboard/package-lock.json` | Zentra / package-lock.json | .json |
-| `zentra-analytics-dashboard/package.json` | Zentra / package.json | .json |
-| `zentra-analytics-dashboard/public/qrcode.min.js` | Zentra / public | .js |
-| `zentra-analytics-dashboard/README.md` | Zentra / README.md | .md |
-| `zentra-analytics-dashboard/src/ai-bubble.css` | Zentra / src | .css |
-| `zentra-analytics-dashboard/src/App.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/AIBubble.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/cards/CustomersCard.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/cards/ExplorePanel.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/cards/GrossVolumeCard.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/cards/InsightCard.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/cards/PaymentsCard.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/cards/RetentionCard.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/cards/TransactionsCard.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/charts/PaymentsFunnelChart.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/common/BrandLogo.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/common/CustomScrollbar.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/common/OverflowMenu.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/DynamicHalftoneBackground.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/Header.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/LoginScreen.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/modals/AddWidgetModal.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/PageHeading.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/components/RollingCounter.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/data/mockData.ts` | Zentra / src | .ts |
-| `zentra-analytics-dashboard/src/index.css` | Zentra / src | .css |
-| `zentra-analytics-dashboard/src/lib/auth.session.test.ts` | Zentra / src | .ts |
-| `zentra-analytics-dashboard/src/lib/auth.ts` | Zentra / src | .ts |
-| `zentra-analytics-dashboard/src/lib/dashboard-data.ts` | Zentra / src | .ts |
-| `zentra-analytics-dashboard/src/main.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/types.ts` | Zentra / src | .ts |
-| `zentra-analytics-dashboard/src/views/BalancesView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/views/BillingView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/views/ConnectView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/views/CustomersView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/views/HomeView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/views/PaymentsView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/views/ProductsView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/views/ProfileView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/views/ReportsView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/views/WorkerAccessView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/src/views/WorkspaceSettingsView.tsx` | Zentra / src | .tsx |
-| `zentra-analytics-dashboard/tsconfig.json` | Zentra / tsconfig.json | .json |
-| `zentra-analytics-dashboard/vite.config.ts` | Zentra / vite.config.ts | .ts |

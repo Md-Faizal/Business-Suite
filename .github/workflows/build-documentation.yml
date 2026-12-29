@@ -1,4 +1,4 @@
-name: Build Engineering Handbook
+name: 📚 [DOCS] Engineering Handbook (docs.faizal.uk)
 
 on:
   push:
@@ -8,6 +8,8 @@ on:
       - 'docs/AI-INDEX.md'
       - 'docs/ai-reference/**'
       - 'tools/docs/**'
+      - 'services/erp-crm-core/**'
+      - 'packages/suite-core/**'
       - 'package.json'
       - 'package-lock.json'
       - 'apps/zentra/package.json'
@@ -22,6 +24,8 @@ on:
       - 'docs/AI-INDEX.md'
       - 'docs/ai-reference/**'
       - 'tools/docs/**'
+      - 'services/erp-crm-core/**'
+      - 'packages/suite-core/**'
       - 'package.json'
       - 'package-lock.json'
       - 'apps/zentra/package.json'
@@ -47,6 +51,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: services/erp-crm-core -> target
+          shared-key: handbook-schema
+
+      - name: Install Rust build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake pkg-config clang libclang-dev
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -56,6 +70,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Install Chrome for Puppeteer
+        run: npx puppeteer browsers install chrome
+
       - name: Build handbook
         run: npm run docs:build
 
@@ -64,6 +81,8 @@ jobs:
           test -s docs/handbook/site/index.html
           test -s docs/handbook/site/inventory.json
           test -s docs/handbook/site/schema-catalog.json
+          test -s docs/handbook/site/rust-schema-catalog.json
+          node -e "const c=require('./docs/handbook/site/rust-schema-catalog.json');if(!Array.isArray(c.tables)||c.tables.length===0||!c.source.endsWith('::init_schema'))process.exit(1)"
           test -s artifacts/documentation/handbook-metrics.json
           expected_pdfs=$(node -e "console.log(require('./docs/handbook/manifest.json').volumes.length + 1)")
           test "$(find artifacts/documentation -maxdepth 1 -name '*.pdf' -type f | wc -l)" -eq "$expected_pdfs"

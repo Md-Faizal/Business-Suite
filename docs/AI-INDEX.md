@@ -27,9 +27,10 @@ Classify important findings as `source-verified`, `test-verified`, `historical`,
 | --- | --- | --- |
 | Main browser suite | Vanilla HTML, CSS, JavaScript, app windows, module UI | `apps/web-desktop/`, `vite.config.js` |
 | Zentra | Separate React/TypeScript analytics UI and its own Vite/dependency graph | `apps/zentra/src/`, its `package.json` and `vite.config.ts` |
-| Shared API | Express startup, middleware, route wiring and backend domains | `services/api/main/macos-api-server.js`, then the exact route/department |
-| Data | SQLite schema, migrations, database access and domain persistence | `services/api/core/db/`, schema/migrations, owning domain module |
-| Rust compute | Crate API, native/WASM build features, parity tests | `packages/suite-core/Cargo.toml`, `src/`, `tests/` |
+| ERP/CRM API | Active Axum server, `/api/v1` routes and Rust database initialization | `services/erp-crm-core/crates/server/src/main.rs`, `db.rs`, and the owning route |
+| Legacy Node API | Archived Node.js implementation retained for legacy recovery/reference | `archive/legacy-nodejs/services/api/`; do not treat it as the Rust runtime |
+| Data | Rust SQLite initialization plus the separate archived Node schema | `services/erp-crm-core/crates/server/src/db.rs`; legacy snapshot at `archive/legacy-nodejs/services/api/core/db/schema-master.js` |
+| Rust compute | Shared compute crate, native/WASM build features and parity tests | `packages/suite-core/Cargo.toml`, `src/`, `tests/` |
 | Android POS | Kotlin UI, Compose/Material 3, networking, native platform capabilities | `apps/android/app/src/main/`, Gradle files and version catalog |
 | Operations | Local tasks, build/deployment automation, health checks | `.vscode/tasks.json`, `package.json`, active `.github/workflows/`, exact `infra/deploy/` script |
 
@@ -46,9 +47,10 @@ These are repository ownership boundaries, not a claim that every app shares one
 | Change middleware, auth policy, route ownership, or persistence | `docs/handbook/chapters/10-department-boundaries.md` | Exact route mount, middleware order, department contract, schema/migration and test |
 | Trace browser, Zentra, Android or Rust-client behavior | `docs/ai-reference/03-client-platforms.md` | Client request/bridge and matching server/export call site |
 | Set up a workstation or start a local app | `docs/handbook/chapters/01-setup.md` | Root and Zentra scripts, `.vscode/tasks.json`, environment examples, active Vite config |
-| Change an API endpoint or backend behavior | `docs/handbook/chapters/02-node-api.md` | Route registration, handler, authorization/middleware, DB call, contract test |
-| Change schema, migration, or persistent data behavior | `docs/handbook/chapters/11-persistence.md` | `services/api/core/db/`, migrations, transaction boundaries, callers and tests; treat old schema prose as a map to verify |
-| Change billing, ledger, inventory, orders, contacts, or analytics data | `docs/DATABASE_SCHEMA.md`, `docs/BILLING_DB_SCHEMA.md`, then owning backend module | `services/api/core/db/`, domain writer, callers, and contract tests |
+| Change an ERP/CRM API endpoint or Rust persistence behavior | `docs/handbook/chapters/03-rust-core.md`, `docs/handbook/chapters/11-persistence.md` | `services/erp-crm-core/crates/server/`, route, authorization, `db.rs`, callers and tests |
+| Change or inspect the archived Node API/schema | `docs/handbook/chapters/02-node-api.md`, `docs/handbook/chapters/11-persistence.md` | `archive/legacy-nodejs/services/api/`; keep it separate from Rust runtime behavior |
+| Change schema, migration, or persistent data behavior | `docs/handbook/chapters/11-persistence.md` | Determine the runtime first; compare the Rust initializer and Node schema catalogs only where parity is intended |
+| Change billing, ledger, inventory, orders, contacts, or analytics data | `docs/DATABASE_SCHEMA.md`, `docs/BILLING_DB_SCHEMA.md`, then the runtime-specific chapter | Rust: `services/erp-crm-core/crates/server/`; legacy Node: `archive/legacy-nodejs/services/api/`; verify writer and contract tests |
 | Change contact ownership, worker sharing, or deletion/retention | `docs/handbook/chapters/25-contacts-scope.md` | Contact routes, `user_contact_access`, worker scope, linked records and migration/retention policy |
 | Review product/batch stock, deletion, or search behavior | `docs/handbook/chapters/18-inventory-lifecycle.md` | Product UI, department route/handler, invoice-item joins and mutation transaction |
 | Change analytics reports or explain a KPI | `docs/handbook/chapters/19-analytics-contracts.md` | UI request, access-scope query, calculator and exact metric definition |

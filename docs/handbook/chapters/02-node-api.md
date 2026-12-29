@@ -1,37 +1,25 @@
-# Node.js Backend and API
+# Legacy Node.js Backend and API
 
-## Runtime Ownership
+## Scope and Status
 
-The shared HTTP API entry point is `backend/main/macos-api-server.js`. The root npm scripts start it directly or through the local development compositions. The server is implemented with Express; `better-sqlite3` is a direct root dependency. Backend implementation is grouped beneath `backend/`, including core services and domain modules.
+This chapter describes the read-only Node.js source snapshot in `archive/legacy-nodejs/services/api/`. It is not the active Rust ERP/CRM API. Legacy Node code may still be deployed independently for recovery or compatibility, but repository archive status does not establish a current production process or host. For active `/api/v1/*` behavior, use [Rust API and Compute Core](#rust-core).
 
-| Concern | Source of truth |
+Do not treat root npm scripts or historical deployment notes as commands for the archived implementation without verifying their current targets. Do not modify the archived backend as part of Rust schema or API changes.
+
+## Legacy Source Ownership
+
+| Concern | Archived source |
 | --- | --- |
-| API startup and route registration | `backend/main/macos-api-server.js` |
-| Domain handlers and services | `backend/` |
-| SQLite access | `backend/core/db/` and domain-specific modules |
-| Main web development proxy | `vite.config.js` |
-| Production HTTP serving/proxy | `server-prod.js`, `Dockerfile`, and active deployment workflow |
-| Public API contract | `docs/API_DOCUMENTATION.md`, verified against route implementation |
+| Express startup and route composition | `archive/legacy-nodejs/services/api/main/` |
+| Domain departments and compatibility handlers | `archive/legacy-nodejs/services/api/departments/` |
+| Database manager and migrations | `archive/legacy-nodejs/services/api/core/db/` |
+| Legacy master schema | `archive/legacy-nodejs/services/api/core/db/schema-master.js` |
+| Documentation-only schema snapshot | `tools/docs/legacy-nodejs-schema.js` |
 
-## Local API Commands
+The documentation snapshot is a separate copy used to render the legacy schema appendix. The active Rust catalog is generated from Rust's own `init_schema()` and must be consulted for Rust persistence.
 
-| Command | Effect |
-| --- | --- |
-| `npm run backend` | Starts the API with the root script's `PORT=3002` setting. |
-| `npm start` | Starts the API entry point without the script's explicit port override. |
-| `npm run api` | Starts the API through Nodemon for development. |
-| `npm run check:dev` | Runs the repository development health check. |
-| `npm run check:prod` | Runs the production health check; configure URL overrides for the intended target. |
-| `npm run diagnose` | Runs the backend connectivity diagnostic. |
+## Reviewing a Legacy Contract
 
-Prefer the `dev:local` composition for normal browser development so frontend and API are started together. Check the actual server output and `.env.example` for the effective bind/port configuration.
+When investigating a legacy request, trace the archived route mount, middleware, department handler, database operation, and caller together. Confirm authentication and authorization behavior from the actual route chain; names and old handbook descriptions are not proof of current behavior.
 
-## Data and API Contracts
-
-API paths, authentication behavior, request/response shapes, and error codes belong in `docs/API_DOCUMENTATION.md` and the route that implements them. When updating a contract, update its tests and every affected client contract in the same change. Do not infer tenant isolation, transaction guarantees, or retention behavior from the folder name; verify the database operation and authorization middleware.
-
-The product uses persistent local/server data. Never use a production database for setup or contract tests unless the operation has an explicit, reviewed safety process. Do not place real environment values in this handbook or generated inventories.
-
-## Process and Deployment Caution
-
-Deployment scripts and PM2 configuration have conflicting descriptions in older documentation. Before using a PM2 command in production, reconcile `ecosystem.config.js`, the relevant npm script, and the active deployment workflow. The automated deployment flow is described in [Operations and Deployment](#operations); it is not interchangeable with local development commands.
+Do not use the legacy Node schema catalog as evidence that the Rust database has the same tables, columns, indexes, or foreign-key actions. Compare the generated catalogs explicitly when checking a compatibility claim.

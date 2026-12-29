@@ -1,5 +1,5 @@
 //! SQLite / Turso-compatible DB layer using parameterized SQL exclusively.
-//! Matches `services/api/core/db/schema-master.js` for zero-data-loss migration compatibility.
+//! Preserves the legacy Node.js table and column contract for migration compatibility.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -2697,7 +2697,7 @@ fn map_setting_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SettingRecord> {
     })
 }
 
-fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
+pub(super) fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS contacts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

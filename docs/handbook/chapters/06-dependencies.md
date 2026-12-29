@@ -8,7 +8,7 @@ Useful commands for a live install:
 
 ```powershell
 npm ls --all
-npm --prefix zentra-analytics-dashboard ls --all
+npm --prefix apps/zentra ls --all
 ```
 
 The root and Zentra dependency graphs are independent. Install and update them separately; do not run one lockfile operation from the wrong project root.
@@ -18,14 +18,14 @@ The root and Zentra dependency graphs are independent. Install and update them s
 Use the native package tools to resolve their full graphs:
 
 ```powershell
-Set-Location android
+Set-Location apps/android
 .\gradlew.bat app:dependencies
-Set-Location ..
-cargo tree --manifest-path shared/suite_core/Cargo.toml
-cargo metadata --manifest-path shared/suite_core/Cargo.toml --locked --format-version 1
+Set-Location ..\..
+cargo tree --manifest-path packages/suite-core/Cargo.toml
+cargo metadata --manifest-path packages/suite-core/Cargo.toml --locked --format-version 1
 ```
 
-Android version constraints are maintained in `android/gradle/libs.versions.toml` and Gradle build files. Rust package versions are pinned by `shared/suite_core/Cargo.lock`. The handbook does not attempt to translate these ecosystems into a manually maintained second lockfile.
+Android version constraints are maintained in `apps/android/gradle/libs.versions.toml` and Gradle build files. The active ERP/CRM server is built from `services/erp-crm-core/Cargo.lock`; the shared compute crate has its own manifest and lockfile under `packages/suite-core/`. The handbook build needs the Rust stable toolchain and a Puppeteer-managed Chrome in addition to the locked npm dependencies, because it generates Rust schema metadata and PDFs.
 
 ## Runtime Compatibility
 
