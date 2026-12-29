@@ -16,6 +16,7 @@ services:
       - "auth.faizal.uk:host-gateway"
     environment:
       - NODE_ENV=production
+      - NODE_NAME=${NODE_NAME:-}
       - ERP_HOST=0.0.0.0
       - ERP_PORT=4100
       - TURSO_DATABASE_URL=${TURSO_DATABASE_URL:-file:/app/database/business_suite.db}
@@ -50,6 +51,7 @@ services:
       - "auth.faizal.uk:host-gateway"
     environment:
       - NODE_ENV=production
+      - NODE_NAME=${NODE_NAME:-}
       - ERP_HOST=0.0.0.0
       - ERP_PORT=4100
       - TURSO_DATABASE_URL=${TURSO_DATABASE_URL:-file:/app/database/business_suite.db}
@@ -82,6 +84,7 @@ services:
       - "127.0.0.1:4201:4200"
     environment:
       - SHELL_HOST=0.0.0.0
+      - NODE_NAME=${NODE_NAME:-}
       - SHELL_PORT=4200
       - SHELL_STATIC_DIR=/app/public
       - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/macos-shell/macos_shell.db}
@@ -109,6 +112,7 @@ services:
       - "127.0.0.1:4202:4200"
     environment:
       - SHELL_HOST=0.0.0.0
+      - NODE_NAME=${NODE_NAME:-}
       - SHELL_PORT=4200
       - SHELL_STATIC_DIR=/app/public
       - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/macos-shell/macos_shell.db}
@@ -136,6 +140,7 @@ services:
       - "127.0.0.1:3005:3005"
     environment:
       - PORTAL_PORT=3005
+      - NODE_NAME=${NODE_NAME:-}
       - UPSTREAM_API_URL=${UPSTREAM_API_URL:-http://erp-crm-blue:4100}
       - PORTAL_STATIC_DIR=/app/apps/customer-portal/dist
       - PORTAL_READ_RPM=${PORTAL_READ_RPM:-90}
@@ -163,6 +168,7 @@ services:
       - "127.0.0.1:3006:3005"
     environment:
       - PORTAL_PORT=3005
+      - NODE_NAME=${NODE_NAME:-}
       - UPSTREAM_API_URL=${UPSTREAM_API_URL:-http://erp-crm-blue:4100}
       - PORTAL_STATIC_DIR=/app/apps/customer-portal/dist
       - PORTAL_READ_RPM=${PORTAL_READ_RPM:-90}
