@@ -845,30 +845,50 @@ impl Database {
             } else {
                 "SETTLED"
             };
-            conn.execute(
-                "INSERT INTO ledger (
-                    customer_id, current_due, total_debit, total_credit, current_status,
-                    total_bills, total_payments, updated_at
-                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, CURRENT_TIMESTAMP)
-                 ON CONFLICT(customer_id) DO UPDATE SET
-                    current_due = excluded.current_due,
-                    total_debit = excluded.total_debit,
-                    total_credit = excluded.total_credit,
-                    current_status = excluded.current_status,
-                    total_bills = excluded.total_bills,
-                    total_payments = excluded.total_payments,
-                    updated_at = CURRENT_TIMESTAMP",
-                params![
-                    customer_id,
-                    current_due,
-                    opening_balance + total_bills,
-                    total_payments + total_credits,
-                    status,
-                    bill_count,
-                    payment_count,
-                ],
-            )
-            .map_err(db_err)?;
+            let existing_ledger = conn
+                .query_row(
+                    "SELECT id FROM ledger WHERE customer_id = ?1",
+                    params![customer_id],
+                    |row| row.get::<_, i64>(0),
+                )
+                .optional()
+                .map_err(db_err)?;
+            if existing_ledger.is_some() {
+                conn.execute(
+                    "UPDATE ledger
+                     SET current_due = ?1, total_debit = ?2, total_credit = ?3,
+                         current_status = ?4, total_bills = ?5, total_payments = ?6,
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE customer_id = ?7",
+                    params![
+                        current_due,
+                        opening_balance + total_bills,
+                        total_payments + total_credits,
+                        status,
+                        bill_count,
+                        payment_count,
+                        customer_id,
+                    ],
+                )
+                .map_err(db_err)?;
+            } else {
+                conn.execute(
+                    "INSERT INTO ledger (
+                        customer_id, current_due, total_debit, total_credit, current_status,
+                        total_bills, total_payments, created_at, updated_at
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                    params![
+                        customer_id,
+                        current_due,
+                        opening_balance + total_bills,
+                        total_payments + total_credits,
+                        status,
+                        bill_count,
+                        payment_count,
+                    ],
+                )
+                .map_err(db_err)?;
+            }
             let mut invoice_stmt = conn
                 .prepare(
                     "SELECT id, COALESCE(invoice_date, created_at, ''), COALESCE(created_at, ''),
