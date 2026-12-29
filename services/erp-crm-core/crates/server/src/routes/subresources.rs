@@ -63,11 +63,13 @@ pub struct InvoiceItemInput {
 #[derive(Deserialize)]
 pub struct OrderInput {
     pub customer_id: i64,
-    pub order_no: String,
+    #[serde(alias = "order_no")]
+    pub order_number: String,
     pub status: Option<String>,
     #[serde(default)]
     pub total_amount: f64,
-    pub notes: Option<String>,
+    #[serde(alias = "notes")]
+    pub order_notes: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -342,12 +344,10 @@ async fn create_invoice_item(
 
 async fn next_order_number(State(s): State<AppState>) -> Response {
     let next = s.db.list_orders().map(|o| o.len() + 1).unwrap_or(1);
-    let order_no = format!("ORD-{next:04}");
+    let order_number = format!("ORD-{next:04}");
     (
         StatusCode::OK,
-        Json(ApiEnvelope::ok(
-            json!({ "order_no": order_no, "nextNumber": order_no }),
-        )),
+        Json(ApiEnvelope::ok(json!({ "order_number": order_number }))),
     )
         .into_response()
 }
@@ -396,15 +396,15 @@ async fn list_orders(State(s): State<AppState>) -> Response {
 }
 
 async fn create_order(State(s): State<AppState>, Json(input): Json<OrderInput>) -> Response {
-    if input.customer_id <= 0 || input.order_no.trim().is_empty() {
-        return bad_req("Valid customer_id and order_no are required");
+    if input.customer_id <= 0 || input.order_number.trim().is_empty() {
+        return bad_req("Valid customer_id and order_number are required");
     }
     match s.db.create_order(
         input.customer_id,
-        &input.order_no,
+        &input.order_number,
         input.status.as_deref().unwrap_or("PENDING"),
         input.total_amount,
-        input.notes.as_deref(),
+        input.order_notes.as_deref(),
     ) {
         Ok(v) => (StatusCode::CREATED, Json(ApiEnvelope::ok(v))).into_response(),
         Err(e) => db_err(e),

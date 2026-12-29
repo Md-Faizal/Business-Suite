@@ -4,6 +4,8 @@
 
 Orders are a separate domain from invoices. The schema stores an order header (`order_number`, customer, stage, dates, QC/delivery notes, checklist, bill reference, status and total) plus `order_items` rows. The header also stores LR number/date, transport and cases/cartons. Migration `029-add-order-dispatch-details.js` adds these nullable dispatch fields to existing databases; new orders default cases/cartons to one. The UI uses three stage identifiers: `stage1` intake, `stage2` QC/pack, and `stage3` dispatch/delivery. A stage string is workflow state, not proof an invoice has been created or goods have physically shipped.
 
+The Rust `/api/v1/orders` contract uses the canonical `order_number` and `order_notes` names persisted by the shared schema. It accepts `order_no` and `notes` as request-only compatibility aliases; responses use canonical names.
+
 Backend ownership begins at `backend/core/orders/` and is mounted into the Billing department under `/api/billing/orders`. The route table exposes create/list/next-number/detail/update/delete. Worker contact access is checked for customer-bound order operations.
 
 ## Create and Edit Order

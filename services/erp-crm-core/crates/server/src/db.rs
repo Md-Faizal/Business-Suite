@@ -1569,7 +1569,7 @@ impl Database {
         let conn = self.lock()?;
         let mut stmt = conn
             .prepare(
-                "SELECT id, customer_id, order_no, COALESCE(status, 'PENDING'), COALESCE(total_amount, 0), notes
+                "SELECT id, customer_id, order_number, COALESCE(status, 'PENDING'), COALESCE(total_amount, 0), order_notes
                  FROM orders ORDER BY id DESC",
             )
             .map_err(db_err)?;
@@ -1578,10 +1578,10 @@ impl Database {
                 Ok(serde_json::json!({
                     "id": r.get::<_, i64>(0)?,
                     "customer_id": r.get::<_, i64>(1)?,
-                    "order_no": r.get::<_, String>(2)?,
+                    "order_number": r.get::<_, String>(2)?,
                     "status": r.get::<_, String>(3)?,
                     "total_amount": r.get::<_, f64>(4)?,
-                    "notes": r.get::<_, Option<String>>(5)?,
+                    "order_notes": r.get::<_, Option<String>>(5)?,
                 }))
             })
             .map_err(db_err)?
@@ -1593,26 +1593,32 @@ impl Database {
     pub fn create_order(
         &self,
         customer_id: i64,
-        order_no: &str,
+        order_number: &str,
         status: &str,
         total_amount: f64,
-        notes: Option<&str>,
+        order_notes: Option<&str>,
     ) -> Result<serde_json::Value, DomainError> {
         let conn = self.lock()?;
         conn.execute(
-            "INSERT INTO orders (customer_id, order_no, status, total_amount, notes)
+            "INSERT INTO orders (customer_id, order_number, status, total_amount, order_notes)
              VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![customer_id, order_no.trim(), status, total_amount, notes],
+            params![
+                customer_id,
+                order_number.trim(),
+                status,
+                total_amount,
+                order_notes
+            ],
         )
         .map_err(db_err)?;
         let id = conn.last_insert_rowid();
         Ok(serde_json::json!({
             "id": id,
             "customer_id": customer_id,
-            "order_no": order_no.trim(),
+            "order_number": order_number.trim(),
             "status": status,
             "total_amount": total_amount,
-            "notes": notes,
+            "order_notes": order_notes,
         }))
     }
 
@@ -1842,11 +1848,11 @@ impl Database {
         let Some((customer_id, est_no, grand_total, notes)) = row else {
             return Ok(None);
         };
-        let order_no = format!("ORD-FROM-{est_no}");
+        let order_number = format!("ORD-FROM-{est_no}");
         tx.execute(
-            "INSERT INTO orders (customer_id, order_no, status, total_amount, notes)
+            "INSERT INTO orders (customer_id, order_number, status, total_amount, order_notes)
              VALUES (?1, ?2, 'CONFIRMED', ?3, ?4)",
-            params![customer_id, order_no, grand_total, notes],
+            params![customer_id, order_number, grand_total, notes],
         )
         .map_err(db_err)?;
         let order_id = tx.last_insert_rowid();
@@ -1854,7 +1860,7 @@ impl Database {
         Ok(Some(serde_json::json!({
             "id": order_id,
             "customer_id": customer_id,
-            "order_no": order_no,
+            "order_number": order_number,
             "status": "CONFIRMED",
             "total_amount": grand_total,
             "source_estimate_id": estimate_id
@@ -1869,21 +1875,21 @@ impl Database {
         let tx = conn.transaction().map_err(db_err)?;
         let row: Option<(i64, String, f64, Option<String>)> = tx
             .query_row(
-                "SELECT customer_id, order_no, COALESCE(total_amount, 0), notes
+                "SELECT customer_id, order_number, COALESCE(total_amount, 0), order_notes
                  FROM orders WHERE id = ?1",
                 params![order_id],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .optional()
             .map_err(db_err)?;
-        let Some((customer_id, order_no, total_amount, notes)) = row else {
+        let Some((customer_id, order_number, total_amount, order_notes)) = row else {
             return Ok(None);
         };
-        let invoice_no = format!("INV-FROM-{order_no}");
+        let invoice_no = format!("INV-FROM-{order_number}");
         tx.execute(
             "INSERT INTO invoices (customer_id, invoice_no, total_amount, grand_total, notes)
              VALUES (?1, ?2, ?3, ?3, ?4)",
-            params![customer_id, invoice_no, total_amount, notes],
+            params![customer_id, invoice_no, total_amount, order_notes],
         )
         .map_err(db_err)?;
         let invoice_id = tx.last_insert_rowid();
@@ -2914,10 +2920,10 @@ fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
         CREATE TABLE IF NOT EXISTS orders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             customer_id INTEGER NOT NULL,
-            order_no TEXT NOT NULL UNIQUE,
+            order_number TEXT NOT NULL UNIQUE,
             status TEXT DEFAULT 'PENDING',
             total_amount REAL DEFAULT 0,
-            notes TEXT,
+            order_notes TEXT,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (customer_id) REFERENCES contacts(id)
         );
@@ -3018,6 +3024,8 @@ fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
         );",
     )?;
 
+    migrate_legacy_order_columns(conn)?;
+
     conn.execute(
         "UPDATE ledger
          SET current_status = CASE
@@ -3029,4 +3037,73 @@ fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
         [],
     )?;
     Ok(())
+}
+
+fn migrate_legacy_order_columns(conn: &Connection) -> rusqlite::Result<()> {
+    let columns = {
+        let mut stmt = conn.prepare("PRAGMA table_info(orders)")?;
+        let columns = stmt
+            .query_map([], |row| row.get::<_, String>(1))?
+            .collect::<Result<std::collections::HashSet<_>, _>>()?;
+        columns
+    };
+
+    if columns.contains("order_no") && !columns.contains("order_number") {
+        conn.execute_batch("ALTER TABLE orders RENAME COLUMN order_no TO order_number;")?;
+    }
+    if columns.contains("notes") && !columns.contains("order_notes") {
+        conn.execute_batch("ALTER TABLE orders RENAME COLUMN notes TO order_notes;")?;
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn orders_use_canonical_database_and_api_names() {
+        let db = Database::open(":memory:").unwrap();
+        {
+            let conn = db.lock().unwrap();
+            conn.execute("INSERT INTO contacts (name) VALUES (?1)", ["Test customer"])
+                .unwrap();
+        }
+
+        let created = db
+            .create_order(1, "ORD-TEST", "PENDING", 125.0, Some("Test note"))
+            .unwrap();
+        assert_eq!(created["order_number"], "ORD-TEST");
+        assert_eq!(created["order_notes"], "Test note");
+
+        let orders = db.list_orders().unwrap();
+        assert_eq!(orders.len(), 1);
+        assert_eq!(orders[0]["order_number"], "ORD-TEST");
+        assert_eq!(orders[0]["order_notes"], "Test note");
+    }
+
+    #[test]
+    fn migrates_legacy_order_column_names_without_losing_values() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE orders (id INTEGER PRIMARY KEY, order_no TEXT, notes TEXT);
+             INSERT INTO orders (id, order_no, notes) VALUES (1, 'ORD-LEGACY', 'Kept note');",
+        )
+        .unwrap();
+
+        migrate_legacy_order_columns(&conn).unwrap();
+
+        let migrated: (String, String) = conn
+            .query_row(
+                "SELECT order_number, order_notes FROM orders WHERE id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            migrated,
+            ("ORD-LEGACY".to_string(), "Kept note".to_string())
+        );
+    }
 }

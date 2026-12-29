@@ -1114,13 +1114,69 @@ mod tests {
                     .header("content-type", "application/json")
                     .header("authorization", &auth_val)
                     .body(Body::from(format!(
-                        r#"{{"customer_id":{cid},"order_no":"ORD-100","total_amount":2500.0}}"#
+                        r#"{{"customer_id":{cid},"order_number":"ORD-100","order_notes":"Test order note","total_amount":2500.0}}"#
                     )))
                     .unwrap(),
             )
             .await
             .unwrap();
         assert_eq!(ord.status(), StatusCode::CREATED);
+        let ord_json: serde_json::Value =
+            serde_json::from_slice(&ord.into_body().collect().await.unwrap().to_bytes()).unwrap();
+        assert_eq!(ord_json["data"]["order_number"], "ORD-100");
+        assert_eq!(ord_json["data"]["order_notes"], "Test order note");
+
+        let orders = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri("/api/v1/orders")
+                    .header("authorization", &auth_val)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(orders.status(), StatusCode::OK);
+        let orders_json: serde_json::Value =
+            serde_json::from_slice(&orders.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        assert_eq!(orders_json["data"][0]["order_number"], "ORD-100");
+
+        let next_order = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri("/api/v1/orders/next-number")
+                    .header("authorization", &auth_val)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let next_order_json: serde_json::Value =
+            serde_json::from_slice(&next_order.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        assert_eq!(next_order_json["data"]["order_number"], "ORD-0002");
+
+        let aliased_order = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/orders")
+                    .header("content-type", "application/json")
+                    .header("authorization", &auth_val)
+                    .body(Body::from(format!(
+                        r#"{{"customer_id":{cid},"order_no":"ORD-101","notes":"Legacy alias"}}"#
+                    )))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(aliased_order.status(), StatusCode::CREATED);
 
         let est = app
             .clone()
