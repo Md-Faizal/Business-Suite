@@ -116,9 +116,10 @@
     const selectedVariantByProductId = new Map();
 
     try {
-      const res = await fetch(`/api/billing/public/customer-items/${encodeURIComponent(token)}`);
+      const res = await fetch(`/api/v1/public/ledger/${encodeURIComponent(token)}/items`);
       if (!res.ok) throw new Error('Could not load catalog');
-      const data = await res.json();
+      const raw = await res.json();
+      const data = raw?.data || raw || {};
       const pastItems = data.items || [];
       const catalog = data.catalog || [];
 
@@ -526,7 +527,7 @@
             };
 
             const csrfToken = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/)?.[1] || '';
-            const orderRes = await fetch('/api/billing/public/kiosk-order', {
+            const orderRes = await fetch('/api/v1/public/orders', {
               method: 'POST',
               headers: { 
                 'Content-Type': 'application/json',

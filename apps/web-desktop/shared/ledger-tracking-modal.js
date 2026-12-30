@@ -153,14 +153,11 @@
     // Fetch tracking data
     try {
       const apiUrl = `/api/v1/contacts/${encodeURIComponent(identifier)}/tracking`;
-      let res = await fetch(apiUrl, { credentials: 'same-origin' });
-      if (!res.ok) {
-        // Fallback to billing ledger route
-        res = await fetch(`/api/billing/ledger/${encodeURIComponent(identifier)}/tracking`, { credentials: 'same-origin' });
-      }
+      const res = await fetch(apiUrl, { credentials: 'same-origin' });
       
       if (!res.ok) throw new Error('Could not retrieve tracking details');
-      const data = await res.json();
+      const rawJson = await res.json();
+      const data = rawJson?.data || rawJson || {};
       const summary = data.summary || {};
       const freshness = data.freshness || {};
       const sources = data.sources || {};

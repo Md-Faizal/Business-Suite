@@ -84,6 +84,10 @@ pub fn invoices_router() -> Router<AppState> {
         .route("/ledger/recalculate", axum::routing::post(recalculate_ledger))
         .route("/customers/outstanding", get(outstanding_customers))
         .route("/creditnotes", get(list_credit_notes).post(create_credit_note))
+        .route(
+            "/creditnotes/:id",
+            axum::routing::put(update_payment).delete(delete_payment),
+        )
         .route("/:id/item-count", get(invoice_item_count))
         .route("/:id/status", axum::routing::put(update_invoice_status))
         .route("/:id", get(get_invoice).put(update_invoice).delete(delete_invoice))
@@ -104,10 +108,23 @@ pub fn billing_ledger_router() -> Router<AppState> {
         .route("/ledger/customers", get(ledger_customers))
         .route("/ledger/export-pdf", get(export_ledger_pdf))
         .route("/ledger/recalculate", axum::routing::post(recalculate_ledger))
-        .route("/payment-links", get(list_payment_links))
+        .route("/payment-links", get(list_payment_links).post(create_payment_link))
+        .route(
+            "/payment-links/:id",
+            axum::routing::put(update_payment_link).delete(delete_payment_link),
+        )
+        .route(
+            "/payment-links/:id/settle",
+            axum::routing::post(settle_payment_link),
+        )
+        .route("/preference", axum::routing::post(save_customer_preference))
         .route(
             "/preference/:customer/:product",
             get(get_customer_preference),
+        )
+        .route(
+            "/customer-items/:customer",
+            get(get_customer_billed_items),
         )
 }
 
@@ -197,10 +214,235 @@ async fn list_payment_links() -> Response {
     (StatusCode::OK, Json(ApiEnvelope::ok(json!([])))).into_response()
 }
 
-async fn get_customer_preference() -> Response {
+async fn get_customer_preference(
+    State(state): State<AppState>,
+    Path((customer, product)): Path<(String, String)>,
+) -> Response {
+    let pref = state.db.lock().ok().and_then(|conn| {
+        conn.query_row(
+            "SELECT preference_json FROM customer_product_preferences
+             WHERE LOWER(customer_name) = LOWER(?1) AND LOWER(product_name) = LOWER(?2)",
+            rusqlite::params![customer.trim(), product.trim()],
+            |r| r.get::<_, String>(0),
+        )
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+    });
     (
         StatusCode::OK,
-        Json(json!({ "ok": true, "success": true, "status": "success", "data": null })),
+        Json(json!({ "ok": true, "success": true, "status": "success", "data": pref })),
+    )
+        .into_response()
+}
+
+async fn save_customer_preference(
+    State(state): State<AppState>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let customer = payload
+        .get("customer_name")
+        .or_else(|| payload.get("customerName"))
+        .or_else(|| payload.get("customer"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    let product = payload
+        .get("product_name")
+        .or_else(|| payload.get("productName"))
+        .or_else(|| payload.get("product"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    if customer.is_empty() || product.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": DomainError::validation("customer_name and product_name are required") })),
+        )
+            .into_response();
+    }
+    let pref_json = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string());
+    if let Ok(conn) = state.db.lock() {
+        let _ = conn.execute(
+            "INSERT INTO customer_product_preferences (customer_name, product_name, preference_json, updated_at)
+             VALUES (?1, ?2, ?3, CURRENT_TIMESTAMP)
+             ON CONFLICT(customer_name, product_name) DO UPDATE SET
+               preference_json = excluded.preference_json,
+               updated_at = CURRENT_TIMESTAMP",
+            rusqlite::params![customer, product, pref_json],
+        );
+    }
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(payload)),
+    )
+        .into_response()
+}
+
+async fn get_customer_billed_items(
+    State(state): State<AppState>,
+    Path(customer): Path<String>,
+) -> Response {
+    let trimmed = customer.trim();
+    let contacts = state.db.list_contacts().unwrap_or_default();
+    let contact = contacts.into_iter().find(|c| {
+        c.name.eq_ignore_ascii_case(trimmed) || trimmed.parse::<i64>().ok() == Some(c.id)
+    });
+    let Some(c) = contact else {
+        return (StatusCode::OK, Json(ApiEnvelope::ok(json!([])))).into_response();
+    };
+    let invoices = state.db.list_invoices().unwrap_or_default();
+    let mut items_out: Vec<serde_json::Value> = Vec::new();
+    for inv in invoices.into_iter().filter(|i| i.customer_id == c.id) {
+        let inv_items = state.db.list_invoice_items(inv.id).unwrap_or_default();
+        for mut it in inv_items {
+            if let Some(obj) = it.as_object_mut() {
+                obj.insert("invoice_id".to_string(), json!(inv.id));
+                obj.insert("invoice_no".to_string(), json!(inv.invoice_no));
+                obj.insert("invoice_date".to_string(), json!(inv.invoice_date));
+            }
+            items_out.push(it);
+        }
+    }
+    (StatusCode::OK, Json(ApiEnvelope::ok(items_out))).into_response()
+}
+
+async fn create_payment_link(
+    State(state): State<AppState>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let customer_id = payload
+        .get("customer_id")
+        .or_else(|| payload.get("customerId"))
+        .and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| s.parse::<i64>().ok())))
+        .unwrap_or(0);
+    let amount = payload
+        .get("amount")
+        .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse::<f64>().ok())))
+        .unwrap_or(0.0);
+    let description = payload
+        .get("description")
+        .and_then(|v| v.as_str())
+        .unwrap_or("Payment Request")
+        .to_string();
+    let link_code = payload
+        .get("link_code")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|| {
+            let ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            format!("PL{:X}", ms & 0xFFFF_FFFF)
+        });
+    if customer_id <= 0 || amount <= 0.0 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": DomainError::validation("Valid customer_id and amount > 0 are required") })),
+        )
+            .into_response();
+    }
+    let Ok(conn) = state.db.lock() else {
+        return db_error(DomainError::validation("Database lock error"));
+    };
+    match conn.execute(
+        "INSERT INTO payment_links (link_code, customer_id, amount, description, status)
+         VALUES (?1, ?2, ?3, ?4, 'ACTIVE')",
+        rusqlite::params![link_code, customer_id, amount, description],
+    ) {
+        Ok(_) => {
+            let id = conn.last_insert_rowid();
+            (
+                StatusCode::CREATED,
+                Json(ApiEnvelope::ok(json!({
+                    "id": id,
+                    "link_code": link_code,
+                    "customer_id": customer_id,
+                    "amount": amount,
+                    "description": description,
+                    "status": "ACTIVE",
+                }))),
+            )
+                .into_response()
+        }
+        Err(e) => db_error(DomainError::validation(e.to_string())),
+    }
+}
+
+async fn update_payment_link(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let Ok(conn) = state.db.lock() else {
+        return db_error(DomainError::validation("Database lock error"));
+    };
+    if let Some(status) = payload.get("status").and_then(|v| v.as_str()) {
+        let _ = conn.execute(
+            "UPDATE payment_links SET status = ?1 WHERE id = ?2",
+            rusqlite::params![status, id],
+        );
+    }
+    if let Some(amt) = payload
+        .get("amount")
+        .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse::<f64>().ok())))
+    {
+        let _ = conn.execute(
+            "UPDATE payment_links SET amount = ?1 WHERE id = ?2",
+            rusqlite::params![amt, id],
+        );
+    }
+    if let Some(desc) = payload.get("description").and_then(|v| v.as_str()) {
+        let _ = conn.execute(
+            "UPDATE payment_links SET description = ?1 WHERE id = ?2",
+            rusqlite::params![desc, id],
+        );
+    }
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({ "id": id, "updated": true }))),
+    )
+        .into_response()
+}
+
+async fn delete_payment_link(State(state): State<AppState>, Path(id): Path<i64>) -> Response {
+    let Ok(conn) = state.db.lock() else {
+        return db_error(DomainError::validation("Database lock error"));
+    };
+    let deleted = conn
+        .execute("DELETE FROM payment_links WHERE id = ?1", rusqlite::params![id])
+        .unwrap_or(0);
+    if deleted == 0 {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Payment link") })),
+        )
+            .into_response();
+    }
+    (StatusCode::OK, Json(json!({ "ok": true, "deleted_id": id }))).into_response()
+}
+
+async fn settle_payment_link(State(state): State<AppState>, Path(id): Path<i64>) -> Response {
+    let Ok(conn) = state.db.lock() else {
+        return db_error(DomainError::validation("Database lock error"));
+    };
+    let updated = conn
+        .execute(
+            "UPDATE payment_links SET status = 'SETTLED', settled_at = CURRENT_TIMESTAMP WHERE id = ?1",
+            rusqlite::params![id],
+        )
+        .unwrap_or(0);
+    if updated == 0 {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Payment link") })),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({ "id": id, "status": "SETTLED" }))),
     )
         .into_response()
 }

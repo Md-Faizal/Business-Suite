@@ -28,10 +28,73 @@ pub fn categories_router() -> Router<AppState> {
 pub fn products_router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_products).post(create_product))
+        .route("/update-mrp", axum::routing::post(update_product_mrp))
         .route(
             "/:id",
             get(get_product).put(update_product).delete(delete_product),
         )
+}
+
+async fn update_product_mrp(
+    State(state): State<AppState>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let product_name = payload
+        .get("product_name")
+        .or_else(|| payload.get("productName"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    let batch_no = payload
+        .get("batch_no")
+        .or_else(|| payload.get("batchNo"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string());
+    let new_mrp = payload
+        .get("mrp")
+        .or_else(|| payload.get("new_mrp"))
+        .or_else(|| payload.get("newMrp"))
+        .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse::<f64>().ok())));
+    let Some(mrp) = new_mrp else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": DomainError::validation("Valid mrp is required") })),
+        )
+            .into_response();
+    };
+    let Ok(conn) = state.db.lock() else {
+        return db_error(DomainError::validation("Database lock error"));
+    };
+    let updated_batches = if let Some(bn) = batch_no.as_deref().filter(|s| !s.is_empty()) {
+        conn.execute(
+            "UPDATE batches SET mrp = ?1 WHERE LOWER(batch_no) = LOWER(?2)",
+            rusqlite::params![mrp, bn],
+        )
+        .unwrap_or(0)
+    } else if !product_name.is_empty() {
+        conn.execute(
+            "UPDATE batches SET mrp = ?1
+             WHERE variant_id IN (
+               SELECT v.id FROM variants v
+               JOIN products p ON p.id = v.product_id
+               WHERE LOWER(p.name) = LOWER(?2)
+             )",
+            rusqlite::params![mrp, product_name],
+        )
+        .unwrap_or(0)
+    } else {
+        0
+    };
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({
+            "updated_batches": updated_batches,
+            "mrp": mrp,
+            "product_name": product_name,
+            "batch_no": batch_no,
+        }))),
+    )
+        .into_response()
 }
 
 async fn list_categories(State(state): State<AppState>) -> Response {

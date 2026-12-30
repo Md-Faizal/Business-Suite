@@ -99,11 +99,110 @@ pub async fn openapi_json() -> Json<Value> {
             },
             "/invoices/{id}": {
                 "get": { "summary": "Get invoice by ID", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "put": { "summary": "Update invoice (partial-safe)", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
                 "delete": { "summary": "Delete invoice", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/invoices/{id}/status": {
+                "put": { "summary": "Update invoice status", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/invoices/{id}/item-count": {
+                "get": { "summary": "Get invoice line item count", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/invoices/summary": {
+                "get": { "summary": "Invoice aggregate summary", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/invoices/creditnotes": {
+                "get": { "summary": "List credit notes", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "post": { "summary": "Create credit note", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/invoices/creditnotes/{id}": {
+                "put": { "summary": "Update credit note (partial-safe)", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "delete": { "summary": "Delete credit note", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
             },
             "/payments": {
                 "get": { "summary": "List payments & credit notes", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
                 "post": { "summary": "Record payment or credit note", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/payments/summary": {
+                "get": { "summary": "Payment & credit note aggregate summary", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/payments/{id}": {
+                "get": { "summary": "Get payment or credit note by ID", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "put": { "summary": "Update payment or credit note (partial-safe)", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "delete": { "summary": "Delete payment or credit note", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/orders/{id}": {
+                "get": { "summary": "Get sales order by ID", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "put": { "summary": "Update sales order (partial-safe)", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "delete": { "summary": "Delete sales order", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/orders/resolve-invoice-qr": {
+                "post": { "summary": "Resolve invoice from scanned QR payload", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/orders/rolling-list": {
+                "get": { "summary": "List rolling order list", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "post": { "summary": "Add item to customer rolling order list", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/orders/rolling-list/{item_id}": {
+                "get": { "summary": "List rolling order items for a customer", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "patch": { "summary": "Update rolling order item", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "delete": { "summary": "Delete rolling order item", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/orders/rolling-list/{item_id}/notes": {
+                "post": { "summary": "Append note to rolling order item", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/orders/manifest": {
+                "post": { "summary": "Create or append plant dispatch manifest", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/orders/manifests/{id}": {
+                "get": { "summary": "Get order manifest by ID", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "put": { "summary": "Update order manifest", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "delete": { "summary": "Delete order manifest", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/orders/public/manifest/{token}": {
+                "get": { "summary": "Public plant fulfillment manifest lookup", "tags": ["public"] }
+            },
+            "/orders/public/manifest/{token}/submit": {
+                "post": { "summary": "Submit plant fulfillment update", "tags": ["public"] }
+            },
+            "/billing/ledger/customers": {
+                "get": { "summary": "List customer ledgers with totals and nested bills/payments", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/billing/preference": {
+                "post": { "summary": "Save customer-product pricing/discount preference", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/billing/preference/{customer}/{product}": {
+                "get": { "summary": "Get customer-product pricing/discount preference", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/billing/customer-items/{customer}": {
+                "get": { "summary": "Get previously billed line items for customer", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/billing/payment-links": {
+                "get": { "summary": "List payment links", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "post": { "summary": "Create payment link", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/billing/payment-links/{id}": {
+                "put": { "summary": "Update payment link", "tags": ["billing"], "security": [{ "bearerAuth": [] }] },
+                "delete": { "summary": "Delete payment link", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/billing/payment-links/{id}/settle": {
+                "post": { "summary": "Settle payment link", "tags": ["billing"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/documents/invoice/preview-pdf": { "post": { "summary": "Render invoice PDF preview (string/int ID safe)", "tags": ["documents"] } },
+            "/documents/invoice/pdf": { "get": { "summary": "Render invoice PDF by query params", "tags": ["documents"] } },
+            "/documents/estimate/preview-pdf": { "post": { "summary": "Render estimate PDF preview", "tags": ["documents"] } },
+            "/documents/payment/preview-pdf": { "post": { "summary": "Render payment or credit note PDF preview", "tags": ["documents"] } },
+            "/documents/payment/pdf": { "get": { "summary": "Render payment or credit note PDF by query params", "tags": ["documents"] } },
+            "/documents/opening-balance/preview-pdf": { "post": { "summary": "Render opening balance PDF preview", "tags": ["documents"] } },
+            "/documents/opening-balance/pdf": { "get": { "summary": "Render opening balance PDF by query params", "tags": ["documents"] } },
+            "/contacts/{id}/tracking": {
+                "get": { "summary": "Persisted customer ledger read-receipt tracking logs & summary", "tags": ["crm"], "security": [{ "bearerAuth": [] }] }
+            },
+            "/public/ledger/events": {
+                "post": { "summary": "Persist public ledger view/activity event", "tags": ["public"] }
+            },
+            "/products/update-mrp": {
+                "post": { "summary": "Update product batch MRP", "tags": ["catalog"], "security": [{ "bearerAuth": [] }] }
             },
             "/analytics/summary": {
                 "get": { "summary": "Cross-domain executive KPI summary", "tags": ["analytics"], "security": [{ "bearerAuth": [] }] }

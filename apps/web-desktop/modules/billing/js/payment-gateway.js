@@ -229,7 +229,7 @@
   if (printReceiptBtn) {
     printReceiptBtn.addEventListener('click', () => {
       if (code) {
-        window.open(`/api/billing/public/pay/${encodeURIComponent(code)}/receipt.pdf`, '_blank');
+        window.open(`/api/v1/public/payments/${encodeURIComponent(code)}/receipt.pdf`, '_blank');
       } else {
         window.print();
       }
@@ -404,14 +404,15 @@
     }
 
     try {
-      const res = await fetch(`/api/billing/public/pay/${encodeURIComponent(code)}`);
+      const res = await fetch(`/api/v1/public/payments/${encodeURIComponent(code)}`);
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        showError('Order Not Found', errJson.error || 'This payment link has reached its threshold or does not exist.');
+        showError('Order Not Found', errJson.error?.message || errJson.error || 'This payment link has reached its threshold or does not exist.');
         return;
       }
 
-      const data = await res.json();
+      const raw = await res.json();
+      const data = raw?.data || raw;
       if (data.is_expired) {
         showError('Order Expired', 'This payment order has reached its expiration threshold.');
         return;
@@ -479,7 +480,7 @@
       }
 
       try {
-        const res = await fetch(`/api/billing/public/pay/${encodeURIComponent(code)}/confirm`, {
+        const res = await fetch(`/api/v1/public/payments/${encodeURIComponent(code)}/confirm`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

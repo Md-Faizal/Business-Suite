@@ -101,7 +101,7 @@ test('importOrderIntoEstimate correctly imports order items into estimate produc
   // Mock global.fetch for preference lookup
   const originalFetch = global.fetch;
   global.fetch = async (url) => {
-    if (url.includes('/api/billing/preference')) {
+    if (url.includes('/api/v1/billing/preference')) {
       return {
         ok: true,
         json: async () => ({

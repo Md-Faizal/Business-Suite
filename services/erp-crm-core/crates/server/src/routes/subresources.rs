@@ -132,9 +132,40 @@ pub fn router() -> Router<AppState> {
         )
         .route("/orders", get(list_orders).post(create_order))
         .route("/orders/next-number", get(next_order_number))
-        .route("/orders/rolling-list", get(order_rolling_list))
+        .route(
+            "/orders/resolve-invoice-qr",
+            axum::routing::post(resolve_invoice_qr),
+        )
+        .route(
+            "/orders/rolling-list",
+            get(order_rolling_list).post(add_rolling_list_item),
+        )
         .route("/orders/rolling-list/counts", get(order_rolling_counts))
+        .route(
+            "/orders/rolling-list/:item_id/notes",
+            axum::routing::post(add_rolling_list_note),
+        )
+        .route(
+            "/orders/rolling-list/:item_id",
+            get(list_customer_rolling_list)
+                .patch(update_rolling_list_item)
+                .delete(delete_rolling_list_item),
+        )
+        .route(
+            "/orders/manifest",
+            axum::routing::post(create_or_append_manifest),
+        )
         .route("/orders/manifests", get(list_order_manifests))
+        .route(
+            "/orders/manifests/:id",
+            get(get_order_manifest)
+                .put(update_order_manifest)
+                .delete(delete_order_manifest),
+        )
+        .route(
+            "/orders/:id",
+            get(get_order).put(update_order).delete(delete_order),
+        )
         .route("/estimates", get(list_estimates).post(create_estimate))
         .route("/manufacturing/bmr", get(list_bmr).post(create_bmr))
         .route(
@@ -499,4 +530,424 @@ async fn create_deadline(State(s): State<AppState>, Json(input): Json<DeadlineIn
         Ok(v) => (StatusCode::CREATED, Json(ApiEnvelope::ok(v))).into_response(),
         Err(e) => db_err(e),
     }
+}
+
+async fn get_order(State(s): State<AppState>, Path(id): Path<i64>) -> Response {
+    match s.db.list_orders() {
+        Ok(list) => match list
+            .into_iter()
+            .find(|o| o.get("id").and_then(|v| v.as_i64()) == Some(id))
+        {
+            Some(order) => (StatusCode::OK, Json(ApiEnvelope::ok(order))).into_response(),
+            None => (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "ok": false, "error": DomainError::not_found("Order") })),
+            )
+                .into_response(),
+        },
+        Err(e) => db_err(e),
+    }
+}
+
+async fn update_order(
+    State(s): State<AppState>,
+    Path(id): Path<i64>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let found = {
+        let Ok(conn) = s.db.lock() else {
+            return db_err(DomainError::validation("Database lock error"));
+        };
+        let exists: i64 = conn
+            .query_row(
+                "SELECT COUNT(1) FROM orders WHERE id = ?1",
+                rusqlite::params![id],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        if exists == 0 {
+            false
+        } else {
+            if let Some(status) = payload.get("status").and_then(|v| v.as_str()) {
+                let _ = conn.execute(
+                    "UPDATE orders SET status = ?1 WHERE id = ?2",
+                    rusqlite::params![status, id],
+                );
+            }
+            if let Some(total) = payload
+                .get("total_amount")
+                .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|st| st.parse::<f64>().ok())))
+            {
+                let _ = conn.execute(
+                    "UPDATE orders SET total_amount = ?1 WHERE id = ?2",
+                    rusqlite::params![total, id],
+                );
+            }
+            if let Some(notes) = payload
+                .get("order_notes")
+                .or_else(|| payload.get("notes"))
+                .and_then(|v| v.as_str())
+            {
+                let _ = conn.execute(
+                    "UPDATE orders SET order_notes = ?1 WHERE id = ?2",
+                    rusqlite::params![notes, id],
+                );
+            }
+            true
+        }
+    };
+    if !found {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Order") })),
+        )
+            .into_response();
+    }
+    get_order(State(s), Path(id)).await
+}
+
+async fn delete_order(State(s): State<AppState>, Path(id): Path<i64>) -> Response {
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let deleted = conn
+        .execute("DELETE FROM orders WHERE id = ?1", rusqlite::params![id])
+        .unwrap_or(0);
+    if deleted == 0 {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Order") })),
+        )
+            .into_response();
+    }
+    (StatusCode::OK, Json(json!({ "ok": true, "deleted_id": id }))).into_response()
+}
+
+async fn resolve_invoice_qr(
+    State(s): State<AppState>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let raw = payload
+        .get("qr")
+        .or_else(|| payload.get("value"))
+        .or_else(|| payload.get("code"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    if raw.is_empty() {
+        return bad_req("QR payload is required");
+    }
+    let invoices = s.db.list_invoices().unwrap_or_default();
+    let matched = invoices.into_iter().find(|inv| {
+        inv.invoice_no.eq_ignore_ascii_case(raw)
+            || raw.contains(&inv.invoice_no)
+            || raw.parse::<i64>().ok() == Some(inv.id)
+    });
+    match matched {
+        Some(inv) => (StatusCode::OK, Json(ApiEnvelope::ok(inv))).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Invoice") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn list_customer_rolling_list(
+    State(s): State<AppState>,
+    Path(customer_id): Path<i64>,
+) -> Response {
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let mut items = Vec::new();
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT id, customer_id, product_id, product_name, pack_size, qty, status, notes_json, created_at, updated_at
+         FROM customer_rolling_list
+         WHERE customer_id = ?1 AND COALESCE(status, 'ACTIVE') != 'DELETED'
+         ORDER BY id DESC",
+    ) {
+        if let Ok(rows) = stmt.query_map(rusqlite::params![customer_id], |r| {
+            let notes_raw: Option<String> = r.get(7)?;
+            let notes: serde_json::Value = notes_raw
+                .as_deref()
+                .and_then(|j| serde_json::from_str(j).ok())
+                .unwrap_or_else(|| json!([]));
+            Ok(json!({
+                "id": r.get::<_, i64>(0)?,
+                "customer_id": r.get::<_, i64>(1)?,
+                "product_id": r.get::<_, Option<i64>>(2)?,
+                "product_name": r.get::<_, String>(3)?,
+                "pack_size": r.get::<_, Option<String>>(4)?,
+                "qty": r.get::<_, f64>(5)?,
+                "status": r.get::<_, String>(6)?,
+                "notes": notes,
+                "created_at": r.get::<_, String>(8)?,
+                "updated_at": r.get::<_, String>(9)?,
+            }))
+        }) {
+            items = rows.flatten().collect();
+        }
+    }
+    (StatusCode::OK, Json(ApiEnvelope::ok(items))).into_response()
+}
+
+async fn add_rolling_list_item(
+    State(s): State<AppState>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let customer_id = payload
+        .get("customer_id")
+        .or_else(|| payload.get("customerId"))
+        .and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|st| st.parse::<i64>().ok())))
+        .unwrap_or(0);
+    let product_id = payload
+        .get("product_id")
+        .and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|st| st.parse::<i64>().ok())));
+    let product_name = payload
+        .get("product_name")
+        .or_else(|| payload.get("name"))
+        .and_then(|v| v.as_str())
+        .map(|st| st.trim().to_string())
+        .unwrap_or_default();
+    let pack_size = payload.get("pack_size").and_then(|v| v.as_str()).map(|st| st.to_string());
+    let qty = payload
+        .get("qty")
+        .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|st| st.parse::<f64>().ok())))
+        .unwrap_or(1.0);
+    if customer_id <= 0 || product_name.is_empty() {
+        return bad_req("customer_id and product_name are required");
+    }
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    match conn.execute(
+        "INSERT INTO customer_rolling_list (customer_id, product_id, product_name, pack_size, qty, status, notes_json)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'ACTIVE', '[]')",
+        rusqlite::params![customer_id, product_id, product_name, pack_size, qty],
+    ) {
+        Ok(_) => {
+            let id = conn.last_insert_rowid();
+            (
+                StatusCode::CREATED,
+                Json(ApiEnvelope::ok(json!({
+                    "id": id,
+                    "customer_id": customer_id,
+                    "product_id": product_id,
+                    "product_name": product_name,
+                    "pack_size": pack_size,
+                    "qty": qty,
+                    "status": "ACTIVE",
+                    "notes": [],
+                }))),
+            )
+                .into_response()
+        }
+        Err(e) => db_err(DomainError::validation(e.to_string())),
+    }
+}
+
+async fn update_rolling_list_item(
+    State(s): State<AppState>,
+    Path(item_id): Path<i64>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    if let Some(status) = payload.get("status").and_then(|v| v.as_str()) {
+        let _ = conn.execute(
+            "UPDATE customer_rolling_list SET status = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2",
+            rusqlite::params![status, item_id],
+        );
+    }
+    if let Some(qty) = payload
+        .get("qty")
+        .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|st| st.parse::<f64>().ok())))
+    {
+        let _ = conn.execute(
+            "UPDATE customer_rolling_list SET qty = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2",
+            rusqlite::params![qty, item_id],
+        );
+    }
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({ "id": item_id, "updated": true }))),
+    )
+        .into_response()
+}
+
+async fn delete_rolling_list_item(
+    State(s): State<AppState>,
+    Path(item_id): Path<i64>,
+) -> Response {
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let _ = conn.execute(
+        "DELETE FROM customer_rolling_list WHERE id = ?1",
+        rusqlite::params![item_id],
+    );
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "deleted_id": item_id })),
+    )
+        .into_response()
+}
+
+async fn add_rolling_list_note(
+    State(s): State<AppState>,
+    Path(item_id): Path<i64>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let existing_raw: String = conn
+        .query_row(
+            "SELECT COALESCE(notes_json, '[]') FROM customer_rolling_list WHERE id = ?1",
+            rusqlite::params![item_id],
+            |r| r.get(0),
+        )
+        .unwrap_or_else(|_| "[]".to_string());
+    let mut notes: Vec<serde_json::Value> =
+        serde_json::from_str(&existing_raw).unwrap_or_default();
+    notes.push(payload);
+    let new_raw = serde_json::to_string(&notes).unwrap_or_else(|_| "[]".to_string());
+    let _ = conn.execute(
+        "UPDATE customer_rolling_list SET notes_json = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2",
+        rusqlite::params![new_raw, item_id],
+    );
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({ "id": item_id, "notes": notes }))),
+    )
+        .into_response()
+}
+
+async fn create_or_append_manifest(
+    State(s): State<AppState>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let title = payload
+        .get("title")
+        .and_then(|v| v.as_str())
+        .unwrap_or("Plant Dispatch Manifest")
+        .to_string();
+    let order_ids_json = serde_json::to_string(
+        payload.get("order_ids").unwrap_or(&json!([])),
+    )
+    .unwrap_or_else(|_| "[]".to_string());
+    let share_token = payload
+        .get("share_token")
+        .and_then(|v| v.as_str())
+        .filter(|st| !st.trim().is_empty())
+        .map(|st| st.trim().to_string())
+        .unwrap_or_else(|| {
+            let ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            format!("MF{:X}", ms & 0xFFFF_FFFF)
+        });
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    match conn.execute(
+        "INSERT INTO order_manifests (share_token, title, status, order_ids_json)
+         VALUES (?1, ?2, 'active', ?3)",
+        rusqlite::params![share_token, title, order_ids_json],
+    ) {
+        Ok(_) => {
+            let id = conn.last_insert_rowid();
+            (
+                StatusCode::CREATED,
+                Json(ApiEnvelope::ok(json!({
+                    "id": id,
+                    "share_token": share_token,
+                    "title": title,
+                    "status": "active",
+                }))),
+            )
+                .into_response()
+        }
+        Err(e) => db_err(DomainError::validation(e.to_string())),
+    }
+}
+
+async fn get_order_manifest(State(s): State<AppState>, Path(id): Path<i64>) -> Response {
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let row: Result<(i64, String, Option<String>, String, Option<String>, Option<String>, String), rusqlite::Error> = conn.query_row(
+        "SELECT id, share_token, title, COALESCE(status, 'active'), order_ids_json, submission_json, created_at
+         FROM order_manifests WHERE id = ?1",
+        rusqlite::params![id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
+    );
+    match row {
+        Ok((id, share_token, title, status, order_ids_json, submission_json, created_at)) => {
+            (
+                StatusCode::OK,
+                Json(ApiEnvelope::ok(json!({
+                    "id": id,
+                    "share_token": share_token,
+                    "title": title,
+                    "status": status,
+                    "order_ids": order_ids_json.as_deref().and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()).unwrap_or_else(|| json!([])),
+                    "submission": submission_json.as_deref().and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()).unwrap_or(serde_json::Value::Null),
+                    "created_at": created_at,
+                }))),
+            )
+                .into_response()
+        }
+        Err(rusqlite::Error::QueryReturnedNoRows) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Order manifest") })),
+        )
+            .into_response(),
+        Err(e) => db_err(DomainError::validation(e.to_string())),
+    }
+}
+
+async fn update_order_manifest(
+    State(s): State<AppState>,
+    Path(id): Path<i64>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    {
+        let Ok(conn) = s.db.lock() else {
+            return db_err(DomainError::validation("Database lock error"));
+        };
+        if let Some(status) = payload.get("status").and_then(|v| v.as_str()) {
+            let _ = conn.execute(
+                "UPDATE order_manifests SET status = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2",
+                rusqlite::params![status, id],
+            );
+        }
+        if let Some(title) = payload.get("title").and_then(|v| v.as_str()) {
+            let _ = conn.execute(
+                "UPDATE order_manifests SET title = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2",
+                rusqlite::params![title, id],
+            );
+        }
+    }
+    get_order_manifest(State(s), Path(id)).await
+}
+
+async fn delete_order_manifest(State(s): State<AppState>, Path(id): Path<i64>) -> Response {
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let deleted = conn
+        .execute("DELETE FROM order_manifests WHERE id = ?1", rusqlite::params![id])
+        .unwrap_or(0);
+    if deleted == 0 {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Order manifest") })),
+        )
+            .into_response();
+    }
+    (StatusCode::OK, Json(json!({ "ok": true, "deleted_id": id }))).into_response()
 }

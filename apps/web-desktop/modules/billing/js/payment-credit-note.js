@@ -1919,7 +1919,7 @@ class PaymentCreditNote {
                 <button type="button" class="pl-action-btn" title="Copy Payment Link" onclick="window.currentPaymentManager?.copyLink('${shortUrl}')">📋</button>
                 <button type="button" class="pl-action-btn wa" title="Share via WhatsApp" onclick="window.currentPaymentManager?.shareWhatsApp('${encodeURIComponent(link.customer_name)}', '${link.customer_phone || ''}', ${link.claimed_amount || link.amount}, '${shortUrl}')">💬</button>
                 ${isClaimed ? `<button type="button" class="pl-review-btn" onclick="window.currentPaymentManager?.openReviewModal(${link.id})">🔍 Review &amp; Settle</button>` : `<a href="${shortUrl}" target="_blank" class="pl-action-btn" title="Open Link">↗</a>`}
-                ${(isClaimed || isSettled) ? `<a href="/api/billing/public/pay/${link.link_code}/receipt.pdf" target="_blank" class="pl-action-btn" title="View Acknowledgment PDF">📄</a>` : ''}
+                ${(isClaimed || isSettled) ? `<a href="/api/v1/public/payments/${link.link_code}/receipt.pdf" target="_blank" class="pl-action-btn" title="View Acknowledgment PDF">📄</a>` : ''}
                 <button type="button" class="pl-action-btn del" title="Delete Payment Link" onclick="window.currentPaymentManager?.deleteLink(${link.id}, '${encodeURIComponent(link.customer_name)}')">🗑️</button>
               </div>
             </td>

@@ -3178,6 +3178,67 @@ pub(super) fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             reference_no TEXT,
             payment_date DATE,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS ledger_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            contact_id INTEGER,
+            token TEXT,
+            event_type TEXT NOT NULL DEFAULT 'view',
+            source TEXT,
+            metadata_json TEXT,
+            ip_address TEXT,
+            user_agent TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS customer_product_preferences (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_name TEXT NOT NULL,
+            product_name TEXT NOT NULL,
+            preference_json TEXT NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(customer_name, product_name)
+        );
+
+        CREATE TABLE IF NOT EXISTS payment_links (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            link_code TEXT NOT NULL UNIQUE,
+            customer_id INTEGER NOT NULL,
+            amount REAL NOT NULL DEFAULT 0,
+            description TEXT,
+            status TEXT DEFAULT 'ACTIVE',
+            claimed_utr TEXT,
+            payer_name TEXT,
+            claimed_amount REAL,
+            claimed_notes TEXT,
+            claimed_at DATETIME,
+            settled_at DATETIME,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS customer_rolling_list (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL,
+            product_id INTEGER,
+            product_name TEXT NOT NULL,
+            pack_size TEXT,
+            qty REAL DEFAULT 1,
+            status TEXT DEFAULT 'ACTIVE',
+            notes_json TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS order_manifests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            share_token TEXT NOT NULL UNIQUE,
+            title TEXT,
+            status TEXT DEFAULT 'active',
+            order_ids_json TEXT,
+            submission_json TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );",
     )?;
 

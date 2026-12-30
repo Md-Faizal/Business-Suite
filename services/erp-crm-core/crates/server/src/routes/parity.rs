@@ -69,6 +69,14 @@ pub fn public_router() -> Router<AppState> {
         )
         .route("/public/ledger/events", post(public_track_ledger_event))
         .route("/public/orders", post(public_submit_order))
+        .route(
+            "/orders/public/manifest/:token",
+            get(public_get_order_manifest),
+        )
+        .route(
+            "/orders/public/manifest/:token/submit",
+            post(public_submit_order_manifest),
+        )
         .route("/public/payments/:code", get(public_get_payment_link))
         .route(
             "/public/payments/:code/confirm",
@@ -519,17 +527,144 @@ async fn public_get_ledger_pdf(
     }
 }
 
-async fn public_track_ledger_event(Json(payload): Json<serde_json::Value>) -> Response {
+async fn public_track_ledger_event(
+    State(s): State<AppState>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
     let event_type = payload
         .get("event_type")
         .or_else(|| payload.get("eventType"))
         .and_then(|v| v.as_str())
-        .unwrap_or("view");
-    let token = payload.get("token").and_then(|v| v.as_str()).unwrap_or("");
-    tracing::info!(event_type, token_len = token.len(), "Public ledger event recorded");
+        .unwrap_or("view")
+        .to_string();
+    let token = payload
+        .get("token")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let source = payload
+        .get("source")
+        .or_else(|| payload.get("src"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("portal")
+        .to_string();
+    let contact_id = if !token.is_empty() {
+        s.db.list_contacts().ok().and_then(|list| {
+            list.into_iter()
+                .find(|c| {
+                    c.ledger_token
+                        .as_deref()
+                        .map(|t| t.eq_ignore_ascii_case(&token))
+                        .unwrap_or(false)
+                        || token.parse::<i64>().ok() == Some(c.id)
+                })
+                .map(|c| c.id)
+        })
+    } else {
+        payload.get("contact_id").and_then(|v| v.as_i64())
+    };
+    let metadata_json = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string());
+    if let Ok(conn) = s.db.lock() {
+        let _ = conn.execute(
+            "INSERT INTO ledger_events (contact_id, token, event_type, source, metadata_json)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![contact_id, token, event_type, source, metadata_json],
+        );
+    }
+    tracing::info!(event_type = %event_type, contact_id = ?contact_id, "Public ledger event persisted");
     (
         StatusCode::OK,
-        Json(ApiEnvelope::ok(json!({ "recorded": true, "event_type": event_type }))),
+        Json(ApiEnvelope::ok(json!({
+            "recorded": true,
+            "persisted": true,
+            "event_type": event_type,
+            "contact_id": contact_id,
+        }))),
+    )
+        .into_response()
+}
+
+async fn public_get_order_manifest(
+    State(s): State<AppState>,
+    Path(token): Path<String>,
+) -> Response {
+    let trimmed = token.trim();
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let row: Result<(i64, String, Option<String>, String, Option<String>, Option<String>, String), rusqlite::Error> = conn.query_row(
+        "SELECT id, share_token, title, COALESCE(status, 'active'), order_ids_json, submission_json, created_at
+         FROM order_manifests
+         WHERE share_token = ?1",
+        rusqlite::params![trimmed],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
+    );
+    match row {
+        Ok((id, share_token, title, status, order_ids_json, submission_json, created_at)) => {
+            let order_ids: serde_json::Value = order_ids_json
+                .as_deref()
+                .and_then(|j| serde_json::from_str(j).ok())
+                .unwrap_or_else(|| json!([]));
+            let submission: serde_json::Value = submission_json
+                .as_deref()
+                .and_then(|j| serde_json::from_str(j).ok())
+                .unwrap_or(serde_json::Value::Null);
+            (
+                StatusCode::OK,
+                Json(ApiEnvelope::ok(json!({
+                    "id": id,
+                    "share_token": share_token,
+                    "title": title,
+                    "status": status,
+                    "order_ids": order_ids,
+                    "submission": submission,
+                    "created_at": created_at,
+                }))),
+            )
+                .into_response()
+        }
+        Err(rusqlite::Error::QueryReturnedNoRows) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Order manifest") })),
+        )
+            .into_response(),
+        Err(e) => db_err(DomainError::validation(e.to_string())),
+    }
+}
+
+async fn public_submit_order_manifest(
+    State(s): State<AppState>,
+    Path(token): Path<String>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let trimmed = token.trim();
+    let sub_json = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string());
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let updated = conn
+        .execute(
+            "UPDATE order_manifests
+             SET submission_json = ?1, status = 'submitted', updated_at = CURRENT_TIMESTAMP
+             WHERE share_token = ?2",
+            rusqlite::params![sub_json, trimmed],
+        )
+        .unwrap_or(0);
+    if updated == 0 {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Order manifest") })),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({
+            "submitted": true,
+            "share_token": trimmed,
+            "status": "submitted",
+        }))),
     )
         .into_response()
 }

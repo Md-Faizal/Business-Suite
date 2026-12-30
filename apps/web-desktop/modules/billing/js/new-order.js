@@ -3864,7 +3864,7 @@ class OrdersView {
   // ===== STAGE 3: DELIVERY & BILL =====
   async getCustomerInvoices(customerId) {
       try {
-        const res = await fetch(`/api/billing?customer_id=${encodeURIComponent(customerId)}`);
+        const res = await fetch(`/api/v1/invoices?customer_id=${encodeURIComponent(customerId)}`);
         if (!res.ok) throw new Error(`Unable to load customer invoices (${res.status}).`);
         const data = await res.json();
         if (!Array.isArray(data?.data)) throw new Error('The customer invoice list returned an invalid response.');
@@ -4752,7 +4752,7 @@ class OrdersView {
 
   async getCustomerBillItems(customerName) {
       try {
-        const resp = await fetch(`/api/billing/customer-bill-items/${encodeURIComponent(customerName)}`);
+        const resp = await fetch(`/api/v1/billing/customer-items/${encodeURIComponent(customerName)}`);
         if (!resp.ok) return [];
         const payload = await resp.json();
         return payload.data || [];
