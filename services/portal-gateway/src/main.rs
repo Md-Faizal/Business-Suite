@@ -54,11 +54,22 @@ fn client_ip(headers: &HeaderMap) -> String {
 
 fn build_response(payload: CachedPayload, stale: bool) -> Response {
     let status = StatusCode::from_u16(payload.status).unwrap_or(StatusCode::OK);
+    let is_pdf = payload
+        .content_type
+        .to_ascii_lowercase()
+        .contains("application/pdf");
     let mut res = Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, payload.content_type)
         .body(Body::from(payload.body))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+
+    if is_pdf {
+        res.headers_mut().insert(
+            header::CONTENT_DISPOSITION,
+            HeaderValue::from_static("inline"),
+        );
+    }
 
     if stale {
         res.headers_mut()

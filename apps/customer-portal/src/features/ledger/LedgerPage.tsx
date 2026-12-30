@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDown,
   ArrowUp,
@@ -48,6 +49,68 @@ interface PdfModalState {
   loading: boolean;
   error: string | null;
 }
+
+const FrostedPdfThumbnail: React.FC<{
+  pdfUrl: string;
+  title: string;
+  label: string;
+  accent: 'indigo' | 'emerald';
+  onClick: () => void;
+}> = ({ pdfUrl, title, label, accent, onClick }) => {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let created: string | null = null;
+    fetch(pdfUrl)
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (!active || !blob) return;
+        const pdfBlob =
+          blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+        created = URL.createObjectURL(pdfBlob);
+        setBlobUrl(created);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [pdfUrl]);
+
+  const hoverBorder = accent === 'emerald' ? 'hover:border-emerald-400' : 'hover:border-indigo-400';
+  const iconColor = accent === 'emerald' ? 'text-emerald-500' : 'text-indigo-500';
+  const barColor = accent === 'emerald' ? 'bg-emerald-500/60' : 'bg-indigo-500/60';
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`group relative flex h-28 w-44 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white/60 shadow-xs transition ${hoverBorder} dark:border-white/15 dark:bg-white/5`}
+    >
+      {blobUrl ? (
+        <iframe
+          src={`${blobUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+          title={title}
+          tabIndex={-1}
+          className="pointer-events-none absolute -top-2 -left-2 h-[220%] w-[220%] origin-top-left scale-[0.48] border-0 opacity-85 blur-[1.5px]"
+        />
+      ) : (
+        <div className="pointer-events-none absolute inset-3 space-y-1.5 blur-[2px] opacity-55">
+          <div className={`h-2 w-14 rounded ${barColor}`} />
+          <div className="h-1.5 w-full rounded bg-slate-300 dark:bg-white/20" />
+          <div className="h-1.5 w-5/6 rounded bg-slate-300 dark:bg-white/20" />
+          <div className="h-1.5 w-3/4 rounded bg-slate-300 dark:bg-white/20" />
+        </div>
+      )}
+      <div className="pointer-events-none absolute inset-0 bg-white/30 backdrop-blur-[2px] transition group-hover:bg-white/15 group-hover:backdrop-blur-[1px] dark:bg-slate-950/35" />
+      <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-900 shadow-sm dark:bg-slate-900/95 dark:text-white">
+        <ExternalLink className={`h-3 w-3 ${iconColor}`} />
+        <span>{label}</span>
+      </div>
+    </button>
+  );
+};
 
 function formatDaysAgo(raw?: string | null): string {
   const ms = parseDateMs(raw);
@@ -1290,8 +1353,11 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                                     <div className="font-medium">{Array.isArray(row.items) ? row.items.length : 0} lines</div>
                                   </div>
                                 </div>
-                                <button
-                                  type="button"
+                                <FrostedPdfThumbnail
+                                  pdfUrl={pdfUrl}
+                                  title={`Preview ${row.invoice_no}`}
+                                  label="View PDF"
+                                  accent="indigo"
                                   onClick={() =>
                                     openPdfInModal(
                                       `Invoice ${row.invoice_no}`,
@@ -1299,20 +1365,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                                       `Invoice_${row.invoice_no}.pdf`
                                     )
                                   }
-                                  className="group relative flex h-28 w-44 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white/60 shadow-xs transition hover:border-indigo-400 dark:border-white/15 dark:bg-white/5"
-                                >
-                                  <iframe
-                                    src={`${pdfUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
-                                    title={`Preview ${row.invoice_no}`}
-                                    tabIndex={-1}
-                                    className="pointer-events-none absolute -top-2 -left-2 h-[220%] w-[220%] origin-top-left scale-[0.48] border-0 opacity-80 blur-[1.5px]"
-                                  />
-                                  <div className="pointer-events-none absolute inset-0 bg-white/30 backdrop-blur-[2px] transition group-hover:bg-white/15 group-hover:backdrop-blur-[1px] dark:bg-slate-950/35" />
-                                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-900 shadow-sm dark:bg-slate-900/95 dark:text-white">
-                                    <ExternalLink className="h-3 w-3 text-indigo-500" />
-                                    <span>View PDF</span>
-                                  </div>
-                                </button>
+                                />
                               </div>
                               {/* Related Payments & Orders */}
                               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1530,8 +1583,11 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                                     <div className="font-medium">{row.notes || row.reason || 'Recorded payment receipt'}</div>
                                   </div>
                                 </div>
-                                <button
-                                  type="button"
+                                <FrostedPdfThumbnail
+                                  pdfUrl={pdfUrl}
+                                  title={`Preview ${ref}`}
+                                  label="View Receipt"
+                                  accent="emerald"
                                   onClick={() =>
                                     openPdfInModal(
                                       `${methodLabel} — ${ref}`,
@@ -1539,20 +1595,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                                       `Receipt_${ref}.pdf`
                                     )
                                   }
-                                  className="group relative flex h-28 w-44 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white/60 shadow-xs transition hover:border-emerald-400 dark:border-white/15 dark:bg-white/5"
-                                >
-                                  <iframe
-                                    src={`${pdfUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
-                                    title={`Preview ${ref}`}
-                                    tabIndex={-1}
-                                    className="pointer-events-none absolute -top-2 -left-2 h-[220%] w-[220%] origin-top-left scale-[0.48] border-0 opacity-80 blur-[1.5px]"
-                                  />
-                                  <div className="pointer-events-none absolute inset-0 bg-white/30 backdrop-blur-[2px] transition group-hover:bg-white/15 group-hover:backdrop-blur-[1px] dark:bg-slate-950/35" />
-                                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-900 shadow-sm dark:bg-slate-900/95 dark:text-white">
-                                    <ExternalLink className="h-3 w-3 text-emerald-500" />
-                                    <span>View Receipt</span>
-                                  </div>
-                                </button>
+                                />
                               </div>
                               {/* Related Invoices */}
                               <div className="mt-4 rounded-xl border border-slate-200/70 bg-white/70 p-3 dark:border-white/10 dark:bg-white/[0.03]">
@@ -1720,10 +1763,10 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
         </div>
       </section>
 
-      {/* Order Details Modal */}
-      {orderModal && (
+      {/* Order Details Modal (portaled to body so transform parents don't trap fixed/z-index) */}
+      {orderModal && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           onClick={() => setOrderModal(null)}
         >
           <div
@@ -1819,12 +1862,13 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
-      {/* macOS-style In-Page Blob PDF Viewer Modal */}
-      {pdfModal && (
+      {/* macOS-style In-Page Blob PDF Viewer Modal (portaled to body above FloatingDock) */}
+      {pdfModal && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           onClick={closePdfModal}
         >
           <div
@@ -1872,7 +1916,8 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
