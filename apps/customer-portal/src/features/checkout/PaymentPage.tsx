@@ -426,7 +426,9 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
                     ['Beneficiary', bank.account_holder],
                     ['Account Number', bank.account_number],
                     ['IFSC Code', bank.ifsc],
+                    ['Account Type', bank.account_type],
                     ['Bank & Branch', bank.branch],
+                    ...(bank.show_mmid !== 'false' && bank.mmid ? [['MMID', bank.mmid]] : []),
                     ['UPI VPA', bank.upi_id],
                   ].map(([label, val]) => (
                     <div

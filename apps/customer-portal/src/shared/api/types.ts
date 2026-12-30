@@ -66,6 +66,8 @@ export interface BankDetails {
   ifsc?: string;
   branch?: string;
   account_type?: string;
+  mmid?: string;
+  show_mmid?: string;
 }
 
 export interface LedgerResponse {

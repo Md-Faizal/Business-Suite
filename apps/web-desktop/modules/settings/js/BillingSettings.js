@@ -680,12 +680,29 @@ export class BillingSettingsComponent {
         try {
             const res = await fetch('/api/v1/settings');
             if (res.ok) {
-                this.settings = await res.json();
-            } else {
-                const res2 = await fetch('/api/billing/settings/app-settings');
-                if (res2.ok) {
-                    this.settings = await res2.json();
+                const payload = await res.json();
+                const map = {};
+                if (Array.isArray(payload?.data)) {
+                    for (const row of payload.data) {
+                        if (row && row.setting_key) {
+                            map[row.setting_key] = row.setting_value ?? '';
+                        }
+                    }
+                } else if (Array.isArray(payload)) {
+                    for (const row of payload) {
+                        if (row && row.setting_key) {
+                            map[row.setting_key] = row.setting_value ?? '';
+                        }
+                    }
+                } else if (payload && typeof payload.data === 'object' && payload.data !== null) {
+                    Object.assign(map, payload.data);
+                } else if (payload && typeof payload === 'object') {
+                    Object.assign(map, payload);
+                    delete map.ok;
+                    delete map.error;
+                    delete map.data;
                 }
+                this.settings = map;
             }
         } catch (err) {
             console.error('[BillingSettings] Error loading settings:', err);
@@ -1014,17 +1031,17 @@ export class BillingSettingsComponent {
         if (testLedgerBtn) {
             testLedgerBtn.addEventListener('click', async () => {
                 try {
-                    const res = await fetch('/api/billing/ledger/customers');
+                    const res = await fetch('/api/v1/billing/ledger/customers');
                     const json = await res.json();
                     const customers = Array.isArray(json) ? json : (json.data || []);
                     const testCust = customers[0];
                     const token = testCust && (testCust.ledger_token || testCust.ledgerToken || testCust.token);
                     if (token) {
-                        window.open(`/ledger/${token}`, '_blank');
+                        window.open(`https://uca.faizal.uk/l/${encodeURIComponent(token)}`, '_blank');
                         return;
                     }
                 } catch (_) { }
-                window.open('/customer-ledger.html?id=2', '_blank');
+                window.open('https://uca.faizal.uk/', '_blank');
             });
         }
 

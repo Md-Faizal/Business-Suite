@@ -348,12 +348,18 @@ async fn public_get_ledger(State(s): State<AppState>, Path(token): Path<String>)
         .collect();
 
     let bank = json!({
-        "account_holder": settings_map.get("bank_account_holder").or_else(|| settings_map.get("company_legal_name")).cloned().unwrap_or_default(),
+        "company_name": settings_map.get("company_name").or_else(|| settings_map.get("company_legal_name")).cloned().unwrap_or_default(),
+        "account_holder": settings_map.get("bank_account_holder").or_else(|| settings_map.get("company_name")).or_else(|| settings_map.get("company_legal_name")).cloned().unwrap_or_default(),
         "account_number": settings_map.get("bank_account_number").cloned().unwrap_or_default(),
         "ifsc": settings_map.get("bank_ifsc").cloned().unwrap_or_default(),
-        "account_type": settings_map.get("bank_account_type").cloned().unwrap_or_else(|| "Current Account".to_string()),
+        "account_type": settings_map.get("bank_account_type").cloned().unwrap_or_default(),
         "branch": settings_map.get("bank_branch").cloned().unwrap_or_default(),
-        "upi_id": settings_map.get("bank_upi_id").or_else(|| settings_map.get("upi_id")).cloned().unwrap_or_default(),
+        "upi_id": settings_map.get("payment_upi_id")
+            .filter(|v| !v.trim().is_empty())
+            .or_else(|| settings_map.get("bank_upi_id").filter(|v| !v.trim().is_empty()))
+            .or_else(|| settings_map.get("upi_id").filter(|v| !v.trim().is_empty()))
+            .cloned()
+            .unwrap_or_default(),
         "mmid": settings_map.get("bank_mmid").cloned().unwrap_or_default(),
         "show_mmid": settings_map.get("bank_show_mmid").cloned().unwrap_or_else(|| "true".to_string()),
     });
@@ -829,7 +835,9 @@ async fn public_get_payment_link(
         .map(|row| (row.setting_key, row.setting_value))
         .collect();
     let company_name = settings_map
-        .get("company_legal_name")
+        .get("company_name")
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| settings_map.get("company_legal_name").filter(|v| !v.trim().is_empty()))
         .cloned()
         .unwrap_or_else(|| "Utkal Chemical Aushadhalaya".to_string());
     let bank_details = json!({
@@ -838,8 +846,15 @@ async fn public_get_payment_link(
         "account_number": settings_map.get("bank_account_number").cloned().unwrap_or_default(),
         "ifsc": settings_map.get("bank_ifsc").cloned().unwrap_or_default(),
         "branch": settings_map.get("bank_branch").cloned().unwrap_or_default(),
-        "upi_id": settings_map.get("bank_upi_id").or_else(|| settings_map.get("upi_id")).cloned().unwrap_or_default(),
-        "account_type": settings_map.get("bank_account_type").cloned().unwrap_or_else(|| "Current Account".to_string()),
+        "upi_id": settings_map.get("payment_upi_id")
+            .filter(|v| !v.trim().is_empty())
+            .or_else(|| settings_map.get("bank_upi_id").filter(|v| !v.trim().is_empty()))
+            .or_else(|| settings_map.get("upi_id").filter(|v| !v.trim().is_empty()))
+            .cloned()
+            .unwrap_or_default(),
+        "account_type": settings_map.get("bank_account_type").cloned().unwrap_or_default(),
+        "mmid": settings_map.get("bank_mmid").cloned().unwrap_or_default(),
+        "show_mmid": settings_map.get("bank_show_mmid").cloned().unwrap_or_else(|| "true".to_string()),
     });
 
     let Ok(conn) = s.db.lock() else {
