@@ -1567,26 +1567,102 @@ impl Database {
 
     pub fn list_orders(&self) -> Result<Vec<serde_json::Value>, DomainError> {
         let conn = self.lock()?;
-        let mut stmt = conn
-            .prepare(
-                "SELECT id, customer_id, order_number, COALESCE(status, 'PENDING'), COALESCE(total_amount, 0), order_notes
-                 FROM orders ORDER BY id DESC",
-            )
-            .map_err(db_err)?;
-        let rows = stmt
+        let cols: std::collections::HashSet<String> = {
+            let mut stmt = conn.prepare("PRAGMA table_info(orders)").map_err(db_err)?;
+            let names = stmt
+                .query_map([], |r| r.get::<_, String>(1))
+                .map_err(db_err)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(db_err)?;
+            names.into_iter().collect()
+        };
+
+        let col_or_null = |name: &str| {
+            if cols.contains(name) {
+                name.to_string()
+            } else {
+                "NULL".to_string()
+            }
+        };
+
+        let sql = format!(
+            "SELECT id, customer_id, order_number, COALESCE(status, 'PENDING'), COALESCE(total_amount, 0), order_notes,
+                    {}, {}, {}, {}, {}
+             FROM orders ORDER BY id DESC",
+            col_or_null("created_at"),
+            col_or_null("order_date"),
+            col_or_null("current_stage"),
+            col_or_null("delivery_date"),
+            col_or_null("bill_reference"),
+        );
+
+        let mut stmt = conn.prepare(&sql).map_err(db_err)?;
+        let mut rows = stmt
             .query_map([], |r| {
+                let id: i64 = r.get(0)?;
+                let created_at: Option<String> = r.get(6)?;
+                let order_date: Option<String> = r.get(7)?;
+                let current_stage: Option<String> = r.get(8)?;
+                let delivery_date: Option<String> = r.get(9)?;
+                let bill_reference: Option<String> = r.get(10)?;
+                let order_date_val = order_date.or_else(|| created_at.clone());
                 Ok(serde_json::json!({
-                    "id": r.get::<_, i64>(0)?,
+                    "id": id,
                     "customer_id": r.get::<_, i64>(1)?,
                     "order_number": r.get::<_, String>(2)?,
                     "status": r.get::<_, String>(3)?,
                     "total_amount": r.get::<_, f64>(4)?,
                     "order_notes": r.get::<_, Option<String>>(5)?,
+                    "created_at": created_at,
+                    "order_date": order_date_val,
+                    "current_stage": current_stage,
+                    "delivery_date": delivery_date,
+                    "bill_reference": bill_reference,
+                    "items": [],
                 }))
             })
             .map_err(db_err)?
             .collect::<Result<Vec<_>, _>>()
             .map_err(db_err)?;
+
+        let has_order_items: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='order_items'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+
+        if has_order_items > 0 {
+            let mut items_by_order: std::collections::HashMap<i64, Vec<serde_json::Value>> =
+                std::collections::HashMap::new();
+            if let Ok(mut istmt) = conn.prepare(
+                "SELECT order_id, quantity, COALESCE(received_quantity, 0), COALESCE(unit_price, 0) FROM order_items",
+            ) {
+                if let Ok(iter) = istmt.query_map([], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        serde_json::json!({
+                            "quantity": r.get::<_, i64>(1)?,
+                            "received_quantity": r.get::<_, i64>(2)?,
+                            "unit_price": r.get::<_, f64>(3)?,
+                        }),
+                    ))
+                }) {
+                    for pair in iter.flatten() {
+                        items_by_order.entry(pair.0).or_default().push(pair.1);
+                    }
+                }
+            }
+            for order in &mut rows {
+                if let Some(id) = order.get("id").and_then(|v| v.as_i64()) {
+                    if let Some(items) = items_by_order.remove(&id) {
+                        order["items"] = serde_json::Value::Array(items);
+                    }
+                }
+            }
+        }
+
         Ok(rows)
     }
 
