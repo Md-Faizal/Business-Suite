@@ -1015,15 +1015,14 @@ fn draw_uca_seal_logo(canvas: &mut PdfCanvas, cx: f64, cy: f64, outer_r: f64, dr
     }
 }
 
-fn draw_brutalist_box(canvas: &mut PdfCanvas, x: f64, y: f64, w: f64, h: f64, shadow: f64) {
-    if shadow > 0.1 {
-        canvas.set_fill_color(PdfColor::BLACK);
-        canvas.rect(x + shadow, y - shadow, w, h, false, true);
-    }
+fn draw_brutalist_box(canvas: &mut PdfCanvas, x: f64, y: f64, w: f64, h: f64, _shadow: f64) {
+    // Ink-safe Customer Portal card: crisp white fill, hairline slate border, thin indigo top accent
     canvas.set_fill_color(PdfColor::WHITE);
-    canvas.set_stroke_color(PdfColor::BLACK);
-    canvas.set_line_width(1.35);
+    canvas.set_stroke_color(PdfColor::hex(COL_RULE_LIGHT));
+    canvas.set_line_width(0.8);
     canvas.rect(x, y, w, h, true, true);
+    canvas.set_fill_color(PdfColor::hex(COL_PRIMARY));
+    canvas.rect(x, y + h - 2.0, w, 2.0, false, true);
 }
 
 fn draw_masthead(
@@ -1070,13 +1069,14 @@ fn draw_masthead(
     // Official Vector UCA Seal Logo cleanly on top-right
     draw_uca_seal_logo(&mut ctx.canvas, right_x - 21.0, PAGE_H - 52.0, 17.0, true);
 
-    // Double Black Rule below Masthead (matches reference y=83.2 / 85.2pt from top)
+    // Crisp indigo + slate accent rule below Masthead (matches Customer Portal web theme)
     let rule_y = PAGE_H - 83.2;
-    ctx.canvas.set_stroke_color(PdfColor::BLACK);
-    ctx.canvas.set_line_width(1.2);
+    ctx.canvas.set_stroke_color(PdfColor::hex(COL_PRIMARY));
+    ctx.canvas.set_line_width(1.6);
     ctx.canvas.line(MARGIN_X, rule_y, right_x, rule_y);
+    ctx.canvas.set_stroke_color(PdfColor::hex(COL_RULE_LIGHT));
     ctx.canvas.set_line_width(0.6);
-    ctx.canvas.line(MARGIN_X, rule_y - 2.0, right_x, rule_y - 2.0);
+    ctx.canvas.line(MARGIN_X, rule_y - 2.2, right_x, rule_y - 2.2);
 
     // Clean 2-Line Info Bar (zero truncation for Customer, Statement Period, or Date)
     let date_txt = format!("DATE: {}", sanitize_ascii(&req.generated_at));
@@ -1098,8 +1098,8 @@ fn draw_masthead(
     ctx.canvas.draw_string(PdfFont::HelveticaBold, 7.4, MARGIN_X, info_y, &period_txt);
 
     let bot_y = info_y - 8.5;
-    ctx.canvas.set_stroke_color(PdfColor::BLACK);
-    ctx.canvas.set_line_width(1.0);
+    ctx.canvas.set_stroke_color(PdfColor::hex(COL_RULE));
+    ctx.canvas.set_line_width(0.75);
     ctx.canvas.line(MARGIN_X, bot_y, right_x, bot_y);
 
     ctx.cur_y = bot_y - 14.0;
@@ -1151,8 +1151,8 @@ fn draw_portal_metric_cards(ctx: &mut RenderContext, cards: &[PortalCardData]) {
                 let bx = x + card_w - pad - bw;
                 let by = top_y - 11.0 - bh;
                 ctx.canvas.set_fill_color(PdfColor::hex(b_bg));
-                ctx.canvas.set_stroke_color(PdfColor::BLACK);
-                ctx.canvas.set_line_width(0.8);
+                ctx.canvas.set_stroke_color(PdfColor::hex(COL_RULE));
+                ctx.canvas.set_line_width(0.6);
                 ctx.canvas.rect(bx, by, bw, bh, true, true);
                 ctx.canvas.set_fill_color(PdfColor::hex(b_fg));
                 if b_lines.len() > 1 {
@@ -1164,8 +1164,8 @@ fn draw_portal_metric_cards(ctx: &mut RenderContext, cards: &[PortalCardData]) {
             }
 
             let rule_offset = if title_lines.len() > 1 { 34.0 } else { 27.0 };
-            ctx.canvas.set_stroke_color(PdfColor::BLACK);
-            ctx.canvas.set_line_width(1.25);
+            ctx.canvas.set_stroke_color(PdfColor::hex(COL_RULE_LIGHT));
+            ctx.canvas.set_line_width(0.75);
             ctx.canvas.line(x + pad, top_y - rule_offset, x + card_w - pad, top_y - rule_offset);
 
             let mut cur_ry;
