@@ -1781,20 +1781,90 @@ impl Database {
 
     pub fn list_estimates(&self) -> Result<Vec<serde_json::Value>, DomainError> {
         let conn = self.lock()?;
-        let mut stmt = conn
-            .prepare(
-                "SELECT id, customer_id, estimate_no, COALESCE(grand_total, 0), notes
-                 FROM estimates ORDER BY id DESC",
-            )
-            .map_err(db_err)?;
+        let cols: std::collections::HashSet<String> = {
+            let mut stmt = conn.prepare("PRAGMA table_info(estimates)").map_err(db_err)?;
+            let names = stmt
+                .query_map([], |r| r.get::<_, String>(1))
+                .map_err(db_err)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(db_err)?;
+            names.into_iter().collect()
+        };
+
+        let col = |name: &str| {
+            if cols.contains(name) {
+                format!("e.{name}")
+            } else {
+                "NULL".to_string()
+            }
+        };
+
+        let sql = format!(
+            "SELECT e.id, e.customer_id, e.estimate_no, COALESCE(e.grand_total, 0),
+                    {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, c.name
+             FROM estimates e
+             LEFT JOIN contacts c ON c.id = e.customer_id
+             ORDER BY e.id DESC",
+            col("notes"),
+            col("party_name"),
+            col("estimate_date"),
+            col("valid_until"),
+            col("subject"),
+            col("products_json"),
+            col("terms_json"),
+            col("total_amount"),
+            col("total_discount"),
+            col("total_sgst"),
+            col("total_cgst"),
+            col("round_off"),
+            col("created_at"),
+        );
+
+        let mut stmt = conn.prepare(&sql).map_err(db_err)?;
         let rows = stmt
             .query_map([], |r| {
+                let notes: Option<String> = r.get(4)?;
+                let party_name: Option<String> = r.get(5)?;
+                let estimate_date: Option<String> = r.get(6)?;
+                let valid_until: Option<String> = r.get(7)?;
+                let subject: Option<String> = r.get(8)?;
+                let products_json: Option<String> = r.get(9)?;
+                let terms_json: Option<String> = r.get(10)?;
+                let total_amount: Option<f64> = r.get(11)?;
+                let total_discount: Option<f64> = r.get(12)?;
+                let total_sgst: Option<f64> = r.get(13)?;
+                let total_cgst: Option<f64> = r.get(14)?;
+                let round_off: Option<f64> = r.get(15)?;
+                let created_at: Option<String> = r.get(16)?;
+                let contact_name: Option<String> = r.get(17)?;
+                let resolved_party = party_name.or(contact_name);
+                let products = products_json
+                    .as_deref()
+                    .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok())
+                    .unwrap_or_else(|| serde_json::json!([]));
+                let terms = terms_json
+                    .as_deref()
+                    .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok())
+                    .unwrap_or_else(|| serde_json::json!([]));
                 Ok(serde_json::json!({
                     "id": r.get::<_, i64>(0)?,
-                    "customer_id": r.get::<_, i64>(1)?,
+                    "customer_id": r.get::<_, Option<i64>>(1)?,
                     "estimate_no": r.get::<_, String>(2)?,
                     "grand_total": r.get::<_, f64>(3)?,
-                    "notes": r.get::<_, Option<String>>(4)?,
+                    "notes": notes,
+                    "party_name": resolved_party,
+                    "customer_name": resolved_party,
+                    "estimate_date": estimate_date,
+                    "valid_until": valid_until,
+                    "subject": subject,
+                    "products": products,
+                    "terms": terms,
+                    "total_amount": total_amount.unwrap_or(0.0),
+                    "total_discount": total_discount.unwrap_or(0.0),
+                    "total_sgst": total_sgst.unwrap_or(0.0),
+                    "total_cgst": total_cgst.unwrap_or(0.0),
+                    "round_off": round_off.unwrap_or(0.0),
+                    "created_at": created_at,
                 }))
             })
             .map_err(db_err)?
@@ -3323,5 +3393,43 @@ mod tests {
             migrated,
             ("ORD-LEGACY".to_string(), "Kept note".to_string())
         );
+    }
+
+    #[test]
+    fn list_estimates_supports_legacy_nodejs_schema_without_notes_column() {
+        let db = Database::open(":memory:").unwrap();
+        {
+            let conn = db.lock().unwrap();
+            conn.execute_batch(
+                "DROP TABLE estimates;
+                 CREATE TABLE estimates (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   estimate_no TEXT NOT NULL UNIQUE,
+                   customer_id INTEGER,
+                   party_name TEXT NOT NULL,
+                   estimate_date DATE,
+                   valid_until DATE,
+                   subject TEXT,
+                   products_json TEXT NOT NULL,
+                   terms_json TEXT NOT NULL DEFAULT '[]',
+                   total_amount REAL DEFAULT 0,
+                   total_discount REAL DEFAULT 0,
+                   total_sgst REAL DEFAULT 0,
+                   total_cgst REAL DEFAULT 0,
+                   round_off REAL DEFAULT 0,
+                   grand_total REAL DEFAULT 0
+                 );
+                 INSERT INTO estimates (estimate_no, customer_id, party_name, subject, products_json, grand_total)
+                 VALUES ('EST-LEGACY-1', NULL, 'Dacca Pharma', 'Quote', '[{\"name\":\"Item\"}]', 1234.5);",
+            )
+            .unwrap();
+        }
+
+        let estimates = db.list_estimates().unwrap();
+        assert_eq!(estimates.len(), 1);
+        assert_eq!(estimates[0]["estimate_no"], "EST-LEGACY-1");
+        assert_eq!(estimates[0]["party_name"], "Dacca Pharma");
+        assert_eq!(estimates[0]["grand_total"], 1234.5);
+        assert_eq!(estimates[0]["products"][0]["name"], "Item");
     }
 }

@@ -395,8 +395,33 @@ async fn order_rolling_list(State(s): State<AppState>) -> Response {
         .into_response()
 }
 
-async fn list_order_manifests() -> Response {
-    (StatusCode::OK, Json(ApiEnvelope::ok(json!([])))).into_response()
+async fn list_order_manifests(State(s): State<AppState>) -> Response {
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let mut rows_out: Vec<serde_json::Value> = Vec::new();
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT id, share_token, title, COALESCE(status, 'active'), order_ids_json, submission_json, created_at
+         FROM order_manifests
+         ORDER BY id DESC",
+    ) {
+        if let Ok(rows) = stmt.query_map([], |r| {
+            let order_ids_raw: Option<String> = r.get(4)?;
+            let sub_raw: Option<String> = r.get(5)?;
+            Ok(json!({
+                "id": r.get::<_, i64>(0)?,
+                "share_token": r.get::<_, String>(1)?,
+                "title": r.get::<_, Option<String>>(2)?,
+                "status": r.get::<_, String>(3)?,
+                "order_ids": order_ids_raw.as_deref().and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()).unwrap_or_else(|| json!([])),
+                "submission": sub_raw.as_deref().and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok()).unwrap_or(serde_json::Value::Null),
+                "created_at": r.get::<_, Option<String>>(6)?,
+            }))
+        }) {
+            rows_out = rows.flatten().collect();
+        }
+    }
+    (StatusCode::OK, Json(ApiEnvelope::ok(rows_out))).into_response()
 }
 
 async fn order_rolling_counts(State(s): State<AppState>) -> Response {

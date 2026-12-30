@@ -210,8 +210,41 @@ async fn outstanding_customers(State(state): State<AppState>) -> Response {
     (StatusCode::OK, Json(ApiEnvelope::ok(rows))).into_response()
 }
 
-async fn list_payment_links() -> Response {
-    (StatusCode::OK, Json(ApiEnvelope::ok(json!([])))).into_response()
+async fn list_payment_links(State(state): State<AppState>) -> Response {
+    let Ok(conn) = state.db.lock() else {
+        return db_error(DomainError::validation("Database lock error"));
+    };
+    let mut rows_out: Vec<serde_json::Value> = Vec::new();
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT pl.id, pl.link_code, pl.customer_id, COALESCE(c.name, 'Customer'), c.phone,
+                COALESCE(pl.amount, 0), pl.description, COALESCE(pl.status, 'ACTIVE'),
+                pl.claimed_utr, pl.claimed_amount, pl.claimed_notes, pl.payer_name, pl.claimed_at, pl.created_at
+         FROM payment_links pl
+         LEFT JOIN contacts c ON c.id = pl.customer_id
+         ORDER BY pl.id DESC",
+    ) {
+        if let Ok(rows) = stmt.query_map([], |r| {
+            Ok(json!({
+                "id": r.get::<_, i64>(0)?,
+                "link_code": r.get::<_, String>(1)?,
+                "customer_id": r.get::<_, i64>(2)?,
+                "customer_name": r.get::<_, String>(3)?,
+                "customer_phone": r.get::<_, Option<String>>(4)?,
+                "amount": r.get::<_, f64>(5)?,
+                "description": r.get::<_, Option<String>>(6)?,
+                "status": r.get::<_, String>(7)?,
+                "claimed_utr": r.get::<_, Option<String>>(8)?,
+                "claimed_amount": r.get::<_, Option<f64>>(9)?,
+                "claimed_notes": r.get::<_, Option<String>>(10)?,
+                "payer_name": r.get::<_, Option<String>>(11)?,
+                "claimed_at": r.get::<_, Option<String>>(12)?,
+                "created_at": r.get::<_, Option<String>>(13)?,
+            }))
+        }) {
+            rows_out = rows.flatten().collect();
+        }
+    }
+    (StatusCode::OK, Json(ApiEnvelope::ok(rows_out))).into_response()
 }
 
 async fn get_customer_preference(
@@ -397,6 +430,27 @@ async fn update_payment_link(
         let _ = conn.execute(
             "UPDATE payment_links SET description = ?1 WHERE id = ?2",
             rusqlite::params![desc, id],
+        );
+    }
+    if let Some(claimed_amt) = payload
+        .get("claimed_amount")
+        .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse::<f64>().ok())))
+    {
+        let _ = conn.execute(
+            "UPDATE payment_links SET claimed_amount = ?1 WHERE id = ?2",
+            rusqlite::params![claimed_amt, id],
+        );
+    }
+    if let Some(claimed_utr) = payload.get("claimed_utr").and_then(|v| v.as_str()) {
+        let _ = conn.execute(
+            "UPDATE payment_links SET claimed_utr = ?1 WHERE id = ?2",
+            rusqlite::params![claimed_utr, id],
+        );
+    }
+    if let Some(claimed_notes) = payload.get("claimed_notes").and_then(|v| v.as_str()) {
+        let _ = conn.execute(
+            "UPDATE payment_links SET claimed_notes = ?1 WHERE id = ?2",
+            rusqlite::params![claimed_notes, id],
         );
     }
     (
@@ -1170,10 +1224,77 @@ async fn list_payments(State(state): State<AppState>) -> Response {
     }
 }
 
+fn parse_payment_payload(
+    state: &AppState,
+    payload: &serde_json::Value,
+    default_type: &str,
+) -> PaymentInput {
+    let opt_i64 = |key: &str| -> Option<i64> {
+        payload.get(key).and_then(|v| {
+            v.as_i64()
+                .or_else(|| v.as_str().and_then(|s| s.trim().parse::<i64>().ok()))
+        })
+    };
+    let opt_f64 = |key: &str| -> Option<f64> {
+        payload.get(key).and_then(|v| {
+            v.as_f64()
+                .or_else(|| v.as_str().and_then(|s| s.trim().parse::<f64>().ok()))
+        })
+    };
+    let opt_str = |key: &str| -> Option<String> {
+        payload.get(key).and_then(|v| match v {
+            serde_json::Value::String(s) => Some(s.clone()),
+            serde_json::Value::Number(n) => Some(n.to_string()),
+            _ => None,
+        })
+    };
+
+    let mut customer_id = opt_i64("customer_id")
+        .or_else(|| opt_i64("customerId"))
+        .unwrap_or(0);
+    if customer_id <= 0 {
+        if let Some(cname) = opt_str("customer_name").or_else(|| opt_str("customerName")) {
+            let trimmed = cname.trim();
+            if !trimmed.is_empty() {
+                customer_id = state
+                    .db
+                    .list_contacts()
+                    .ok()
+                    .and_then(|list| {
+                        list.into_iter()
+                            .find(|c| c.name.eq_ignore_ascii_case(trimmed))
+                            .map(|c| c.id)
+                    })
+                    .unwrap_or(0);
+            }
+        }
+    }
+
+    let amount = opt_f64("amount").unwrap_or(0.0);
+    let mut credit_amount = opt_f64("credit_amount").unwrap_or(0.0);
+    if default_type == "CREDIT_NOTE" && credit_amount <= 0.0 && amount > 0.0 {
+        credit_amount = amount;
+    }
+
+    PaymentInput {
+        customer_id,
+        payment_type: Some(opt_str("type").unwrap_or_else(|| default_type.to_string())),
+        amount,
+        credit_amount,
+        reason: opt_str("reason"),
+        payment_medium: opt_str("payment_medium").or_else(|| opt_str("payment_method")),
+        reference_number: opt_str("reference_number").or_else(|| opt_str("reference")),
+        payment_date: opt_str("payment_date").or_else(|| opt_str("date")),
+        invoice_id: opt_i64("invoice_id").or_else(|| opt_i64("invoiceId")),
+        notes: opt_str("notes"),
+    }
+}
+
 async fn create_payment(
     State(state): State<AppState>,
-    Json(input): Json<PaymentInput>,
+    Json(payload): Json<serde_json::Value>,
 ) -> Response {
+    let input = parse_payment_payload(&state, &payload, "PAYMENT");
     if let Err(err) = validate_payment(&input) {
         return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": err })))
             .into_response();
@@ -1194,8 +1315,9 @@ async fn create_payment(
 
 async fn create_credit_note(
     State(state): State<AppState>,
-    Json(mut input): Json<PaymentInput>,
+    Json(payload): Json<serde_json::Value>,
 ) -> Response {
+    let mut input = parse_payment_payload(&state, &payload, "CREDIT_NOTE");
     input.payment_type = Some("CREDIT_NOTE".to_string());
     if input.credit_amount <= 0.0 && input.amount > 0.0 {
         input.credit_amount = input.amount;
