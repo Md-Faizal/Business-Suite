@@ -3432,4 +3432,190 @@ mod tests {
         assert_eq!(estimates[0]["grand_total"], 1234.5);
         assert_eq!(estimates[0]["products"][0]["name"], "Item");
     }
+
+    #[test]
+    fn legacy_nodejs_full_billing_schema_and_ledger_invariants() {
+        let db = Database::open(":memory:").unwrap();
+        {
+            let conn = db.lock().unwrap();
+            conn.execute_batch(
+                "DROP TABLE IF EXISTS ledger;
+                 DROP TABLE IF EXISTS payment_links;
+                 DROP TABLE IF EXISTS estimates;
+                 DROP TABLE IF EXISTS orders;
+                 DROP TABLE IF EXISTS invoice_items;
+                 DROP TABLE IF EXISTS payments;
+                 DROP TABLE IF EXISTS invoices;
+                 DROP TABLE IF EXISTS batches;
+                 DROP TABLE IF EXISTS variants;
+                 DROP TABLE IF EXISTS products;
+                 DROP TABLE IF EXISTS categories;
+                 DROP TABLE IF EXISTS contacts;
+
+                 CREATE TABLE contacts (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   name TEXT NOT NULL,
+                   email TEXT, phone TEXT, address TEXT, gstin TEXT,
+                   licence_no TEXT, pan TEXT,
+                   opening_balance REAL DEFAULT 0,
+                   exclude_from_stats INTEGER DEFAULT 0,
+                   disable_duplex_export INTEGER DEFAULT 0,
+                   notes TEXT, transport_preference TEXT, type TEXT DEFAULT 'Customer',
+                   active TEXT DEFAULT 'ACTIVE',
+                   ledger_token TEXT,
+                   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                 );
+                 CREATE TABLE categories (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   name TEXT NOT NULL UNIQUE,
+                   description TEXT
+                 );
+                 CREATE TABLE products (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   name TEXT NOT NULL,
+                   odia_name TEXT,
+                   category_id INTEGER NOT NULL,
+                   classification TEXT,
+                   hsn_code TEXT DEFAULT '30049011',
+                   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                 );
+                 CREATE TABLE variants (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   product_id INTEGER NOT NULL,
+                   pack_size_value TEXT, pack_size_type TEXT
+                 );
+                 CREATE TABLE batches (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   variant_id INTEGER NOT NULL,
+                   batch_no TEXT, mrp REAL DEFAULT 0,
+                   mfg_date DATE, exp_date DATE, units_sold INTEGER DEFAULT 0
+                 );
+                 CREATE TABLE invoices (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   customer_id INTEGER NOT NULL,
+                   invoice_no TEXT NOT NULL UNIQUE,
+                   invoice_date DATE, due_date DATE,
+                   total_amount REAL DEFAULT 0,
+                   total_discount REAL DEFAULT 0,
+                   total_gst REAL DEFAULT 0,
+                   round_off REAL DEFAULT 0,
+                   grand_total REAL DEFAULT 0,
+                   previous_due REAL DEFAULT 0,
+                   notes TEXT,
+                   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                 );
+                 CREATE TABLE invoice_items (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   invoice_id INTEGER NOT NULL,
+                   product_id INTEGER, variant_id INTEGER, batch_id INTEGER,
+                   qty INTEGER NOT NULL, rate REAL NOT NULL,
+                   gst_percent REAL DEFAULT 0, final_amount REAL DEFAULT 0
+                 );
+                 CREATE TABLE payments (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   customer_id INTEGER NOT NULL,
+                   type TEXT NOT NULL,
+                   amount REAL, credit_amount REAL,
+                   reason TEXT, payment_medium TEXT, reference_number TEXT,
+                   payment_date DATE, invoice_id INTEGER, notes TEXT,
+                   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                 );
+                 CREATE TABLE orders (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   order_number TEXT UNIQUE NOT NULL,
+                   customer_id INTEGER NOT NULL,
+                   current_stage TEXT DEFAULT 'stage1',
+                   order_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+                   order_notes TEXT, qc_date DATETIME, delivery_date DATETIME,
+                   bill_reference TEXT, lr_no TEXT, lr_date DATE, transport TEXT,
+                   cases INTEGER DEFAULT 1, total_amount REAL DEFAULT 0,
+                   status TEXT DEFAULT 'pending',
+                   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                 );
+                 CREATE TABLE estimates (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   estimate_no TEXT NOT NULL UNIQUE,
+                   customer_id INTEGER, party_name TEXT NOT NULL,
+                   estimate_date DATE, valid_until DATE, subject TEXT,
+                   products_json TEXT NOT NULL, terms_json TEXT NOT NULL DEFAULT '[]',
+                   total_amount REAL DEFAULT 0, total_discount REAL DEFAULT 0,
+                   total_sgst REAL DEFAULT 0, total_cgst REAL DEFAULT 0,
+                   round_off REAL DEFAULT 0, grand_total REAL DEFAULT 0,
+                   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                 );
+                 CREATE TABLE ledger (
+                   id INTEGER PRIMARY KEY AUTOINCREMENT,
+                   customer_id INTEGER NOT NULL,
+                   current_due REAL DEFAULT 0,
+                   total_debit REAL DEFAULT 0,
+                   total_credit REAL DEFAULT 0,
+                   current_status TEXT DEFAULT 'PENDING',
+                   total_bills INTEGER DEFAULT 0,
+                   total_payments INTEGER DEFAULT 0,
+                   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                 );
+
+                 INSERT INTO contacts (id, name, opening_balance, exclude_from_stats, ledger_token)
+                 VALUES (1, 'Alpha Pharma', 1000.0, 0, 'TOK1'),
+                        (2, 'Beta Store', 0.0, 0, 'TOK2');
+                 INSERT INTO categories (id, name) VALUES (1, 'Ayurveda');
+                 INSERT INTO products (id, name, category_id) VALUES (10, 'Chyawanprash', 1);
+                 INSERT INTO variants (id, product_id, pack_size_value, pack_size_type) VALUES (100, 10, '500', 'g');
+                 INSERT INTO batches (id, variant_id, batch_no, mrp) VALUES (1000, 100, 'B001', 250.0);
+                 INSERT INTO invoices (id, customer_id, invoice_no, invoice_date, total_amount, total_discount, total_gst, round_off, grand_total)
+                 VALUES (1, 1, 'INV-1', '2026-12-01', 5000.0, 200.0, 240.0, 0.0, 5040.0),
+                        (2, 2, 'INV-2', '2026-12-02', 2000.0, 0.0, 0.0, 0.0, 2000.0);
+                 INSERT INTO invoice_items (invoice_id, product_id, variant_id, batch_id, qty, rate, gst_percent, final_amount)
+                 VALUES (1, 10, 100, 1000, 10, 500.0, 5.0, 5040.0);
+                 INSERT INTO payments (id, customer_id, type, amount, credit_amount, payment_date, invoice_id, notes)
+                 VALUES (1, 1, 'PAYMENT', 2500.0, 0.0, '2026-12-05', 1, 'Part pay'),
+                        (2, 1, 'CREDIT_NOTE', 0.0, 540.0, '2026-12-06', 1, 'Return'),
+                        (3, 2, 'PAYMENT', 500.0, 0.0, '2026-12-07', 2, 'Advance');
+                 INSERT INTO orders (id, order_number, customer_id, status, total_amount, order_notes)
+                 VALUES (1, 'ORD-1', 1, 'pending', 1500.0, 'Urgent');
+                 INSERT INTO estimates (id, estimate_no, customer_id, party_name, products_json, grand_total)
+                 VALUES (1, 'EST-1', 1, 'Alpha Pharma', '[{\"name\":\"Chyawanprash\"}]', 900.0);",
+            )
+            .unwrap();
+        }
+
+        // Every read query must succeed without SQLite column errors on legacy schema
+        let contacts = db.list_contacts().unwrap();
+        let products = db.list_products().unwrap();
+        let invoices = db.list_invoices().unwrap();
+        let items_map = db.list_all_invoice_items_map().unwrap();
+        let payments = db.list_payments().unwrap();
+        let orders = db.list_orders().unwrap();
+        let estimates = db.list_estimates().unwrap();
+        let recalc = db.recalculate_ledgers().unwrap();
+
+        assert_eq!(contacts.len(), 2);
+        assert_eq!(products.len(), 1);
+        assert_eq!(invoices.len(), 2);
+        assert_eq!(items_map.get(&1).map(|v| v.len()).unwrap_or(0), 1);
+        assert_eq!(payments.len(), 3);
+        assert_eq!(orders.len(), 1);
+        assert_eq!(estimates.len(), 1);
+        assert_eq!(recalc, 2);
+
+        // Mathematical invariant:
+        // Alpha closing due = 1000 (opening) + 5040 (invoice) - 2500 (payment) - 540 (credit note) = 3000.0
+        // Beta closing due  = 0 (opening) + 2000 (invoice) - 500 (payment) = 1500.0
+        let alpha_due: f64 = {
+            let conn = db.lock().unwrap();
+            conn.query_row("SELECT current_due FROM ledger WHERE customer_id = 1", [], |r| r.get(0)).unwrap()
+        };
+        let beta_due: f64 = {
+            let conn = db.lock().unwrap();
+            conn.query_row("SELECT current_due FROM ledger WHERE customer_id = 2", [], |r| r.get(0)).unwrap()
+        };
+        assert!((alpha_due - 3000.0).abs() < 0.01, "Alpha due mismatch: {alpha_due}");
+        assert!((beta_due - 1500.0).abs() < 0.01, "Beta due mismatch: {beta_due}");
+        assert!(((alpha_due + beta_due) - 4500.0).abs() < 0.01);
+    }
 }
