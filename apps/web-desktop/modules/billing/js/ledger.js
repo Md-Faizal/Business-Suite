@@ -2546,7 +2546,7 @@ class LedgerView {
       const response = await fetch(`/api/v1/payments/${paymentId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ created_at: isoDate })
+        body: JSON.stringify({ payment_date: isoDate })
       });
 
       if (!response.ok) throw new Error("Failed to update payment date");
@@ -3203,13 +3203,16 @@ class LedgerView {
           if (type === 'estimate') {
             Object.assign(requestBody, documentId);
           } else if (type === 'invoice') {
-            const docIdNum = parseInt(documentId);
-            if (!isNaN(docIdNum) && docIdNum > 0) requestBody.invoiceId = docIdNum;
-            requestBody.invoiceNo = documentId;
+            const docIdNum = parseInt(documentId, 10);
+            if (!isNaN(docIdNum) && String(docIdNum) === String(documentId).trim() && docIdNum > 0) {
+              requestBody.invoiceId = docIdNum;
+            }
+            requestBody.invoiceNo = String(documentId);
           } else if (type === 'payment' || type === 'credit-note') {
-            requestBody.paymentId = documentId;
+            const payIdNum = parseInt(documentId, 10);
+            requestBody.paymentId = (!isNaN(payIdNum) && payIdNum > 0) ? payIdNum : documentId;
           } else if (type === 'opening-balance') {
-            requestBody.customerName = documentId;
+            requestBody.customerName = String(documentId);
           }
         }
 

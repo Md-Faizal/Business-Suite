@@ -655,7 +655,7 @@ async fn get_invoice(State(state): State<AppState>, Path(id): Path<i64>) -> Resp
 async fn update_invoice(
     State(state): State<AppState>,
     Path(id): Path<i64>,
-    Json(input): Json<InvoiceCreateInput>,
+    Json(payload): Json<serde_json::Value>,
 ) -> Response {
     let existing = match state.db.get_invoice(id) {
         Ok(Some(invoice)) => invoice,
@@ -669,24 +669,54 @@ async fn update_invoice(
         Err(err) => return db_error(err),
     };
 
-    let customer_id = input.customer_id.unwrap_or(existing.customer_id);
-    let invoice_no = input
-        .invoice_no
-        .clone()
+    let opt_i64 = |key: &str| -> Option<i64> {
+        payload.get(key).and_then(|v| {
+            v.as_i64()
+                .or_else(|| v.as_str().and_then(|s| s.trim().parse::<i64>().ok()))
+        })
+    };
+    let opt_f64 = |key: &str| -> Option<f64> {
+        payload.get(key).and_then(|v| {
+            v.as_f64()
+                .or_else(|| v.as_str().and_then(|s| s.trim().parse::<f64>().ok()))
+        })
+    };
+    let opt_str = |key: &str| -> Option<String> {
+        payload.get(key).and_then(|v| match v {
+            serde_json::Value::String(s) => Some(s.clone()),
+            serde_json::Value::Number(n) => Some(n.to_string()),
+            _ => None,
+        })
+    };
+
+    let customer_id = opt_i64("customer_id").unwrap_or(existing.customer_id);
+    let invoice_no = opt_str("invoice_no")
         .filter(|value| !value.trim().is_empty())
         .unwrap_or(existing.invoice_no);
     let header = InvoiceInput {
         customer_id,
         invoice_no,
-        invoice_date: input.invoice_date.or(existing.invoice_date),
-        due_date: input.due_date.or(existing.due_date),
-        total_amount: if input.total_amount > 0.0 { input.total_amount } else { existing.total_amount },
-        total_discount: input.total_discount,
-        total_gst: input.total_gst,
-        round_off: input.round_off,
-        grand_total: if input.grand_total > 0.0 { input.grand_total } else { existing.grand_total },
-        previous_due: input.previous_due,
-        notes: input.notes.or(existing.notes),
+        invoice_date: if payload.get("invoice_date").is_some() {
+            opt_str("invoice_date")
+        } else {
+            existing.invoice_date
+        },
+        due_date: if payload.get("due_date").is_some() {
+            opt_str("due_date")
+        } else {
+            existing.due_date
+        },
+        total_amount: opt_f64("total_amount").unwrap_or(existing.total_amount),
+        total_discount: opt_f64("total_discount").unwrap_or(existing.total_discount),
+        total_gst: opt_f64("total_gst").unwrap_or(existing.total_gst),
+        round_off: opt_f64("round_off").unwrap_or(existing.round_off),
+        grand_total: opt_f64("grand_total").unwrap_or(existing.grand_total),
+        previous_due: opt_f64("previous_due").unwrap_or(existing.previous_due),
+        notes: if payload.get("notes").is_some() {
+            opt_str("notes")
+        } else {
+            existing.notes
+        },
     };
     if let Err(err) = validate_invoice(&header) {
         return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": err }))).into_response();
@@ -790,9 +820,78 @@ async fn create_credit_note(
 async fn update_payment(
     State(state): State<AppState>,
     Path(id): Path<i64>,
-    Json(input): Json<PaymentInput>,
+    Json(payload): Json<serde_json::Value>,
 ) -> Response {
-    match state.db.update_payment(id, &input) {
+    let existing = match state.db.list_payments() {
+        Ok(list) => match list.into_iter().find(|p| p.id == id) {
+            Some(p) => p,
+            None => {
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(json!({ "ok": false, "error": DomainError::not_found("Payment") })),
+                )
+                    .into_response();
+            }
+        },
+        Err(err) => return db_error(err),
+    };
+
+    let opt_i64 = |key: &str| -> Option<i64> {
+        payload.get(key).and_then(|v| {
+            v.as_i64()
+                .or_else(|| v.as_str().and_then(|s| s.trim().parse::<i64>().ok()))
+        })
+    };
+    let opt_f64 = |key: &str| -> Option<f64> {
+        payload.get(key).and_then(|v| {
+            v.as_f64()
+                .or_else(|| v.as_str().and_then(|s| s.trim().parse::<f64>().ok()))
+        })
+    };
+    let opt_str = |key: &str| -> Option<String> {
+        payload.get(key).and_then(|v| match v {
+            serde_json::Value::String(s) => Some(s.clone()),
+            serde_json::Value::Number(n) => Some(n.to_string()),
+            _ => None,
+        })
+    };
+
+    let merged = PaymentInput {
+        customer_id: opt_i64("customer_id").unwrap_or(existing.customer_id),
+        payment_type: opt_str("type").or(Some(existing.payment_type)),
+        amount: opt_f64("amount").unwrap_or(existing.amount),
+        credit_amount: opt_f64("credit_amount").unwrap_or(existing.credit_amount),
+        reason: if payload.get("reason").is_some() {
+            opt_str("reason")
+        } else {
+            existing.reason
+        },
+        payment_medium: if payload.get("payment_medium").is_some() {
+            opt_str("payment_medium")
+        } else {
+            existing.payment_medium
+        },
+        reference_number: if payload.get("reference_number").is_some() {
+            opt_str("reference_number")
+        } else {
+            existing.reference_number
+        },
+        payment_date: opt_str("payment_date")
+            .or_else(|| opt_str("created_at"))
+            .or(existing.payment_date),
+        invoice_id: if payload.get("invoice_id").is_some() {
+            opt_i64("invoice_id")
+        } else {
+            existing.invoice_id
+        },
+        notes: if payload.get("notes").is_some() {
+            opt_str("notes")
+        } else {
+            existing.notes
+        },
+    };
+
+    match state.db.update_payment(id, &merged) {
         Ok(Some(payment)) => (StatusCode::OK, Json(ApiEnvelope::ok(payment))).into_response(),
         Ok(None) => (
             StatusCode::NOT_FOUND,

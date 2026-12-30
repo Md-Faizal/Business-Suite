@@ -1,4 +1,4 @@
-﻿//! Single-document PDF preview endpoints (`/api/v1/documents/*`).
+//! Single-document PDF preview endpoints (`/api/v1/documents/*`).
 //! Reuses native pure-Rust PDF renderers from `erp_documents::core_documents::pdf`.
 
 use std::collections::HashMap;
@@ -18,25 +18,65 @@ use serde_json::json;
 
 use crate::AppState;
 
+fn deserialize_opt_i64_or_string<'de, D>(deserializer: D) -> Result<Option<i64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let val = Option::<serde_json::Value>::deserialize(deserializer)?;
+    match val {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Number(n)) => Ok(n.as_i64()),
+        Some(serde_json::Value::String(s)) => {
+            let trimmed = s.trim();
+            if trimmed.is_empty() {
+                Ok(None)
+            } else {
+                trimmed
+                    .parse::<i64>()
+                    .map(Some)
+                    .map_err(serde::de::Error::custom)
+            }
+        }
+        Some(other) => Err(serde::de::Error::custom(format!(
+            "expected integer or numeric string, got {other}"
+        ))),
+    }
+}
+
+fn deserialize_opt_string_or_number<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let val = Option::<serde_json::Value>::deserialize(deserializer)?;
+    match val {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(s)) => Ok(Some(s)),
+        Some(serde_json::Value::Number(n)) => Ok(Some(n.to_string())),
+        Some(other) => Err(serde::de::Error::custom(format!(
+            "expected string or number, got {other}"
+        ))),
+    }
+}
+
 #[derive(Deserialize, Default)]
 pub(crate) struct InvoicePreviewRequest {
-    #[serde(alias = "invoiceId")]
+    #[serde(alias = "invoiceId", default, deserialize_with = "deserialize_opt_i64_or_string")]
     invoice_id: Option<i64>,
-    #[serde(alias = "invoiceNo")]
+    #[serde(alias = "invoiceNo", default, deserialize_with = "deserialize_opt_string_or_number")]
     invoice_no: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
 pub(crate) struct PaymentPreviewRequest {
-    #[serde(alias = "paymentId")]
+    #[serde(alias = "paymentId", default, deserialize_with = "deserialize_opt_i64_or_string")]
     payment_id: Option<i64>,
 }
 
 #[derive(Deserialize, Default)]
 struct OpeningBalancePreviewRequest {
-    #[serde(alias = "customerId")]
+    #[serde(alias = "customerId", default, deserialize_with = "deserialize_opt_i64_or_string")]
     customer_id: Option<i64>,
-    #[serde(alias = "customerName")]
+    #[serde(alias = "customerName", default, deserialize_with = "deserialize_opt_string_or_number")]
     customer_name: Option<String>,
 }
 
