@@ -6,7 +6,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 VMS=("my-mac" "cos" "pro")
-SITES=("uca.faizal.uk" "utkal.faizal.uk")
+SITES=("mac.faizal.uk" "uca.faizal.uk" "utkal.faizal.uk")
 WITH_STATIC=false
 
 if [[ "${1:-}" == "--with-static" ]]; then
