@@ -965,7 +965,7 @@ async fn public_razorpay_not_configured() -> Response {
         StatusCode::SERVICE_UNAVAILABLE,
         Json(json!({
             "ok": false,
-            "error": "Online Razorpay checkout is not configured on the Rust server yet. Please use UPI / Bank Transfer."
+            "error": "Online card and net-banking checkout is temporarily unavailable. Please use UPI or Bank Transfer to complete your payment."
         })),
     )
         .into_response()

@@ -109,9 +109,21 @@ const PortalAppInner: React.FC = () => {
   const outstandingAmount = ledger
     ? Math.max(
         0,
-        (ledger.customer.opening_balance || 0) +
-          ledger.bills.reduce((s, b) => s + Number(b.amount ?? b.grand_total ?? 0), 0) -
-          ledger.payments.reduce((s, p) => s + Number(p.credit_amount ?? p.amount ?? 0), 0)
+        Number(ledger.customer.current_due ??
+          (Number(ledger.customer.opening_balance || 0) +
+            ledger.bills.reduce((s, b) => s + Number(b.amount ?? b.grand_total ?? 0), 0) -
+            ledger.payments.reduce(
+              (s, p) =>
+                s +
+                Number(
+                  String(p.type || '').toUpperCase() === 'CREDIT_NOTE'
+                    ? Number(p.credit_amount || 0) > 0
+                      ? p.credit_amount
+                      : p.amount || 0
+                    : p.amount || 0
+                ),
+              0
+            )))
       )
     : paymentLink?.amount || 0;
 
@@ -268,7 +280,10 @@ const PortalAppInner: React.FC = () => {
       {(session.token || session.payCode) && (
         <FloatingDock
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={(tab) => {
+            if (tab === 'pay') setPayAmountOverride(0);
+            setActiveTab(tab);
+          }}
           hasCustomerSession={Boolean(session.token)}
           cartCount={cart.reduce((s, c) => s + c.quantity, 0)}
           outstandingAmount={outstandingAmount}

@@ -47,6 +47,12 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
   const [customAmount, setCustomAmount] = useState<number>(
     paymentLink?.amount || fallbackAmount || 0
   );
+  React.useEffect(() => {
+    if (!paymentLink) {
+      setCustomAmount(fallbackAmount || 0);
+      setActiveTrancheIdx(0);
+    }
+  }, [fallbackAmount, paymentLink]);
   const [utr, setUtr] = useState('');
   const [payerName, setPayerName] = useState(paymentLink?.customer_name || customerName);
   const [notes, setNotes] = useState('');
@@ -63,7 +69,7 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
   const tranches = useMemo(() => {
     if (paymentLink?.tranches?.length) return paymentLink.tranches;
     if (!upiId) return [];
-    // Generate dynamic UPI payload using live MacOS bank/UPI settings
+    // Generate dynamic UPI payload using live Business Suite bank/UPI settings
     const amt = Math.max(0, payableAmount);
     const limit = 100000;
     const count = Math.max(1, Math.ceil(amt / limit));
@@ -397,7 +403,7 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
                     </div>
                   ) : (
                     <div className="accent-tile p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                      UPI VPA is not configured in MacOS Settings yet. Please use Bank Transfer or contact support.
+                      UPI VPA is not configured in Business Suite Settings yet. Please use Bank Transfer or contact support.
                     </div>
                   )}
                 </div>
@@ -419,17 +425,19 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
                       <div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">{label}</div>
                         <div className="font-mono-code text-xs font-medium text-slate-900 dark:text-white">
-                          {val || '—'}
+                          {val && String(val).trim() ? val : 'Not configured'}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => copyText(String(label), val)}
-                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
-                      >
-                        <Copy className="h-3 w-3" />
-                        <span>{copiedField === label ? 'Copied' : 'Copy'}</span>
-                      </button>
+                      {val && String(val).trim() ? (
+                        <button
+                          type="button"
+                          onClick={() => copyText(String(label), val)}
+                          className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
+                        >
+                          <Copy className="h-3 w-3" />
+                          <span>{copiedField === label ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      ) : null}
                     </div>
                   ))}
                 </div>

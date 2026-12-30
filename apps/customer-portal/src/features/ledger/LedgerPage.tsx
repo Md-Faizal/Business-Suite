@@ -1,11 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ArrowUpRight,
   Download,
+  ExternalLink,
+  Eye,
   FileText,
   Printer,
   Search,
   ShoppingBag,
+  X,
 } from 'lucide-react';
 import { LedgerResponse } from '../../shared/api/types';
 import { portalApi } from '../../shared/api/portalApi';
@@ -20,7 +26,76 @@ interface LedgerPageProps {
   onGoToPay: (amount?: number) => void;
 }
 
-type TableTab = 'bills' | 'payments' | 'orders';
+type TableTab = 'invoices' | 'payments' | 'orders';
+type SortField = 'ref' | 'date' | 'status' | 'amount';
+
+interface PdfPreviewState {
+  title: string;
+  url: string;
+}
+
+function parseDateMs(raw?: string | null): number {
+  if (!raw) return 0;
+  const ms = new Date(raw).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function getPaymentAmount(p: any): number {
+  const isCredit = String(p.type || '').toUpperCase() === 'CREDIT_NOTE';
+  if (isCredit) {
+    return Number(Number(p.credit_amount || 0) > 0 ? p.credit_amount : p.amount || 0);
+  }
+  return Number(p.amount || 0);
+}
+
+function formatPaymentMethod(raw?: string | null, type?: string | null): string {
+  const isCredit = String(type || '').toUpperCase() === 'CREDIT_NOTE';
+  if (isCredit) return 'Credit Note';
+  const cleaned = String(raw || '')
+    .replace(/[_-]+/g, ' ')
+    .trim();
+  if (!cleaned) return 'Payment';
+  const upper = cleaned.toUpperCase();
+  if (['UPI', 'NEFT', 'RTGS', 'IMPS', 'CASH', 'CARD'].includes(upper)) {
+    return upper === 'CASH' ? 'Cash' : upper === 'CARD' ? 'Card' : upper;
+  }
+  return cleaned
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w) => (['upi', 'neft', 'rtgs', 'imps'].includes(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
+function formatOrderStatus(order: any): { label: string; cls: string } {
+  const stage = String(order.current_stage || '').toLowerCase();
+  const status = String(order.status || '').toLowerCase();
+  if (status === 'complete' || status === 'completed' || status === 'delivered' || stage === 'stage3') {
+    return {
+      label: 'Delivered',
+      cls: 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300',
+    };
+  }
+  if (stage === 'stage2' || status === 'processing' || status === 'dispatched') {
+    return {
+      label: 'Processing',
+      cls: 'bg-indigo-500/10 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300',
+    };
+  }
+  return {
+    label: 'Pending',
+    cls: 'bg-amber-500/10 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300',
+  };
+}
+
+function formatYearMonth(raw?: string | null): { year: string; monthKey: string; monthLabel: string } {
+  const ms = parseDateMs(raw);
+  if (!ms) return { year: 'Undated', monthKey: 'Undated', monthLabel: 'Undated' };
+  const d = new Date(ms);
+  const year = String(d.getFullYear());
+  const monthLabel = d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const monthKey = `${year}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  return { year, monthKey, monthLabel };
+}
 
 export const LedgerPage: React.FC<LedgerPageProps> = ({
   ledger,
@@ -28,62 +103,189 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
   onGoToOrder,
   onGoToPay,
 }) => {
-  const [tableTab, setTableTab] = useState<TableTab>('bills');
+  const [tableTab, setTableTab] = useState<TableTab>('invoices');
   const [search, setSearch] = useState('');
-  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [sortField, setSortField] = useState<SortField>('date');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [highlightedRef, setHighlightedRef] = useState<string | null>(null);
+  const [previewPdf, setPreviewPdf] = useState<PdfPreviewState | null>(null);
 
-  const stats = useMemo(() => {
-    const bills = ledger.bills || [];
-    const payments = ledger.payments || [];
+  const computed = useMemo(() => {
+    const rawInvoices = ledger.bills || [];
+    const rawPayments = ledger.payments || [];
+    const rawOrders = ledger.orders || [];
     const opening = Number(ledger.customer.opening_balance || 0);
-    const totalPurchases = bills.reduce(
+
+    const totalPurchases = rawInvoices.reduce(
       (sum, b) => sum + Number(b.amount ?? b.grand_total ?? 0),
       0
     );
-    const totalPaid = payments.reduce(
-      (sum, p) =>
-        sum + Number(p.type === 'CREDIT_NOTE' ? p.credit_amount ?? p.amount ?? 0 : p.amount ?? 0),
-      0
-    );
+    const totalPaid = rawPayments.reduce((sum, p) => sum + getPaymentAmount(p), 0);
     const outstanding = Math.max(0, opening + totalPurchases - totalPaid);
     const creditLimit = Number(ledger.customer.credit_limit || 500000);
     const buyingPower = Math.max(0, creditLimit - outstanding);
-    const paidPct = totalPurchases > 0 ? Math.min(100, Math.round((totalPaid / (totalPurchases + opening)) * 100)) : 100;
+    const limitUsedPct =
+      creditLimit > 0 ? Math.min(100, Math.round((outstanding / creditLimit) * 100)) : 0;
+    const totalBilledWithOpening = Math.max(0, opening + totalPurchases);
+    const paidPct =
+      totalBilledWithOpening > 0
+        ? Math.min(100, Math.round((totalPaid / totalBilledWithOpening) * 100))
+        : 100;
 
-    // Due aging buckets across unpaid bills
-    let bucket0to7 = 0;
-    let bucket8to15 = 0;
-    let bucket16to30 = 0;
-    let bucket30plus = 0;
-    let remPaid = totalPaid;
-
-    const sortedOldest = [...bills].sort((a, b) =>
-      String(a.invoice_date || a.created_at || '').localeCompare(
-        String(b.invoice_date || b.created_at || '')
-      )
+    // Sort oldest -> newest for FIFO invoice settlement & interlinking
+    const sortedInvoicesAsc = [...rawInvoices].sort(
+      (a, b) =>
+        parseDateMs(a.invoice_date || a.created_at) -
+        parseDateMs(b.invoice_date || b.created_at)
     );
-    for (const bill of sortedOldest) {
-      const amt = Number(bill.amount ?? bill.grand_total ?? 0);
-      const settled = Math.min(amt, remPaid);
-      remPaid = Math.max(0, remPaid - settled);
-      const due = Math.max(0, amt - settled);
-      if (due <= 0) continue;
+    const sortedPaymentsAsc = [...rawPayments].sort(
+      (a, b) =>
+        parseDateMs(a.payment_date || a.created_at) -
+        parseDateMs(b.payment_date || b.created_at)
+    );
 
-      const age =
-        typeof bill.age_days === 'number'
-          ? bill.age_days
-          : Math.max(
-              0,
-              Math.floor(
-                (Date.now() - new Date(bill.invoice_date || bill.created_at || Date.now()).getTime()) /
-                  86_400_000
-              )
-            );
-      if (age <= 7) bucket0to7 += due;
-      else if (age <= 15) bucket8to15 += due;
-      else if (age <= 30) bucket16to30 += due;
-      else bucket30plus += due;
+    const invoiceMeta = new Map<
+      number,
+      {
+        status: 'Paid' | 'Partial' | 'Overdue' | 'Pending';
+        paid: number;
+        due: number;
+        ageDays: number;
+        linkedPaymentRefs: string[];
+        linkedOrderRefs: string[];
+      }
+    >();
+    const paymentLinkedInvoices = new Map<number, string[]>();
+
+    // FIFO settlement pool tracking remaining amount on each payment
+    let openingRemaining = Math.max(0, opening);
+    const paymentPool = sortedPaymentsAsc.map((p) => ({
+      id: p.id,
+      ref: p.reference_number || `PMT-${p.id}`,
+      dateMs: parseDateMs(p.payment_date || p.created_at),
+      remaining: getPaymentAmount(p),
+    }));
+
+    // Consume opening balance first
+    for (const p of paymentPool) {
+      if (openingRemaining <= 0) break;
+      if (p.remaining <= 0) continue;
+      const used = Math.min(openingRemaining, p.remaining);
+      openingRemaining -= used;
+      p.remaining -= used;
     }
+
+    let bucket0to30 = 0;
+    let bucket31to60 = 0;
+    let bucket61to90 = 0;
+    let bucket90plus = 0;
+    let settlementDaysTotal = 0;
+    let settlementCount = 0;
+
+    for (const inv of sortedInvoicesAsc) {
+      const amt = Number(inv.amount ?? inv.grand_total ?? 0);
+      const invDateMs = parseDateMs(inv.invoice_date || inv.created_at);
+      const ageDays =
+        typeof inv.age_days === 'number'
+          ? inv.age_days
+          : invDateMs
+          ? Math.max(0, Math.floor((Date.now() - invDateMs) / 86_400_000))
+          : 0;
+      let invDue = amt;
+      let invPaid = 0;
+      const linkedPaymentRefs: string[] = [];
+
+      for (const p of paymentPool) {
+        if (invDue <= 0.01) break;
+        if (p.remaining <= 0.01) continue;
+        const used = Math.min(invDue, p.remaining);
+        invDue -= used;
+        invPaid += used;
+        p.remaining -= used;
+        linkedPaymentRefs.push(p.ref);
+
+        const prev = paymentLinkedInvoices.get(p.id) || [];
+        if (!prev.includes(inv.invoice_no)) {
+          prev.push(inv.invoice_no);
+          paymentLinkedInvoices.set(p.id, prev);
+        }
+
+        if (invDue <= 0.01 && invDateMs > 0 && p.dateMs >= invDateMs) {
+          settlementDaysTotal += Math.round((p.dateMs - invDateMs) / 86_400_000);
+          settlementCount += 1;
+        }
+      }
+
+      const linkedOrderRefs = rawOrders
+        .filter((o) => o.bill_reference && o.bill_reference === inv.invoice_no)
+        .map((o) => o.order_number);
+
+      let status: 'Paid' | 'Partial' | 'Overdue' | 'Pending' = 'Pending';
+      if (invDue <= 0.01) status = 'Paid';
+      else if (invPaid > 0.01) status = 'Partial';
+      else if (ageDays > 30) status = 'Overdue';
+
+      if (invDue > 0.01) {
+        if (ageDays <= 30) bucket0to30 += invDue;
+        else if (ageDays <= 60) bucket31to60 += invDue;
+        else if (ageDays <= 90) bucket61to90 += invDue;
+        else bucket90plus += invDue;
+      }
+
+      invoiceMeta.set(inv.id, {
+        status,
+        paid: invPaid,
+        due: Math.max(0, invDue),
+        ageDays,
+        linkedPaymentRefs,
+        linkedOrderRefs,
+      });
+    }
+
+    // Period purchase totals
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+    const curQuarter = Math.floor(curMonth / 3);
+    let thisMonth = 0;
+    let thisQuarter = 0;
+    let thisYear = 0;
+    for (const inv of rawInvoices) {
+      const ms = parseDateMs(inv.invoice_date || inv.created_at);
+      if (!ms) continue;
+      const d = new Date(ms);
+      const amt = Number(inv.amount ?? inv.grand_total ?? 0);
+      if (d.getFullYear() === curYear) {
+        thisYear += amt;
+        if (Math.floor(d.getMonth() / 3) === curQuarter) thisQuarter += amt;
+        if (d.getMonth() === curMonth) thisMonth += amt;
+      }
+    }
+
+    // Last invoice & last payment
+    const lastInvoice = sortedInvoicesAsc[sortedInvoicesAsc.length - 1] || null;
+    const lastPayment = sortedPaymentsAsc[sortedPaymentsAsc.length - 1] || null;
+
+    // Averages & cadence
+    const avgInvoice = rawInvoices.length > 0 ? totalPurchases / rawInvoices.length : 0;
+    const avgPayment = rawPayments.length > 0 ? totalPaid / rawPayments.length : 0;
+    let cadenceDays: number | null = null;
+    if (sortedInvoicesAsc.length >= 2) {
+      let gapSum = 0;
+      let gapCount = 0;
+      for (let i = 1; i < sortedInvoicesAsc.length; i++) {
+        const prev = parseDateMs(sortedInvoicesAsc[i - 1].invoice_date || sortedInvoicesAsc[i - 1].created_at);
+        const curr = parseDateMs(sortedInvoicesAsc[i].invoice_date || sortedInvoicesAsc[i].created_at);
+        if (prev > 0 && curr >= prev) {
+          gapSum += (curr - prev) / 86_400_000;
+          gapCount += 1;
+        }
+      }
+      if (gapCount > 0) cadenceDays = Math.round(gapSum / gapCount);
+    }
+    const avgSettlementDays =
+      settlementCount > 0 ? Math.round(settlementDaysTotal / settlementCount) : null;
 
     return {
       totalPurchases,
@@ -91,67 +293,211 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
       outstanding,
       creditLimit,
       buyingPower,
+      limitUsedPct,
       paidPct,
-      aging: { bucket0to7, bucket8to15, bucket16to30, bucket30plus },
+      thisMonth,
+      thisQuarter,
+      thisYear,
+      lastInvoice,
+      lastPayment,
+      avgInvoice,
+      avgPayment,
+      cadenceDays,
+      avgSettlementDays,
+      aging: { bucket0to30, bucket31to60, bucket61to90, bucket90plus },
+      invoiceMeta,
+      paymentLinkedInvoices,
     };
   }, [ledger]);
 
+  const toggleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDir(field === 'date' || field === 'amount' ? 'desc' : 'asc');
+    }
+  };
+
+  const renderSortIcon = (field: SortField) => {
+    if (sortField !== field) return <ArrowUpDown className="h-3 w-3 opacity-40" />;
+    return sortDir === 'asc' ? (
+      <ArrowUp className="h-3 w-3 text-indigo-500" />
+    ) : (
+      <ArrowDown className="h-3 w-3 text-indigo-500" />
+    );
+  };
+
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const cmp = (aDate?: string, bDate?: string) => {
-      const diff = String(aDate || '').localeCompare(String(bDate || ''));
-      return sortOrder === 'desc' ? -diff : diff;
-    };
+    const dir = sortDir === 'asc' ? 1 : -1;
 
-    if (tableTab === 'bills') {
+    if (tableTab === 'invoices') {
       return [...(ledger.bills || [])]
-        .filter((b) => !q || String(b.invoice_no).toLowerCase().includes(q))
-        .sort((a, b) => cmp(a.invoice_date || a.created_at, b.invoice_date || b.created_at));
+        .filter((b) => {
+          if (!q) return true;
+          const meta = computed.invoiceMeta.get(b.id);
+          return (
+            String(b.invoice_no).toLowerCase().includes(q) ||
+            String(meta?.status || '').toLowerCase().includes(q) ||
+            (meta?.linkedPaymentRefs || []).some((r) => r.toLowerCase().includes(q))
+          );
+        })
+        .sort((a, b) => {
+          if (sortField === 'ref') return String(a.invoice_no).localeCompare(String(b.invoice_no)) * dir;
+          if (sortField === 'amount') {
+            return (Number(a.amount ?? a.grand_total ?? 0) - Number(b.amount ?? b.grand_total ?? 0)) * dir;
+          }
+          if (sortField === 'status') {
+            const sa = computed.invoiceMeta.get(a.id)?.status || '';
+            const sb = computed.invoiceMeta.get(b.id)?.status || '';
+            return sa.localeCompare(sb) * dir;
+          }
+          return (
+            (parseDateMs(a.invoice_date || a.created_at) -
+              parseDateMs(b.invoice_date || b.created_at)) *
+            dir
+          );
+        });
     }
+
     if (tableTab === 'payments') {
       return [...(ledger.payments || [])]
-        .filter(
-          (p) =>
-            !q ||
-            String(p.reference_number || '').toLowerCase().includes(q) ||
-            String(p.payment_medium || '').toLowerCase().includes(q)
-        )
-        .sort((a, b) => cmp(a.payment_date || a.created_at, b.payment_date || b.created_at));
+        .filter((p) => {
+          if (!q) return true;
+          const ref = p.reference_number || `PMT-${p.id}`;
+          const method = formatPaymentMethod(p.payment_medium, p.type);
+          return (
+            ref.toLowerCase().includes(q) ||
+            method.toLowerCase().includes(q) ||
+            (computed.paymentLinkedInvoices.get(p.id) || []).some((r) =>
+              r.toLowerCase().includes(q)
+            )
+          );
+        })
+        .sort((a, b) => {
+          if (sortField === 'ref') {
+            return (
+              String(a.reference_number || `PMT-${a.id}`).localeCompare(
+                String(b.reference_number || `PMT-${b.id}`)
+              ) * dir
+            );
+          }
+          if (sortField === 'amount') return (getPaymentAmount(a) - getPaymentAmount(b)) * dir;
+          if (sortField === 'status') {
+            return (
+              formatPaymentMethod(a.payment_medium, a.type).localeCompare(
+                formatPaymentMethod(b.payment_medium, b.type)
+              ) * dir
+            );
+          }
+          return (
+            (parseDateMs(a.payment_date || a.created_at) -
+              parseDateMs(b.payment_date || b.created_at)) *
+            dir
+          );
+        });
     }
+
     return [...(ledger.orders || [])]
-      .filter(
-        (o) =>
-          !q ||
+      .filter((o) => {
+        if (!q) return true;
+        return (
           String(o.order_number).toLowerCase().includes(q) ||
-          String(o.status || o.current_stage || '').toLowerCase().includes(q)
-      )
-      .sort((a, b) => cmp(a.order_date, b.order_date));
-  }, [ledger, tableTab, search, sortOrder]);
+          formatOrderStatus(o).label.toLowerCase().includes(q) ||
+          String(o.bill_reference || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        if (sortField === 'ref') return String(a.order_number).localeCompare(String(b.order_number)) * dir;
+        if (sortField === 'amount') return (Number(a.total_amount || 0) - Number(b.total_amount || 0)) * dir;
+        if (sortField === 'status') {
+          return formatOrderStatus(a).label.localeCompare(formatOrderStatus(b).label) * dir;
+        }
+        return (parseDateMs(a.order_date) - parseDateMs(b.order_date)) * dir;
+      });
+  }, [ledger, tableTab, search, sortField, sortDir, computed]);
+
+  const jumpToRecord = (tab: TableTab, ref: string) => {
+    setTableTab(tab);
+    setSearch('');
+    setSelectedIds(new Set());
+    setHighlightedRef(ref);
+    setTimeout(() => {
+      const el = document.querySelector(`[data-ref-id="${CSS.escape(ref)}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+    setTimeout(() => setHighlightedRef(null), 2600);
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    const allIds = filteredRows.map((r: any) => String(r.id));
+    if (allIds.length > 0 && allIds.every((id) => selectedIds.has(id))) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(allIds));
+    }
+  };
+
+  const handleBatchDownload = () => {
+    const chosen = filteredRows.filter((r: any) => selectedIds.has(String(r.id)));
+    if (tableTab === 'invoices') {
+      chosen.forEach((row: any, idx: number) => {
+        setTimeout(() => {
+          window.open(portalApi.getInvoicePdfUrl(token, row.id), '_blank', 'noopener,noreferrer');
+        }, idx * 250);
+      });
+    } else {
+      window.open(portalApi.getLedgerPdfUrl(token), '_blank', 'noopener,noreferrer');
+    }
+  };
 
   const handleExportCsv = () => {
     const rows = (ledger.bills || []).map((b) => [
       b.invoice_no,
       formatShortDate(b.invoice_date || b.created_at),
       Number(b.amount ?? b.grand_total ?? 0).toFixed(2),
-      b.status || 'recorded',
+      computed.invoiceMeta.get(b.id)?.status || 'Pending',
     ]);
-    downloadCsv(`statement_${ledger.customer.name.replace(/\s+/g, '_')}.csv`, [
-      'Invoice',
-      'Date',
-      'Amount (INR)',
-      'Status',
-    ], rows);
+    downloadCsv(
+      `invoices_${ledger.customer.name.replace(/\s+/g, '_')}.csv`,
+      ['Invoice', 'Date', 'Amount (INR)', 'Status'],
+      rows
+    );
   };
+
+  const openLedgerPdf = () => {
+    setPreviewPdf({
+      title: `Ledger Statement — ${ledger.customer.name}`,
+      url: portalApi.getLedgerPdfUrl(token),
+    });
+  };
+
+  let lastYearSeen = '';
+  let lastMonthSeen = '';
 
   return (
     <div className="space-y-6">
-      {/* Primary Squircle Summary Surface + Rounded Accent Tiles */}
+      {/* Primary Squircle Summary Surface */}
       <section className="squircle-surface p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
-                {stats.outstanding === 0 ? 'Settled' : stats.aging.bucket30plus > 0 ? 'Action Needed' : 'Healthy Credit'}
+                {computed.outstanding <= 0.01
+                  ? 'Settled'
+                  : computed.aging.bucket90plus > 0
+                  ? 'Action Needed'
+                  : 'Active Account'}
               </span>
               {ledger.customer.vip_tier && (
                 <span className="inline-flex items-center rounded-full bg-indigo-500/10 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300">
@@ -160,17 +506,17 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
               )}
             </div>
             <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-              Total Outstanding Balance
+              Total Outstanding Due
             </p>
             <h1 className="mt-1 text-4xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-5xl">
-              <AnimatedNumber value={stats.outstanding} />
+              <AnimatedNumber value={computed.outstanding} />
             </h1>
           </div>
 
           <div className="no-print flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => onGoToPay(stats.outstanding)}
+              onClick={() => onGoToPay(computed.outstanding)}
               className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100"
             >
               <span>Pay Balance</span>
@@ -187,68 +533,146 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
           </div>
         </div>
 
-        {/* Rounded Accenting Tiles */}
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {/* Row 1: Credit Limit / Buying Power, Payment Progress, Due Aging Analysis */}
+        <div className="mt-7 grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div className="accent-tile p-4">
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Available Buying Power</span>
+              <span>Buying Power (Available Limit)</span>
               <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
-                Line {formatINR(stats.creditLimit)}
+                Limit {formatINR(computed.creditLimit)}
               </span>
             </div>
             <div className="mt-1.5 text-xl font-semibold text-slate-900 dark:text-white">
-              <AnimatedNumber value={stats.buyingPower} />
+              <AnimatedNumber value={computed.buyingPower} />
             </div>
             <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
               <div
                 className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                style={{
-                  width: `${Math.min(100, Math.round((stats.buyingPower / Math.max(1, stats.creditLimit)) * 100))}%`,
-                }}
+                style={{ width: `${Math.max(0, 100 - computed.limitUsedPct)}%` }}
               />
+            </div>
+            <div className="mt-1.5 flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>Used: {computed.limitUsedPct}%</span>
+              <span>Available: {100 - computed.limitUsedPct}%</span>
             </div>
           </div>
 
           <div className="accent-tile p-4">
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Total Purchases</span>
-              <span>{ledger.bills.length} bills</span>
+              <span>Payment Progress</span>
+              <span className="tabular-nums font-medium text-emerald-600 dark:text-emerald-400">
+                <AnimatedNumber value={computed.paidPct} format="percent" />
+              </span>
             </div>
             <div className="mt-1.5 text-xl font-semibold text-slate-900 dark:text-white">
-              <AnimatedNumber value={stats.totalPurchases} />
-            </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Settled</span>
-              <span className="tabular-nums font-medium text-emerald-600 dark:text-emerald-400">
-                <AnimatedNumber value={stats.paidPct} format="percent" /> ({formatINR(stats.totalPaid)})
+              {formatINR(computed.totalPaid)}
+              <span className="ml-1.5 text-xs font-normal text-slate-400">
+                of {formatINR(computed.totalPurchases + Number(ledger.customer.opening_balance || 0))}
               </span>
+            </div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+              <div
+                className="h-full rounded-full bg-indigo-500 transition-all duration-300"
+                style={{ width: `${computed.paidPct}%` }}
+              />
+            </div>
+            <div className="mt-1.5 flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>Total Paid</span>
+              <span>Due: {formatINR(computed.outstanding)}</span>
             </div>
           </div>
 
           <div className="accent-tile p-4">
-            <div className="text-xs text-slate-500 dark:text-slate-400">Due Aging Breakdown</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">Due Aging Analysis</div>
             <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">0–7d</span>
-                <span className="tabular-nums font-medium">{formatINR(stats.aging.bucket0to7)}</span>
+                <span className="text-slate-500 dark:text-slate-400">0–30d</span>
+                <span className="tabular-nums font-medium">{formatINR(computed.aging.bucket0to30)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">8–15d</span>
+                <span className="text-slate-500 dark:text-slate-400">31–60d</span>
                 <span className="tabular-nums font-medium text-amber-600 dark:text-amber-400">
-                  {formatINR(stats.aging.bucket8to15)}
+                  {formatINR(computed.aging.bucket31to60)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">16–30d</span>
+                <span className="text-slate-500 dark:text-slate-400">61–90d</span>
                 <span className="tabular-nums font-medium text-orange-600 dark:text-orange-400">
-                  {formatINR(stats.aging.bucket16to30)}
+                  {formatINR(computed.aging.bucket61to90)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">30+d</span>
+                <span className="text-slate-500 dark:text-slate-400">90+d</span>
                 <span className="tabular-nums font-medium text-rose-600 dark:text-rose-400">
-                  {formatINR(stats.aging.bucket30plus)}
+                  {formatINR(computed.aging.bucket90plus)}
                 </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 2: Detailed Account Insights */}
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="accent-tile p-3.5">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">Last Invoice</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+              {computed.lastInvoice
+                ? formatINR(Number(computed.lastInvoice.amount ?? computed.lastInvoice.grand_total ?? 0))
+                : '—'}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {computed.lastInvoice
+                ? formatShortDate(computed.lastInvoice.invoice_date || computed.lastInvoice.created_at)
+                : 'No invoices'}
+            </div>
+          </div>
+
+          <div className="accent-tile p-3.5">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">Last Payment</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+              {computed.lastPayment ? formatINR(getPaymentAmount(computed.lastPayment)) : '—'}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {computed.lastPayment
+                ? formatShortDate(computed.lastPayment.payment_date || computed.lastPayment.created_at)
+                : 'No payments'}
+            </div>
+          </div>
+
+          <div className="accent-tile p-3.5">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">Avg Invoice</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+              {formatINR(computed.avgInvoice)}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              Cadence: {computed.cadenceDays !== null ? `~${computed.cadenceDays}d` : '—'}
+            </div>
+          </div>
+
+          <div className="accent-tile p-3.5">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">Avg Payment</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+              {formatINR(computed.avgPayment)}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              Settlement: {computed.avgSettlementDays !== null ? `~${computed.avgSettlementDays}d` : '—'}
+            </div>
+          </div>
+
+          <div className="accent-tile p-3.5 col-span-2 sm:col-span-1">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">Purchases Period</div>
+            <div className="mt-1 space-y-0.5 text-[11px]">
+              <div className="flex justify-between">
+                <span className="text-slate-400">Month</span>
+                <span className="tabular-nums font-medium">{formatINR(computed.thisMonth)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Quarter</span>
+                <span className="tabular-nums font-medium">{formatINR(computed.thisQuarter)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Year</span>
+                <span className="tabular-nums font-medium">{formatINR(computed.thisYear)}</span>
               </div>
             </div>
           </div>
@@ -260,11 +684,14 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
         <div className="flex flex-col justify-between gap-4 border-b border-slate-200/70 px-6 py-4 dark:border-white/10 sm:flex-row sm:items-center">
           <AnimatedSegmentedSlider
             value={tableTab}
-            onChange={setTableTab}
+            onChange={(next) => {
+              setTableTab(next);
+              setSelectedIds(new Set());
+            }}
             options={[
-              { id: 'bills', label: 'Bills' },
-              { id: 'payments', label: 'Payments' },
-              { id: 'orders', label: 'Orders' },
+              { id: 'invoices', label: `Invoices (${ledger.bills.length})` },
+              { id: 'payments', label: `Payments (${ledger.payments.length})` },
+              { id: 'orders', label: `Orders (${ledger.orders.length})` },
             ]}
           />
 
@@ -282,14 +709,6 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
 
             <button
               type="button"
-              onClick={() => setSortOrder((s) => (s === 'desc' ? 'asc' : 'desc'))}
-              className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-            >
-              {sortOrder === 'desc' ? 'Newest' : 'Oldest'}
-            </button>
-
-            <button
-              type="button"
               onClick={handleExportCsv}
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
             >
@@ -297,143 +716,399 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
               <span>CSV</span>
             </button>
 
+            <button
+              type="button"
+              onClick={openLedgerPdf}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>View Statement</span>
+            </button>
+
             <a
               href={portalApi.getLedgerPdfUrl(token)}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>PDF</span>
-            </a>
-
-            <button
-              type="button"
-              onClick={() => window.print()}
+              title="Print full ledger PDF"
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
             >
               <Printer className="h-3.5 w-3.5" />
-            </button>
+              <span>Print PDF</span>
+            </a>
           </div>
         </div>
+
+        {/* Batch selection bar */}
+        {selectedIds.size > 0 && (
+          <div className="no-print flex items-center justify-between border-b border-indigo-500/20 bg-indigo-500/5 px-6 py-2.5 text-xs">
+            <span className="font-medium text-indigo-700 dark:text-indigo-300">
+              {selectedIds.size} selected
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleBatchDownload}
+                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1 font-medium text-white hover:bg-indigo-700"
+              >
+                <Download className="h-3 w-3" />
+                <span>Download Selected</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set())}
+                className="rounded-full px-2.5 py-1 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
 
         <div key={tableTab} className="animate-content-in overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200/60 text-xs font-medium text-slate-500 dark:border-white/10 dark:text-slate-400">
-                <th className="px-6 py-3.5">Reference</th>
-                <th className="px-6 py-3.5">Date</th>
-                <th className="px-6 py-3.5">Status</th>
-                <th className="px-6 py-3.5 text-right">Amount</th>
+                <th className="w-10 px-4 py-3.5">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all"
+                    checked={
+                      filteredRows.length > 0 &&
+                      filteredRows.every((r: any) => selectedIds.has(String(r.id)))
+                    }
+                    onChange={toggleSelectAll}
+                    className="h-3.5 w-3.5 rounded border-slate-300"
+                  />
+                </th>
+                <th className="px-4 py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('ref')}
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    Reference {renderSortIcon('ref')}
+                  </button>
+                </th>
+                <th className="px-4 py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('date')}
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    Date {renderSortIcon('date')}
+                  </button>
+                </th>
+                <th className="px-4 py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('status')}
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    Status {renderSortIcon('status')}
+                  </button>
+                </th>
+                <th className="px-4 py-3.5 text-right">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('amount')}
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    Amount {renderSortIcon('amount')}
+                  </button>
+                </th>
                 <th className="no-print px-6 py-3.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/60 dark:divide-white/5">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-10 text-center text-sm text-slate-400">
+                  <td colSpan={6} className="px-6 py-10 text-center text-sm text-slate-400">
                     No matching records found.
                   </td>
                 </tr>
               ) : (
                 filteredRows.map((row: any) => {
-                  if (tableTab === 'bills') {
-                    const amt = Number(row.amount ?? row.grand_total ?? 0);
-                    const isPaid = row.status === 'paid';
-                    return (
-                      <tr key={row.id} className="transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
-                        <td className="font-mono-code px-6 py-4 text-xs font-medium text-slate-900 dark:text-white">
-                          {row.invoice_no}
-                        </td>
-                        <td className="tabular-nums px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
-                          {formatShortDate(row.invoice_date || row.created_at)}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                              isPaid
-                                ? 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
-                                : 'bg-amber-500/10 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300'
-                            }`}
+                  const rawDate =
+                    tableTab === 'invoices'
+                      ? row.invoice_date || row.created_at
+                      : tableTab === 'payments'
+                      ? row.payment_date || row.created_at
+                      : row.order_date;
+                  const { year, monthKey, monthLabel } = formatYearMonth(rawDate);
+                  const showYear = sortField === 'date' && year !== lastYearSeen;
+                  const showMonth = sortField === 'date' && monthKey !== lastMonthSeen;
+                  if (sortField === 'date') {
+                    lastYearSeen = year;
+                    lastMonthSeen = monthKey;
+                  }
+
+                  const idStr = String(row.id);
+                  const isChecked = selectedIds.has(idStr);
+
+                  const breakRows = (
+                    <>
+                      {showYear && (
+                        <tr className="bg-slate-100/80 dark:bg-white/[0.06]">
+                          <td
+                            colSpan={6}
+                            className="px-6 py-1.5 text-[11px] font-bold tracking-wider text-slate-600 uppercase dark:text-slate-300"
                           >
-                            {isPaid ? 'Paid' : 'Open'}
-                          </span>
-                        </td>
-                        <td className="tabular-nums px-6 py-4 text-right font-medium text-slate-900 dark:text-white">
-                          {formatINR(amt)}
-                        </td>
-                        <td className="no-print px-6 py-4 text-right">
-                          <div className="inline-flex items-center gap-2">
-                            <a
-                              href={portalApi.getInvoicePdfUrl(token, row.id)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                            >
-                              PDF
-                            </a>
-                            {!isPaid && (
+                            {year}
+                          </td>
+                        </tr>
+                      )}
+                      {showMonth && (
+                        <tr className="bg-slate-50/70 dark:bg-white/[0.025]">
+                          <td
+                            colSpan={6}
+                            className="px-6 py-1 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+                          >
+                            {monthLabel}
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  );
+
+                  if (tableTab === 'invoices') {
+                    const amt = Number(row.amount ?? row.grand_total ?? 0);
+                    const meta = computed.invoiceMeta.get(row.id);
+                    const status = meta?.status || 'Pending';
+                    const isHighlighted = highlightedRef === row.invoice_no;
+                    const statusCls =
+                      status === 'Paid'
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
+                        : status === 'Partial'
+                        ? 'bg-sky-500/10 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300'
+                        : status === 'Overdue'
+                        ? 'bg-rose-500/10 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300'
+                        : 'bg-amber-500/10 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300';
+
+                    return (
+                      <React.Fragment key={`inv-${row.id}`}>
+                        {breakRows}
+                        <tr
+                          data-ref-id={row.invoice_no}
+                          className={`transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02] ${
+                            isHighlighted ? 'bg-indigo-500/10 ring-1 ring-indigo-500/40' : ''
+                          }`}
+                        >
+                          <td className="px-4 py-4">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleSelect(idStr)}
+                              className="h-3.5 w-3.5 rounded border-slate-300"
+                            />
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="font-mono-code text-xs font-medium text-slate-900 dark:text-white">
+                              {row.invoice_no}
+                            </div>
+                            {(meta?.linkedPaymentRefs.length || meta?.linkedOrderRefs.length) ? (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {meta?.linkedPaymentRefs.map((ref) => (
+                                  <button
+                                    key={ref}
+                                    type="button"
+                                    onClick={() => jumpToRecord('payments', ref)}
+                                    className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                                  >
+                                    Pay: {ref}
+                                  </button>
+                                ))}
+                                {meta?.linkedOrderRefs.map((ref) => (
+                                  <button
+                                    key={ref}
+                                    type="button"
+                                    onClick={() => jumpToRecord('orders', ref)}
+                                    className="rounded bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 hover:bg-indigo-500/20 dark:text-indigo-300"
+                                  >
+                                    Order: {ref}
+                                  </button>
+                                ))}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="tabular-nums px-4 py-4 text-xs text-slate-500 dark:text-slate-400">
+                            {formatShortDate(rawDate)}
+                          </td>
+                          <td className="px-4 py-4">
+                            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${statusCls}`}>
+                              {status}
+                            </span>
+                          </td>
+                          <td className="tabular-nums px-4 py-4 text-right font-medium text-slate-900 dark:text-white">
+                            {formatINR(amt)}
+                            {status === 'Partial' && meta && (
+                              <div className="text-[10px] font-normal text-amber-600 dark:text-amber-400">
+                                Due {formatINR(meta.due)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="no-print px-6 py-4 text-right">
+                            <div className="inline-flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => onGoToPay(amt)}
-                                className="rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-600 transition hover:bg-indigo-500/20 dark:bg-indigo-400/15 dark:text-indigo-300"
+                                onClick={() =>
+                                  setPreviewPdf({
+                                    title: `Invoice ${row.invoice_no}`,
+                                    url: portalApi.getInvoicePdfUrl(token, row.id),
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
                               >
-                                Pay
+                                <Eye className="h-3 w-3" />
+                                <span>View</span>
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+                              {status !== 'Paid' && (
+                                <button
+                                  type="button"
+                                  onClick={() => onGoToPay(meta?.due ?? amt)}
+                                  className="rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-600 transition hover:bg-indigo-500/20 dark:bg-indigo-400/15 dark:text-indigo-300"
+                                >
+                                  Pay
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      </React.Fragment>
                     );
                   }
 
                   if (tableTab === 'payments') {
-                    const amt = Number(
-                      row.type === 'CREDIT_NOTE' ? row.credit_amount ?? row.amount ?? 0 : row.amount ?? 0
-                    );
+                    const ref = row.reference_number || `PMT-${row.id}`;
+                    const amt = getPaymentAmount(row);
+                    const methodLabel = formatPaymentMethod(row.payment_medium, row.type);
+                    const isCredit = String(row.type || '').toUpperCase() === 'CREDIT_NOTE';
+                    const linkedInvs = computed.paymentLinkedInvoices.get(row.id) || [];
+                    const isHighlighted = highlightedRef === ref;
+
                     return (
-                      <tr key={row.id} className="transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
-                        <td className="font-mono-code px-6 py-4 text-xs font-medium text-slate-900 dark:text-white">
-                          {row.reference_number || `PMT-${row.id}`}
-                        </td>
-                        <td className="tabular-nums px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
-                          {formatShortDate(row.payment_date || row.created_at)}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-white/10 dark:text-slate-300">
-                            {row.payment_medium || row.type || 'PAYMENT'}
-                          </span>
-                        </td>
-                        <td className="tabular-nums px-6 py-4 text-right font-medium text-emerald-600 dark:text-emerald-400">
-                          −{formatINR(amt)}
-                        </td>
-                        <td className="no-print px-6 py-4 text-right text-xs text-slate-400">
-                          Recorded
-                        </td>
-                      </tr>
+                      <React.Fragment key={`pmt-${row.id}`}>
+                        {breakRows}
+                        <tr
+                          data-ref-id={ref}
+                          className={`transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02] ${
+                            isHighlighted ? 'bg-indigo-500/10 ring-1 ring-indigo-500/40' : ''
+                          }`}
+                        >
+                          <td className="px-4 py-4">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleSelect(idStr)}
+                              className="h-3.5 w-3.5 rounded border-slate-300"
+                            />
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="font-mono-code text-xs font-medium text-slate-900 dark:text-white">
+                              {ref}
+                            </div>
+                            {linkedInvs.length > 0 && (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {linkedInvs.map((invNo) => (
+                                  <button
+                                    key={invNo}
+                                    type="button"
+                                    onClick={() => jumpToRecord('invoices', invNo)}
+                                    className="rounded bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 hover:bg-indigo-500/20 dark:text-indigo-300"
+                                  >
+                                    Invoice: {invNo}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                          <td className="tabular-nums px-4 py-4 text-xs text-slate-500 dark:text-slate-400">
+                            {formatShortDate(rawDate)}
+                          </td>
+                          <td className="px-4 py-4">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                                isCredit
+                                  ? 'bg-purple-500/10 text-purple-700 dark:bg-purple-400/15 dark:text-purple-300'
+                                  : 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
+                              }`}
+                            >
+                              {methodLabel}
+                            </span>
+                          </td>
+                          <td className="tabular-nums px-4 py-4 text-right font-medium text-emerald-600 dark:text-emerald-400">
+                            −{formatINR(amt)}
+                          </td>
+                          <td className="no-print px-6 py-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewPdf({
+                                  title: `${methodLabel} — ${ref}`,
+                                  url: portalApi.getLedgerPdfUrl(token),
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
+                            >
+                              <Eye className="h-3 w-3" />
+                              <span>View</span>
+                            </button>
+                          </td>
+                        </tr>
+                      </React.Fragment>
                     );
                   }
 
+                  const orderStatus = formatOrderStatus(row);
+                  const isHighlighted = highlightedRef === row.order_number;
                   return (
-                    <tr key={row.id} className="transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
-                      <td className="font-mono-code px-6 py-4 text-xs font-medium text-slate-900 dark:text-white">
-                        {row.order_number}
-                      </td>
-                      <td className="tabular-nums px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
-                        {formatShortDate(row.order_date)}
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="inline-flex rounded-full bg-indigo-500/10 px-2.5 py-0.5 text-xs font-medium capitalize text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300">
-                          {row.current_stage || row.status || 'pending'}
-                        </span>
-                      </td>
-                      <td className="tabular-nums px-6 py-4 text-right font-medium text-slate-900 dark:text-white">
-                        {formatINR(row.total_amount)}
-                      </td>
-                      <td className="no-print px-6 py-4 text-right text-xs text-slate-500 dark:text-slate-400">
-                        {row.item_count || row.items?.length || 0} items
-                      </td>
-                    </tr>
+                    <React.Fragment key={`ord-${row.id}`}>
+                      {breakRows}
+                      <tr
+                        data-ref-id={row.order_number}
+                        className={`transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02] ${
+                          isHighlighted ? 'bg-indigo-500/10 ring-1 ring-indigo-500/40' : ''
+                        }`}
+                      >
+                        <td className="px-4 py-4">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelect(idStr)}
+                            className="h-3.5 w-3.5 rounded border-slate-300"
+                          />
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="font-mono-code text-xs font-medium text-slate-900 dark:text-white">
+                            {row.order_number}
+                          </div>
+                          {row.bill_reference && (
+                            <div className="mt-1">
+                              <button
+                                type="button"
+                                onClick={() => jumpToRecord('invoices', row.bill_reference)}
+                                className="rounded bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 hover:bg-indigo-500/20 dark:text-indigo-300"
+                              >
+                                Invoice: {row.bill_reference}
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                        <td className="tabular-nums px-4 py-4 text-xs text-slate-500 dark:text-slate-400">
+                          {formatShortDate(rawDate)}
+                        </td>
+                        <td className="px-4 py-4">
+                          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${orderStatus.cls}`}>
+                            {orderStatus.label}
+                          </span>
+                        </td>
+                        <td className="tabular-nums px-4 py-4 text-right font-medium text-slate-900 dark:text-white">
+                          {formatINR(row.total_amount)}
+                        </td>
+                        <td className="no-print px-6 py-4 text-right text-xs text-slate-500 dark:text-slate-400">
+                          {row.item_count || row.items?.length || 0} items
+                        </td>
+                      </tr>
+                    </React.Fragment>
                   );
                 })
               )}
@@ -441,6 +1116,51 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
           </table>
         </div>
       </section>
+
+      {/* PDF Preview Modal */}
+      {previewPdf && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-white/10">
+              <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                {previewPdf.title}
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={previewPdf.url}
+                  download
+                  className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white dark:bg-white dark:text-slate-950"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download</span>
+                </a>
+                <a
+                  href={previewPdf.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 dark:border-white/10 dark:text-slate-300"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Open</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewPdf(null)}
+                  aria-label="Close preview"
+                  className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <iframe
+              src={previewPdf.url}
+              title={previewPdf.title}
+              className="h-full w-full flex-1 bg-slate-100 dark:bg-slate-900"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
