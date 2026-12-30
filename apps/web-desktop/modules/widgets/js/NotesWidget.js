@@ -42,10 +42,12 @@ export function createNotesWidget(instanceId) {
     const resizeBtn = container.querySelector('.mac-w-widget-resize-btn');
 
     const fetchServerNote = async () => {
+      if (!instanceId || instanceId === 'preview') return;
       try {
-        const response = await fetch(`/api/quick-notes/${instanceId}`);
+        const response = await fetch(`/api/v1/quick-notes/${encodeURIComponent(instanceId)}`);
         if (response.ok) {
-          const data = await response.json();
+          const json = await response.json();
+          const data = json?.data ?? json;
           const serverHasContent = data && ((data.title && data.title.trim()) || (data.content && data.content.trim()));
           const localHasContent = (state.title && state.title.trim()) || (state.content && state.content.trim());
           
@@ -65,7 +67,7 @@ export function createNotesWidget(instanceId) {
             saveServerNote();
           }
         } else {
-          console.warn(`NotesWidget: Server returned ${response.status} for fetch`, await response.text());
+          console.warn(`NotesWidget: Server returned ${response.status} for fetch`);
         }
       } catch (e) {
         console.error('NotesWidget: Failed to fetch from server:', e);
@@ -74,6 +76,7 @@ export function createNotesWidget(instanceId) {
 
     let saveTimeout = null;
     const saveServerNote = () => {
+      if (!instanceId || instanceId === 'preview') return;
       clearTimeout(saveTimeout);
       saveTimeout = setTimeout(async () => {
         try {
@@ -81,8 +84,8 @@ export function createNotesWidget(instanceId) {
           const headers = { 'Content-Type': 'application/json' };
           if (csrfToken) headers['X-CSRF-Token'] = decodeURIComponent(csrfToken);
 
-          const response = await fetch(`/api/quick-notes/${instanceId}`, {
-            method: 'POST',
+          const response = await fetch(`/api/v1/quick-notes/${encodeURIComponent(instanceId)}`, {
+            method: 'PUT',
             headers,
             body: JSON.stringify({
               title: state.title,
@@ -99,13 +102,13 @@ export function createNotesWidget(instanceId) {
     };
 
     window.addEventListener('beforeunload', () => {
-      if (saveTimeout) {
+      if (saveTimeout && instanceId && instanceId !== 'preview') {
         clearTimeout(saveTimeout);
         const csrfToken = document.cookie.split('; ').find(row => row.startsWith('csrf_token='))?.split('=')[1];
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken) headers['X-CSRF-Token'] = decodeURIComponent(csrfToken);
-        fetch(`/api/quick-notes/${instanceId}`, {
-          method: 'POST',
+        fetch(`/api/v1/quick-notes/${encodeURIComponent(instanceId)}`, {
+          method: 'PUT',
           headers,
           body: JSON.stringify({
             title: state.title,

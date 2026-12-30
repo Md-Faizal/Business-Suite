@@ -25,7 +25,7 @@ pub fn directory_router() -> Router<AppState> {
 }
 
 pub fn settings_router() -> Router<AppState> {
-    Router::new().route("/", get(list_settings).put(upsert_setting))
+    Router::new().route("/", get(list_settings).put(upsert_settings).post(upsert_settings))
 }
 
 async fn list_raw_materials(State(state): State<AppState>) -> Response {
@@ -77,18 +77,82 @@ async fn list_settings(State(state): State<AppState>) -> Response {
     }
 }
 
-async fn upsert_setting(
+async fn upsert_settings(
     State(state): State<AppState>,
-    Json(input): Json<SettingInput>,
+    Json(payload): Json<serde_json::Value>,
 ) -> Response {
-    if let Err(err) = validate_setting(&input) {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": err })))
+    // 1. Canonical single-setting payload: { setting_key, setting_value, setting_type? }
+    if payload.get("setting_key").is_some() {
+        let input: SettingInput = match serde_json::from_value(payload) {
+            Ok(i) => i,
+            Err(e) => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "ok": false, "error": DomainError::validation(e.to_string()) })),
+                )
+                    .into_response();
+            }
+        };
+        if let Err(err) = validate_setting(&input) {
+            return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": err })))
+                .into_response();
+        }
+        return match state.db.upsert_setting(&input) {
+            Ok(item) => (StatusCode::OK, Json(ApiEnvelope::ok(item))).into_response(),
+            Err(err) => err_resp(err),
+        };
+    }
+
+    // 2. Batch settings map: { settings: { key: value, ... } } or flat { key: value, ... }
+    let map_opt = payload
+        .get("settings")
+        .and_then(|v| v.as_object())
+        .or_else(|| payload.as_object());
+
+    let Some(map) = map_opt else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": DomainError::validation("Expected setting_key/setting_value or settings object") })),
+        )
             .into_response();
+    };
+
+    let mut updated = Vec::new();
+    let mut skipped_shell_keys = Vec::new();
+    for (k, v) in map {
+        let setting_type = match v {
+            serde_json::Value::Bool(_) => "boolean",
+            serde_json::Value::Number(_) => "number",
+            serde_json::Value::Object(_) | serde_json::Value::Array(_) => "json",
+            _ => "string",
+        };
+        let setting_value = match v {
+            serde_json::Value::String(s) => s.clone(),
+            other => other.to_string(),
+        };
+        let input = SettingInput {
+            setting_key: k.clone(),
+            setting_value,
+            setting_type: Some(setting_type.to_string()),
+        };
+        if validate_setting(&input).is_err() {
+            skipped_shell_keys.push(k.clone());
+            continue;
+        }
+        match state.db.upsert_setting(&input) {
+            Ok(item) => updated.push(item),
+            Err(err) => return err_resp(err),
+        }
     }
-    match state.db.upsert_setting(&input) {
-        Ok(item) => (StatusCode::OK, Json(ApiEnvelope::ok(item))).into_response(),
-        Err(err) => err_resp(err),
-    }
+
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({
+            "updated": updated,
+            "skipped_shell_keys": skipped_shell_keys
+        }))),
+    )
+        .into_response()
 }
 
 fn err_resp(err: DomainError) -> Response {

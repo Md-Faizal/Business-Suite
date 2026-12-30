@@ -107,9 +107,10 @@ export class SettingsApp extends AppWindow {
 
   async applyRoleScoping() {
     try {
-      const response = await fetch('/api/auth/verify');
-      const data = await response.json();
-      this.userRole = (response.ok && data.user?.role) ? data.user.role : 'owner';
+      const response = await fetch('/api/v1/auth/nexus/me');
+      const json = response.ok ? await response.json() : null;
+      const user = json?.data?.user ?? json?.user ?? null;
+      this.userRole = user?.role || 'owner';
       
       if (this.userRole === 'worker') {
         // Workers can access their profile, desktop/dock settings, wallpapers, and Android app
@@ -1303,20 +1304,21 @@ export class SettingsApp extends AppWindow {
 
   async fetchAndSyncProfile() {
     try {
-      const res = await fetch('/api/profile');
-      const data = await res.json();
-      
-      if (data.success && data.profile) {
-        const sidebar = document.getElementById(this.containerId).querySelector('.settings-sidebar');
+      const res = await fetch('/api/v1/auth/nexus/me');
+      if (!res.ok) return;
+      const json = await res.json();
+      const profile = json?.data?.user ?? json?.user ?? json?.profile ?? null;
+      if (profile) {
+        const sidebar = document.getElementById(this.containerId)?.querySelector('.settings-sidebar');
         if (!sidebar) return;
         
         const avatarEl = sidebar.querySelector('.sidebar-avatar');
         const nameEl = sidebar.querySelector('.sidebar-name');
         const subtitleEl = sidebar.querySelector('.sidebar-subtitle');
         
-        const displayPhoto = data.profile.display_picture || data.profile.profile_picture;
-        const displayName = data.profile.display_name || data.profile.full_name;
-        const displayEmail = data.profile.display_email || data.profile.email_id;
+        const displayPhoto = profile.display_picture || profile.profile_picture || profile.avatar_url;
+        const displayName = profile.display_name || profile.full_name || profile.name;
+        const displayEmail = profile.display_email || profile.email_id || profile.email;
 
         if (avatarEl && displayPhoto) {
           avatarEl.innerHTML = `<img src="${displayPhoto}" alt="Profile" class="sidebar-avatar-img">`;
@@ -1413,12 +1415,12 @@ export class SettingsApp extends AppWindow {
       if (backendLastCheck) backendLastCheck.textContent = timestamp;
 
       try {
-        const settingsRes = await fetch('/api/settings/health/status');
-        if (!settingsRes.ok) throw new Error('Settings health endpoint not responding');
+        const settingsRes = await fetch('/api/v1/health');
+        if (!settingsRes.ok) throw new Error('Health endpoint not responding');
 
         const healthData = await settingsRes.json();
-        const dbConnected = healthData.database?.connected;
-        const settingsCount = healthData.database?.settings_count || 0;
+        const dbConnected = Boolean(healthData.ok || healthData.healthy || healthData.database?.connected);
+        const settingsCount = healthData.database?.settings_count;
 
         const databaseStatus = document.getElementById('databaseStatus');
         const databaseStatusIcon = document.getElementById('databaseStatusIcon');
@@ -1429,7 +1431,11 @@ export class SettingsApp extends AppWindow {
             databaseStatus.style.color = '#34C759';
           }
           if (databaseStatusIcon) databaseStatusIcon.textContent = '✓';
-          if (databaseTables) databaseTables.textContent = `Settings DB (${settingsCount} rows)`;
+          if (databaseTables) {
+            databaseTables.textContent = settingsCount !== undefined
+              ? `Settings DB (${settingsCount} rows)`
+              : `${healthData.service || 'erp-crm-core'} (${healthData.status || 'healthy'})`;
+          }
         } else {
           if (databaseStatus) {
             databaseStatus.textContent = '🔴 Offline';
@@ -2124,11 +2130,11 @@ export class SettingsApp extends AppWindow {
       // Update theme immediately across document
       this.applyTheme();
 
-      // Save to backend database
+      // Save to backend database (PUT is the canonical upsert method)
       await fetch('/api/v1/settings', {
-        method: 'POST',
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.settings)
+        body: JSON.stringify({ settings: this.settings })
       });
     } catch (e) {
       log.error('[Settings] Failed to save settings:', e);

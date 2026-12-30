@@ -64,6 +64,41 @@ struct ShellPrefInput {
     pub value: String,
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+struct ReminderItemRecord {
+    id: String,
+    title: String,
+    completed: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct ReminderItemInput {
+    id: String,
+    #[serde(alias = "text")]
+    title: String,
+    #[serde(default)]
+    completed: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct SyncRemindersInput {
+    #[serde(alias = "reminders")]
+    items: Vec<ReminderItemInput>,
+}
+
+#[derive(Debug, Deserialize)]
+struct QuickNoteInput {
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    content: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct PreferenceValueInput {
+    value: serde_json::Value,
+}
+
 fn open_db(url: &str) -> Result<Connection, String> {
     let path_str = url.strip_prefix("file:").unwrap_or(url);
     let conn = if path_str == ":memory:" {
@@ -101,6 +136,21 @@ fn open_db(url: &str) -> Result<Connection, String> {
              due_date TEXT,
              completed INTEGER DEFAULT 0,
              created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+         );
+         CREATE TABLE IF NOT EXISTS reminder_items (
+             list_id TEXT NOT NULL,
+             id TEXT NOT NULL,
+             title TEXT NOT NULL,
+             completed INTEGER DEFAULT 0,
+             sort_order INTEGER DEFAULT 0,
+             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+             PRIMARY KEY (list_id, id)
+         );
+         CREATE TABLE IF NOT EXISTS quick_notes (
+             id TEXT PRIMARY KEY,
+             title TEXT DEFAULT '',
+             content TEXT DEFAULT '',
+             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
          );
          CREATE TABLE IF NOT EXISTS shell_preferences (
              pref_key TEXT PRIMARY KEY,
@@ -330,12 +380,208 @@ async fn upsert_shell_pref(State(s): State<AppState>, Json(input): Json<ShellPre
     (StatusCode::OK, Json(json!({ "ok": true, "data": { "key": input.key.trim(), "value": input.value } }))).into_response()
 }
 
+async fn list_reminders(State(s): State<AppState>, AxumPath(list_id): AxumPath<String>) -> Response {
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    let mut stmt = match conn.prepare(
+        "SELECT id, title, completed FROM reminder_items WHERE list_id = ?1 ORDER BY sort_order ASC, updated_at ASC",
+    ) {
+        Ok(st) => st,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    };
+    let rows = stmt
+        .query_map(params![list_id], |r| {
+            let completed_int: i64 = r.get(2)?;
+            Ok(ReminderItemRecord {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                completed: completed_int != 0,
+            })
+        })
+        .and_then(|iter| iter.collect::<Result<Vec<_>, _>>());
+    match rows {
+        Ok(items) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "data": { "list_id": list_id, "items": items } })),
+        )
+            .into_response(),
+        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn sync_reminders(
+    State(s): State<AppState>,
+    AxumPath(list_id): AxumPath<String>,
+    Json(input): Json<SyncRemindersInput>,
+) -> Response {
+    let mut conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    let tx = match conn.transaction() {
+        Ok(t) => t,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    };
+    if let Err(e) = tx.execute("DELETE FROM reminder_items WHERE list_id = ?1", params![list_id]) {
+        return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+    }
+    for (idx, item) in input.items.iter().enumerate() {
+        if let Err(e) = tx.execute(
+            "INSERT INTO reminder_items (list_id, id, title, completed, sort_order, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, CURRENT_TIMESTAMP)",
+            params![list_id, item.id.trim(), item.title.trim(), if item.completed { 1 } else { 0 }, idx as i64],
+        ) {
+            return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+        }
+    }
+    if let Err(e) = tx.commit() {
+        return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+    }
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "data": { "list_id": list_id, "count": input.items.len() } })),
+    )
+        .into_response()
+}
+
+async fn delete_reminders(State(s): State<AppState>, AxumPath(list_id): AxumPath<String>) -> Response {
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    match conn.execute("DELETE FROM reminder_items WHERE list_id = ?1", params![list_id]) {
+        Ok(deleted) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "data": { "list_id": list_id, "deleted": deleted } })),
+        )
+            .into_response(),
+        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn get_quick_note(State(s): State<AppState>, AxumPath(id): AxumPath<String>) -> Response {
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    let row: Result<Option<(String, String, String)>, _> = conn
+        .query_row(
+            "SELECT COALESCE(title, ''), COALESCE(content, ''), COALESCE(updated_at, '') FROM quick_notes WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional();
+    match row {
+        Ok(Some((title, content, updated_at))) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "data": { "id": id, "title": title, "content": content, "updated_at": updated_at } })),
+        )
+            .into_response(),
+        Ok(None) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "data": { "id": id, "title": "", "content": "", "updated_at": "" } })),
+        )
+            .into_response(),
+        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn upsert_quick_note(
+    State(s): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(input): Json<QuickNoteInput>,
+) -> Response {
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    if let Err(e) = conn.execute(
+        "INSERT INTO quick_notes (id, title, content, updated_at) VALUES (?1, ?2, ?3, CURRENT_TIMESTAMP)
+         ON CONFLICT(id) DO UPDATE SET title = excluded.title, content = excluded.content, updated_at = CURRENT_TIMESTAMP",
+        params![id, input.title, input.content],
+    ) {
+        return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+    }
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "data": { "id": id, "title": input.title, "content": input.content } })),
+    )
+        .into_response()
+}
+
+async fn delete_quick_note(State(s): State<AppState>, AxumPath(id): AxumPath<String>) -> Response {
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    match conn.execute("DELETE FROM quick_notes WHERE id = ?1", params![id]) {
+        Ok(n) if n > 0 => (StatusCode::OK, Json(json!({ "ok": true, "data": { "deleted_id": id } }))).into_response(),
+        Ok(_) => err_resp(StatusCode::NOT_FOUND, "Quick note not found"),
+        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn get_preference(State(s): State<AppState>, AxumPath(key): AxumPath<String>) -> Response {
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    let val: Result<Option<String>, _> = conn
+        .query_row(
+            "SELECT pref_value FROM shell_preferences WHERE pref_key = ?1",
+            params![key],
+            |r| r.get(0),
+        )
+        .optional();
+    match val {
+        Ok(Some(raw)) => {
+            let parsed = serde_json::from_str::<serde_json::Value>(&raw)
+                .unwrap_or_else(|_| serde_json::Value::String(raw));
+            (StatusCode::OK, Json(json!({ "ok": true, "data": { "key": key, "value": parsed, "is_default": false } }))).into_response()
+        }
+        Ok(None) => (StatusCode::OK, Json(json!({ "ok": true, "data": { "key": key, "value": null, "is_default": true } }))).into_response(),
+        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn put_preference(
+    State(s): State<AppState>,
+    AxumPath(key): AxumPath<String>,
+    Json(input): Json<PreferenceValueInput>,
+) -> Response {
+    let trimmed = key.trim();
+    if trimmed.is_empty() {
+        return err_resp(StatusCode::BAD_REQUEST, "key is required");
+    }
+    let serialized = match &input.value {
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    let conn = match s.conn.lock() {
+        Ok(c) => c,
+        Err(_) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "DB lock error"),
+    };
+    if let Err(e) = conn.execute(
+        "INSERT INTO shell_preferences (pref_key, pref_value, updated_at) VALUES (?1, ?2, CURRENT_TIMESTAMP)
+         ON CONFLICT(pref_key) DO UPDATE SET pref_value = excluded.pref_value, updated_at = CURRENT_TIMESTAMP",
+        params![trimmed, serialized],
+    ) {
+        return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+    }
+    (StatusCode::OK, Json(json!({ "ok": true, "data": { "key": trimmed, "value": input.value } }))).into_response()
+}
+
 fn build_router(state: AppState) -> Router {
     let api = Router::new()
         .route("/health", get(health))
         .route("/notes", get(list_notes).post(create_note))
         .route("/notes/:id", delete(delete_note))
+        .route("/quick-notes/:id", get(get_quick_note).put(upsert_quick_note).delete(delete_quick_note))
+        .route("/reminders/:list_id", get(list_reminders).put(sync_reminders).delete(delete_reminders))
         .route("/calendar/events", get(list_events).post(create_event))
+        .route("/preferences/:key", get(get_preference).put(put_preference))
         .route("/shell/preferences", put(upsert_shell_pref))
         .route("/shell/preferences/:key", get(get_shell_pref));
 

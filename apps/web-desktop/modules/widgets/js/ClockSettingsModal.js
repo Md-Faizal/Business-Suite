@@ -39,9 +39,11 @@ export class ClockSettingsModal {
 
   async fetchSettings() {
     try {
-      const response = await fetch('/api/clock/settings');
+      const response = await fetch('/api/v1/preferences/clock');
       if (response.ok) {
-        const data = await response.json();
+        const json = await response.json();
+        const data = json?.data?.value ?? (json?.mode ? json : null);
+        if (!data) return;
         this.settings = {
           mode: data.mode || 'auto',
           timezone: data.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -457,15 +459,17 @@ export class ClockSettingsModal {
       }
 
       try {
-        const response = await fetch('/api/clock/settings', {
-          method: 'POST',
+        const response = await fetch('/api/v1/preferences/clock', {
+          method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            mode: this.settings.mode,
-            timezone: this.settings.timezone,
-            cityName: this.settings.cityName,
-            manualOffset: this.settings.manualOffset,
-            worldClocks: this.worldClocks
+            value: {
+              mode: this.settings.mode,
+              timezone: this.settings.timezone,
+              cityName: this.settings.cityName,
+              manualOffset: this.settings.manualOffset,
+              worldClocks: this.worldClocks
+            }
           })
         });
 

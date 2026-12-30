@@ -28,12 +28,14 @@ export function createWeatherWidget() {
 
   const fetchServerSettings = async () => {
     try {
-      const response = await fetch('/api/weather/settings');
+      const response = await fetch('/api/v1/preferences/weather');
       if (response.ok) {
-        const data = await response.json();
+        const json = await response.json();
+        const isDefault = json?.data?.is_default ?? json?.isDefault ?? false;
+        const data = json?.data?.value ?? json;
         
         // If the server returns default settings (e.g. no saved preference in DB)
-        if (data.isDefault) {
+        if (isDefault || !data) {
           const localCity = localStorage.getItem(getScopedStorageKey('weather-city'));
           const localLat = localStorage.getItem(getScopedStorageKey('weather-lat'));
           const localLon = localStorage.getItem(getScopedStorageKey('weather-lon'));
@@ -131,15 +133,17 @@ export function createWeatherWidget() {
       const headers = { 'Content-Type': 'application/json' };
       if (csrfToken) headers['X-CSRF-Token'] = decodeURIComponent(csrfToken);
 
-      await fetch('/api/weather/settings', {
-        method: 'POST',
+      await fetch('/api/v1/preferences/weather', {
+        method: 'PUT',
         headers,
         body: JSON.stringify({
-          city: state.city,
-          lat: state.lat,
-          lon: state.lon,
-          unit: state.unit,
-          isExpanded: state.isExpanded ? 1 : 0
+          value: {
+            city: state.city,
+            lat: state.lat,
+            lon: state.lon,
+            unit: state.unit,
+            isExpanded: state.isExpanded ? 1 : 0
+          }
         })
       });
     } catch (e) {

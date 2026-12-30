@@ -319,8 +319,8 @@ export class DesktopWidgetsPanel {
       // Use 200px height for breathing room (prevents clipping), overflow:visible, and -68px margin to pull name up
       previewContainer.style.cssText = 'width: 180px; height: 200px; margin-bottom: -68px; pointer-events: none; transform: scale(0.65); transform-origin: top center; overflow: visible; border-radius: 24px; padding-top: 10px;';
       
-      // Use factory to create the actual live preview
-      const functionalWidget = WidgetFactory.create(widget.type);
+      // Use factory to create the actual live preview (skip server fetches via 'preview' id)
+      const functionalWidget = WidgetFactory.create(widget.type, 'preview');
       
       // Special scaling for the huge Digital Clock in the preview modal
       if (widget.type === 'welcomeclock') {

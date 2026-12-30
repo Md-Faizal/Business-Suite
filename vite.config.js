@@ -30,6 +30,13 @@ export default defineConfig(({ mode }) => {
             mkdirSync(billingDest, { recursive: true });
             cpSync(from, resolve(billingDest, file));
           }
+          // Copy widget stylesheets referenced dynamically by home.html and desktop-widgets.js
+          const widgetCssSrc = resolve(__dirname, 'apps/web-desktop/modules/widgets/css');
+          const widgetCssDest = resolve(__dirname, 'dist/modules/widgets/css');
+          if (existsSync(widgetCssSrc)) {
+            mkdirSync(widgetCssDest, { recursive: true });
+            cpSync(widgetCssSrc, widgetCssDest, { recursive: true });
+          }
         }
       },
       {

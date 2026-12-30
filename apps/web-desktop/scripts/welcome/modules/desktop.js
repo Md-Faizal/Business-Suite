@@ -1039,18 +1039,18 @@ export class DesktopManager {
     if (shortcut && shortcut.isWidget) {
       if (shortcut.widgetType === 'notes') {
         log.debug(`🗑️ Deleting quick note data for: ${appId}`);
-        fetch(`/api/quick-notes/${appId}`, { method: 'DELETE' })
+        fetch(`/api/v1/quick-notes/${encodeURIComponent(appId)}`, { method: 'DELETE' })
           .then(res => res.json())
           .then(data => {
-            if (data.success) log.debug(`✓ Note ${appId} deleted from server`);
+            if (data.ok || data.success) log.debug(`✓ Note ${appId} deleted from server`);
           })
           .catch(err => log.error('✗ Failed to delete note from server:', err));
       } else if (shortcut.widgetType === 'reminders') {
         log.debug(`🗑️ Deleting reminders data for: ${appId}`);
-        fetch(`/api/v1/reminders/${appId}`, { method: 'DELETE' })
+        fetch(`/api/v1/reminders/${encodeURIComponent(appId)}`, { method: 'DELETE' })
           .then(res => res.json())
           .then(data => {
-            if (data.success) log.debug(`✓ Reminders ${appId} deleted from server`);
+            if (data.ok || data.success) log.debug(`✓ Reminders ${appId} deleted from server`);
           })
           .catch(err => log.error('✗ Failed to delete reminders from server:', err));
       }

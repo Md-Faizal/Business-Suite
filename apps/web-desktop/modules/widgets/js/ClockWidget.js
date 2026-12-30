@@ -32,9 +32,11 @@ export function createClockWidget() {
   // Async fetch from server
   const fetchServerSettings = async () => {
     try {
-      const response = await fetch('/api/clock/settings');
+      const response = await fetch('/api/v1/preferences/clock');
       if (response.ok) {
-        const data = await response.json();
+        const json = await response.json();
+        const data = json?.data?.value ?? (json?.mode ? json : null);
+        if (!data) return;
         state.worldClocks = data.worldClocks || [];
         state.timeSettings = {
           mode: data.mode || 'auto',

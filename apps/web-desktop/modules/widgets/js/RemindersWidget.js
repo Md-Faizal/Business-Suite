@@ -14,12 +14,19 @@ export function createRemindersWidget(id) {
   let isExpanded = localStorage.getItem(getScopedStorageKey(`mac-reminders-expanded-${id}`)) === 'true';
 
   const fetchReminders = async () => {
+    if (!id || id === 'preview') return;
     try {
-      const response = await fetch(`/api/v1/reminders/${id}`);
-      const data = await response.json();
-      if (data.success && Array.isArray(data.reminders)) {
-        if (data.reminders.length > 0) {
-          reminders = data.reminders;
+      const response = await fetch(`/api/v1/reminders/${encodeURIComponent(id)}`);
+      if (!response.ok) return;
+      const json = await response.json();
+      const items = json?.data?.items || json?.reminders || [];
+      if (Array.isArray(items)) {
+        if (items.length > 0) {
+          reminders = items.map(r => ({
+            id: r.id,
+            text: r.title ?? r.text ?? '',
+            completed: Boolean(r.completed)
+          }));
           localStorage.setItem(storageKey, JSON.stringify(reminders));
           render();
         } else if (reminders.length > 0) {
@@ -128,16 +135,23 @@ export function createRemindersWidget(id) {
   const saveAndRender = async () => {
     localStorage.setItem(storageKey, JSON.stringify(reminders));
     render();
+    if (!id || id === 'preview') return;
 
     try {
       const csrfToken = document.cookie.split('; ').find(row => row.startsWith('csrf_token='))?.split('=')[1];
       const headers = { 'Content-Type': 'application/json' };
       if (csrfToken) headers['X-CSRF-Token'] = decodeURIComponent(csrfToken);
 
-      await fetch(`/api/v1/reminders/${id}`, {
-        method: 'POST',
+      await fetch(`/api/v1/reminders/${encodeURIComponent(id)}`, {
+        method: 'PUT',
         headers,
-        body: JSON.stringify({ reminders })
+        body: JSON.stringify({
+          items: reminders.map(r => ({
+            id: String(r.id),
+            title: r.text ?? r.title ?? '',
+            completed: Boolean(r.completed)
+          }))
+        })
       });
     } catch (error) {
       console.error('RemindersWidget: Failed to sync with server:', error);
