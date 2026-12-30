@@ -60,6 +60,24 @@ pub fn public_router() -> Router<AppState> {
             post(crate::routes::documents::preview_invoice_pdf),
         )
         .route("/public/ledger/events", post(public_track_ledger_event))
+        .route("/public/orders", post(public_submit_order))
+        .route("/public/payments/:code", get(public_get_payment_link))
+        .route(
+            "/public/payments/:code/confirm",
+            post(public_confirm_payment_link),
+        )
+        .route(
+            "/public/payments/:code/receipt.pdf",
+            get(public_get_payment_receipt_pdf),
+        )
+        .route(
+            "/public/payments/razorpay/create-order",
+            post(public_razorpay_not_configured),
+        )
+        .route(
+            "/public/payments/razorpay/verify",
+            post(public_razorpay_not_configured),
+        )
 }
 
 pub fn protected_router() -> Router<AppState> {
@@ -640,4 +658,315 @@ async fn public_get_invoice_pdf(
             Err(e) => return bad_req(&e.to_string()),
         };
     crate::routes::documents::preview_invoice_pdf(State(s), Json(req)).await
+}
+
+async fn public_submit_order(
+    State(s): State<AppState>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let token = payload
+        .get("token")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    if token.is_empty() {
+        return bad_req("Customer token is required");
+    }
+    let contacts = match s.db.list_contacts() {
+        Ok(c) => c,
+        Err(e) => return db_err(e),
+    };
+    let Some(contact) = contacts.into_iter().find(|c| {
+        c.ledger_token
+            .as_deref()
+            .map(|t| t.eq_ignore_ascii_case(token))
+            .unwrap_or(false)
+            || token.parse::<i64>().ok() == Some(c.id)
+    }) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Customer") })),
+        )
+            .into_response();
+    };
+
+    let items = payload
+        .get("items")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    if items.is_empty() {
+        return bad_req("At least one item is required");
+    }
+
+    let mut total_amount = 0.0;
+    let mut item_lines = Vec::new();
+    for it in &items {
+        let name = it
+            .get("product_name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Item");
+        let unit = it.get("unit").and_then(|v| v.as_str()).unwrap_or("");
+        let price = it.get("price").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let qty = it.get("quantity").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        total_amount += price * qty;
+        item_lines.push(format!("{name} ({unit}) x {qty}"));
+    }
+
+    let next_num = s.db.list_orders().map(|o| o.len() + 1).unwrap_or(1);
+    let order_number = format!("ORD-WEB-{next_num:04}");
+    let user_notes = payload.get("notes").and_then(|v| v.as_str()).unwrap_or("");
+    let order_notes = if user_notes.trim().is_empty() {
+        format!("Portal order: {}", item_lines.join(", "))
+    } else {
+        format!("{} | Items: {}", user_notes.trim(), item_lines.join(", "))
+    };
+
+    match s
+        .db
+        .create_order(contact.id, &order_number, "pending", total_amount, Some(&order_notes))
+    {
+        Ok(_) => (
+            StatusCode::CREATED,
+            Json(json!({
+                "ok": true,
+                "success": true,
+                "order_number": order_number,
+                "total_amount": total_amount,
+                "message": "Order submitted successfully"
+            })),
+        )
+            .into_response(),
+        Err(e) => db_err(e),
+    }
+}
+
+async fn public_get_payment_link(
+    State(s): State<AppState>,
+    Path(code): Path<String>,
+) -> Response {
+    let trimmed = code.trim();
+    if trimmed.is_empty() {
+        return bad_req("Payment link code is required");
+    }
+    let settings_map: std::collections::HashMap<String, String> = s
+        .db
+        .list_settings()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| (row.setting_key, row.setting_value))
+        .collect();
+    let company_name = settings_map
+        .get("company_legal_name")
+        .cloned()
+        .unwrap_or_else(|| "Utkal Chemical Aushadhalaya".to_string());
+    let bank_details = json!({
+        "company_name": company_name,
+        "account_holder": settings_map.get("bank_account_holder").cloned().unwrap_or_default(),
+        "account_number": settings_map.get("bank_account_number").cloned().unwrap_or_default(),
+        "ifsc": settings_map.get("bank_ifsc").cloned().unwrap_or_default(),
+        "branch": settings_map.get("bank_branch").cloned().unwrap_or_default(),
+        "upi_id": settings_map.get("bank_upi_id").or_else(|| settings_map.get("upi_id")).cloned().unwrap_or_default(),
+        "account_type": settings_map.get("bank_account_type").cloned().unwrap_or_else(|| "Current Account".to_string()),
+    });
+
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let row: Result<Option<(String, String, f64, Option<String>, Option<String>, Option<String>, Option<f64>, Option<String>, Option<String>, i64)>, _> = conn
+        .query_row(
+            "SELECT pl.link_code, COALESCE(pl.status, 'ACTIVE'), COALESCE(pl.amount, 0),
+                    pl.description, pl.claimed_utr, pl.payer_name, pl.claimed_amount,
+                    pl.claimed_notes, pl.claimed_at, pl.customer_id
+             FROM payment_links pl
+             WHERE UPPER(pl.link_code) = UPPER(?1)",
+            rusqlite::params![trimmed],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                    r.get(8)?,
+                    r.get(9)?,
+                ))
+            },
+        )
+        .ok()
+        .map(Some)
+        .ok_or(());
+    drop(conn);
+
+    let Some(Some((link_code, status, amount, description, claimed_utr, payer_name, claimed_amount, claimed_notes, claimed_at, customer_id))) = row.ok() else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": "Payment link not found or expired" })),
+        )
+            .into_response();
+    };
+
+    let customer = s
+        .db
+        .list_contacts()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|c| c.id == customer_id);
+
+    let confirmation = claimed_utr.map(|utr| {
+        json!({
+            "utr": utr,
+            "amount_claimed": claimed_amount.unwrap_or(amount),
+            "payer_name": payer_name.unwrap_or_default(),
+            "notes": claimed_notes,
+            "submitted_at": claimed_at.unwrap_or_default(),
+        })
+    });
+
+    (
+        StatusCode::OK,
+        Json(json!({
+            "code": link_code,
+            "status": status,
+            "amount": amount,
+            "customer_name": customer.as_ref().map(|c| c.name.as_str()).unwrap_or("Customer"),
+            "customer_token": customer.as_ref().and_then(|c| c.ledger_token.as_deref()),
+            "company_name": company_name,
+            "description": description.unwrap_or_default(),
+            "invoices": [],
+            "is_split": false,
+            "tranches": [],
+            "bank_details": bank_details,
+            "confirmation": confirmation,
+        })),
+    )
+        .into_response()
+}
+
+async fn public_confirm_payment_link(
+    State(s): State<AppState>,
+    Path(code): Path<String>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let utr = payload
+        .get("utr")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    let amount = payload.get("amount").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let payer_name = payload
+        .get("payer_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let notes = payload.get("notes").and_then(|v| v.as_str()).unwrap_or("");
+
+    let Ok(conn) = s.db.lock() else {
+        return db_err(DomainError::validation("Database lock error"));
+    };
+    let updated = conn.execute(
+        "UPDATE payment_links
+         SET status = 'CLAIMED', claimed_utr = ?1, claimed_amount = ?2,
+             payer_name = ?3, claimed_notes = ?4, claimed_at = CURRENT_TIMESTAMP,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE UPPER(link_code) = UPPER(?5)",
+        rusqlite::params![utr, amount, payer_name, notes, code.trim()],
+    );
+    match updated {
+        Ok(n) if n > 0 => (
+            StatusCode::OK,
+            Json(json!({
+                "ok": true,
+                "success": true,
+                "status": "CLAIMED",
+                "code": code.trim(),
+                "message": "Payment confirmation submitted for verification"
+            })),
+        )
+            .into_response(),
+        Ok(_) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": "Payment link not found" })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn public_get_payment_receipt_pdf(
+    State(s): State<AppState>,
+    Path(code): Path<String>,
+) -> Response {
+    use erp_documents::core_documents::pdf::{
+        render_payment_voucher_pdf, PaymentVoucherRenderData, VoucherType,
+    };
+    let data = PaymentVoucherRenderData {
+        voucher_type: VoucherType::ProvisionalReceipt,
+        reference_number: code.trim().to_string(),
+        payment_date: String::new(),
+        customer_name: "Customer".to_string(),
+        customer_gstin: String::new(),
+        customer_licence_no: String::new(),
+        customer_pan: String::new(),
+        customer_phone: String::new(),
+        customer_address: String::new(),
+        amount: 0.0,
+        payment_method: "UPI".to_string(),
+        linked_invoice_no: None,
+        linked_invoice_amount: None,
+        current_outstanding_due: None,
+        account_status: None,
+        aging_days: None,
+        due_percentage: None,
+        settlement_percentage: None,
+        total_billed_amount: None,
+        total_settled_amount: None,
+        overdue_since_date: None,
+        export_mode: false,
+        due_bills: vec![],
+        remarks: Some("Provisional payment link receipt".to_string()),
+        customer_ledger_token: None,
+        customer_id: None,
+        app_settings: s
+            .db
+            .list_settings()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| (r.setting_key, r.setting_value))
+            .collect(),
+    };
+    match render_payment_voucher_pdf(&data) {
+        Ok(pdf) => (
+            StatusCode::OK,
+            [
+                (axum::http::header::CONTENT_TYPE, "application/pdf"),
+                (axum::http::header::CACHE_CONTROL, "no-store"),
+                (axum::http::header::CONTENT_DISPOSITION, "inline"),
+            ],
+            pdf,
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": e })),
+        )
+            .into_response(),
+    }
+}
+
+async fn public_razorpay_not_configured() -> Response {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(json!({
+            "ok": false,
+            "error": "Online Razorpay checkout is not configured on the Rust server yet. Please use UPI / Bank Transfer."
+        })),
+    )
+        .into_response()
 }

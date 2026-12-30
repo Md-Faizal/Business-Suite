@@ -2652,7 +2652,7 @@ impl Database {
         Ok(affected > 0)
     }
 
-    fn lock(&self) -> Result<std::sync::MutexGuard<'_, Connection>, DomainError> {
+    pub(crate) fn lock(&self) -> Result<std::sync::MutexGuard<'_, Connection>, DomainError> {
         self.conn.lock().map_err(|_| DomainError {
             code: "DB_LOCK_ERROR".to_string(),
             message: "Database mutex poisoned".to_string(),

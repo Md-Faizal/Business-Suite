@@ -301,7 +301,7 @@ async fn get_pay(
     Path(code): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let path = format!("/api/billing/public/pay/{code}");
+    let path = format!("/api/v1/public/payments/{code}");
     let key = format!("pay:{code}");
     cached_get_proxy(&state, &headers, &path, Some(&key)).await
 }
@@ -311,7 +311,7 @@ async fn get_pay_receipt(
     Path(code): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let path = format!("/api/billing/public/pay/{code}/receipt.pdf");
+    let path = format!("/api/v1/public/payments/{code}/receipt.pdf");
     cached_get_proxy(&state, &headers, &path, None).await
 }
 
@@ -346,7 +346,7 @@ async fn post_order(
     mutation_post_proxy(
         &state,
         &headers,
-        "/api/billing/public/kiosk-order",
+        "/api/v1/public/orders",
         body,
         token.as_deref(),
     )
@@ -359,7 +359,7 @@ async fn post_pay_confirm(
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> Response {
-    let path = format!("/api/billing/public/pay/{code}/confirm");
+    let path = format!("/api/v1/public/payments/{code}/confirm");
     mutation_post_proxy(&state, &headers, &path, body, Some(&code)).await
 }
 
@@ -386,7 +386,7 @@ async fn post_razorpay_create_order(
     mutation_post_proxy(
         &state,
         &headers,
-        "/api/billing/public/razorpay/create-order",
+        "/api/v1/public/payments/razorpay/create-order",
         body,
         None,
     )
@@ -405,7 +405,7 @@ async fn post_razorpay_verify_payment(
     mutation_post_proxy(
         &state,
         &headers,
-        "/api/billing/public/razorpay/verify-payment",
+        "/api/v1/public/payments/razorpay/verify",
         body,
         code.as_deref(),
     )
