@@ -5,9 +5,13 @@ import {
   ArrowUpDown,
   ArrowUpRight,
   Calendar,
+  ChevronDown,
+  ChevronRight,
   Download,
+  ExternalLink,
   Eye,
   FileText,
+  Package,
   Search,
   ShoppingBag,
   X,
@@ -36,6 +40,10 @@ type DateRangePreset =
   | 'this_year'
   | 'last_year'
   | 'custom';
+
+function openNativePdf(url: string) {
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
 
 function formatDaysAgo(raw?: string | null): string {
   const ms = parseDateMs(raw);
@@ -164,7 +172,12 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [highlightedRef, setHighlightedRef] = useState<string | null>(null);
-  const [previewPdf, setPreviewPdf] = useState<PdfPreviewState | null>(null);
+  const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
+  const [orderModal, setOrderModal] = useState<any | null>(null);
+
+  const toggleExpand = (key: string) => {
+    setExpandedRowKey((prev) => (prev === key ? null : key));
+  };
 
   const computed = useMemo(() => {
     const rawInvoices = ledger.bills || [];
@@ -558,12 +571,9 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
       if (!res.ok) throw new Error('Unable to merge selected PDFs');
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
-      setPreviewPdf({
-        title: `Merged ${tableTab === 'invoices' ? 'Invoices' : 'Payments'} (${chosenIds.length})`,
-        url: blobUrl,
-      });
+      openNativePdf(blobUrl);
     } catch {
-      openLedgerPdf(`Account Statement — ${ledger.customer.name}`);
+      openNativePdf(portalApi.getLedgerPdfUrl(token));
     }
   };
 
@@ -610,11 +620,8 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
     );
   };
 
-  const openLedgerPdf = (autoTitle?: string) => {
-    setPreviewPdf({
-      title: autoTitle || `Full Ledger Statement — ${ledger.customer.name}`,
-      url: portalApi.getLedgerPdfUrl(token),
-    });
+  const openLedgerPdf = (_autoTitle?: string) => {
+    openNativePdf(portalApi.getLedgerPdfUrl(token));
   };
 
   let lastYearSeen = '';
@@ -856,6 +863,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
             onChange={(next) => {
               setTableTab(next);
               setSelectedIds(new Set());
+              setExpandedRowKey(null);
             }}
             options={[
               { id: 'invoices', label: `Invoices (${ledger.bills.length})` },
@@ -1014,7 +1022,12 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                     Amount {renderSortIcon('amount')}
                   </button>
                 </th>
-                <th className="no-print px-6 py-3.5 text-right">Action</th>
+                <th className="no-print w-[148px] px-4 py-3.5 text-right">
+                  <div className="inline-grid grid-cols-[72px_56px] gap-2 text-center">
+                    <span>View</span>
+                    <span>{tableTab === 'invoices' ? 'Pay' : ''}</span>
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/60 dark:divide-white/5">
@@ -1073,6 +1086,9 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                     const meta = computed.invoiceMeta.get(row.id);
                     const status = meta?.status || 'Pending';
                     const isHighlighted = highlightedRef === row.invoice_no;
+                    const rowKey = `inv-${row.id}`;
+                    const isExpanded = expandedRowKey === rowKey;
+                    const pdfUrl = portalApi.getInvoicePdfUrl(token, row.id);
                     const statusCls =
                       status === 'Paid'
                         ? 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
@@ -1083,7 +1099,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                         : 'bg-amber-500/10 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300';
 
                     return (
-                      <React.Fragment key={`inv-${row.id}`}>
+                      <React.Fragment key={rowKey}>
                         {breakRows}
                         <tr
                           data-ref-id={row.invoice_no}
@@ -1100,11 +1116,25 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                             />
                           </td>
                           <td className="px-4 py-4">
-                            <div className="font-mono-code text-xs font-medium text-slate-900 dark:text-white">
-                              {row.invoice_no}
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => toggleExpand(rowKey)}
+                                aria-label="Toggle invoice details"
+                                className="rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+                              >
+                                {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleExpand(rowKey)}
+                                className="font-mono-code text-xs font-medium text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-300"
+                              >
+                                {row.invoice_no}
+                              </button>
                             </div>
                             {(meta?.linkedPaymentRefs.length || meta?.linkedOrderRefs.length) ? (
-                              <div className="mt-1 flex flex-wrap gap-1">
+                              <div className="mt-1 ml-6 flex flex-wrap gap-1">
                                 {meta?.linkedPaymentRefs.map((ref) => (
                                   <button
                                     key={ref}
@@ -1144,33 +1174,113 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                               </div>
                             )}
                           </td>
-                          <td className="no-print px-6 py-4 text-right">
-                            <div className="inline-flex items-center gap-2">
+                          <td className="no-print w-[148px] px-4 py-4 text-right">
+                            <div className="inline-grid grid-cols-[72px_56px] items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setPreviewPdf({
-                                    title: `Invoice ${row.invoice_no}`,
-                                    url: portalApi.getInvoicePdfUrl(token, row.id),
-                                  })
-                                }
-                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
+                                onClick={() => openNativePdf(pdfUrl)}
+                                className="inline-flex h-7 w-[72px] items-center justify-center gap-1 rounded-full border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
                               >
                                 <Eye className="h-3 w-3" />
                                 <span>View</span>
                               </button>
-                              {status !== 'Paid' && (
-                                <button
-                                  type="button"
-                                  onClick={() => onGoToPay(meta?.due ?? amt)}
-                                  className="rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-600 transition hover:bg-indigo-500/20 dark:bg-indigo-400/15 dark:text-indigo-300"
-                                >
-                                  Pay
-                                </button>
-                              )}
+                              <div className="flex w-[56px] justify-center">
+                                {status !== 'Paid' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onGoToPay(meta?.due ?? amt)}
+                                    className="h-7 w-[56px] rounded-full bg-indigo-500/10 text-xs font-medium text-indigo-600 transition hover:bg-indigo-500/20 dark:bg-indigo-400/15 dark:text-indigo-300"
+                                  >
+                                    Pay
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           </td>
                         </tr>
+                        {isExpanded && (
+                          <tr className="bg-slate-50/80 dark:bg-white/[0.02]">
+                            <td colSpan={6} className="px-6 py-4">
+                              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                                <div className="grid flex-1 grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Subtotal</div>
+                                    <div className="tabular-nums font-medium">{formatINR(Number(row.total_amount ?? amt))}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Discount</div>
+                                    <div className="tabular-nums font-medium">{formatINR(Number(row.total_discount ?? 0))}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">GST</div>
+                                    <div className="tabular-nums font-medium">{formatINR(Number(row.total_gst ?? 0))}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Balance Due</div>
+                                    <div className="tabular-nums font-semibold text-amber-600 dark:text-amber-400">{formatINR(meta?.due ?? amt)}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Amount Paid</div>
+                                    <div className="tabular-nums font-medium text-emerald-600 dark:text-emerald-400">{formatINR(meta?.paid ?? 0)}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Age</div>
+                                    <div className="tabular-nums font-medium">{meta?.ageDays ?? 0} days</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Due Date</div>
+                                    <div className="font-medium">{row.due_date ? formatShortDate(row.due_date) : '—'}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Items</div>
+                                    <div className="font-medium">{Array.isArray(row.items) ? row.items.length : 0} lines</div>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => openNativePdf(pdfUrl)}
+                                  className="group relative flex h-24 w-36 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white/60 shadow-xs backdrop-blur-md transition hover:border-indigo-400 dark:border-white/15 dark:bg-white/5"
+                                >
+                                  <div className="pointer-events-none absolute inset-2 space-y-1.5 blur-[2px] opacity-55">
+                                    <div className="h-2 w-14 rounded bg-indigo-500/60" />
+                                    <div className="h-1.5 w-full rounded bg-slate-300 dark:bg-white/20" />
+                                    <div className="h-1.5 w-5/6 rounded bg-slate-300 dark:bg-white/20" />
+                                    <div className="h-1.5 w-3/4 rounded bg-slate-300 dark:bg-white/20" />
+                                    <div className="mt-2 h-2 w-12 rounded bg-emerald-500/50" />
+                                  </div>
+                                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-slate-900 shadow-sm backdrop-blur dark:bg-slate-900/90 dark:text-white">
+                                    <ExternalLink className="h-3 w-3 text-indigo-500" />
+                                    <span>View PDF</span>
+                                  </div>
+                                </button>
+                              </div>
+                              {Array.isArray(row.items) && row.items.length > 0 && (
+                                <div className="mt-4 overflow-hidden rounded-xl border border-slate-200/70 dark:border-white/10">
+                                  <table className="w-full text-xs">
+                                    <thead className="bg-slate-100/70 text-[10px] text-slate-500 dark:bg-white/5">
+                                      <tr>
+                                        <th className="px-3 py-2 text-left">Product</th>
+                                        <th className="px-3 py-2 text-right">Qty</th>
+                                        <th className="px-3 py-2 text-right">Rate</th>
+                                        <th className="px-3 py-2 text-right">Total</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
+                                      {row.items.map((it: any, idx: number) => (
+                                        <tr key={idx}>
+                                          <td className="px-3 py-1.5 font-medium">{it.product_name || 'Item'}</td>
+                                          <td className="tabular-nums px-3 py-1.5 text-right">{it.qty ?? it.quantity ?? 0}</td>
+                                          <td className="tabular-nums px-3 py-1.5 text-right">{formatINR(Number(it.rate ?? it.price ?? 0))}</td>
+                                          <td className="tabular-nums px-3 py-1.5 text-right font-medium">{formatINR(Number(it.final_amount ?? it.total ?? 0))}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
                       </React.Fragment>
                     );
                   }
@@ -1182,9 +1292,12 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                     const isCredit = String(row.type || '').toUpperCase() === 'CREDIT_NOTE';
                     const linkedInvs = computed.paymentLinkedInvoices.get(row.id) || [];
                     const isHighlighted = highlightedRef === ref;
+                    const rowKey = `pmt-${row.id}`;
+                    const isExpanded = expandedRowKey === rowKey;
+                    const pdfUrl = portalApi.getPaymentPdfUrl(token, row.id);
 
                     return (
-                      <React.Fragment key={`pmt-${row.id}`}>
+                      <React.Fragment key={rowKey}>
                         {breakRows}
                         <tr
                           data-ref-id={ref}
@@ -1201,11 +1314,25 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                             />
                           </td>
                           <td className="px-4 py-4">
-                            <div className="font-mono-code text-xs font-medium text-slate-900 dark:text-white">
-                              {ref}
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => toggleExpand(rowKey)}
+                                aria-label="Toggle payment details"
+                                className="rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+                              >
+                                {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleExpand(rowKey)}
+                                className="font-mono-code text-xs font-medium text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-300"
+                              >
+                                {ref}
+                              </button>
                             </div>
                             {linkedInvs.length > 0 && (
-                              <div className="mt-1 flex flex-wrap gap-1">
+                              <div className="mt-1 ml-6 flex flex-wrap gap-1">
                                 {linkedInvs.map((invNo) => (
                                   <button
                                     key={invNo}
@@ -1236,30 +1363,76 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                           <td className="tabular-nums px-4 py-4 text-right font-medium text-emerald-600 dark:text-emerald-400">
                             −{formatINR(amt)}
                           </td>
-                          <td className="no-print px-6 py-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPreviewPdf({
-                                  title: `${methodLabel} — ${ref}`,
-                                  url: portalApi.getPaymentPdfUrl(token, row.id),
-                                })
-                              }
-                              className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
-                            >
-                              <Eye className="h-3 w-3" />
-                              <span>View</span>
-                            </button>
+                          <td className="no-print w-[148px] px-4 py-4 text-right">
+                            <div className="inline-grid grid-cols-[72px_56px] items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openNativePdf(pdfUrl)}
+                                className="inline-flex h-7 w-[72px] items-center justify-center gap-1 rounded-full border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
+                              >
+                                <Eye className="h-3 w-3" />
+                                <span>View</span>
+                              </button>
+                              <div className="w-[56px]" />
+                            </div>
                           </td>
                         </tr>
+                        {isExpanded && (
+                          <tr className="bg-slate-50/80 dark:bg-white/[0.02]">
+                            <td colSpan={6} className="px-6 py-4">
+                              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                                <div className="grid flex-1 grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Method / Type</div>
+                                    <div className="font-medium">{methodLabel}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Reference</div>
+                                    <div className="font-mono-code font-medium">{ref}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Date</div>
+                                    <div className="font-medium">{formatShortDate(rawDate)}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[10px] text-slate-400">Amount</div>
+                                    <div className="tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">{formatINR(amt)}</div>
+                                  </div>
+                                  <div className="col-span-2">
+                                    <div className="text-[10px] text-slate-400">Notes / Reason</div>
+                                    <div className="font-medium">{row.notes || row.reason || 'Recorded payment receipt'}</div>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => openNativePdf(pdfUrl)}
+                                  className="group relative flex h-24 w-36 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white/60 shadow-xs backdrop-blur-md transition hover:border-emerald-400 dark:border-white/15 dark:bg-white/5"
+                                >
+                                  <div className="pointer-events-none absolute inset-2 space-y-1.5 blur-[2px] opacity-55">
+                                    <div className="h-2 w-12 rounded bg-emerald-500/60" />
+                                    <div className="h-1.5 w-full rounded bg-slate-300 dark:bg-white/20" />
+                                    <div className="h-1.5 w-4/5 rounded bg-slate-300 dark:bg-white/20" />
+                                    <div className="h-1.5 w-2/3 rounded bg-slate-300 dark:bg-white/20" />
+                                  </div>
+                                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-slate-900 shadow-sm backdrop-blur dark:bg-slate-900/90 dark:text-white">
+                                    <ExternalLink className="h-3 w-3 text-emerald-500" />
+                                    <span>View Receipt</span>
+                                  </div>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
                       </React.Fragment>
                     );
                   }
 
                   const orderStatus = formatOrderStatus(row);
                   const isHighlighted = highlightedRef === row.order_number;
+                  const rowKey = `ord-${row.id}`;
+                  const isExpanded = expandedRowKey === rowKey;
                   return (
-                    <React.Fragment key={`ord-${row.id}`}>
+                    <React.Fragment key={rowKey}>
                       {breakRows}
                       <tr
                         data-ref-id={row.order_number}
@@ -1276,11 +1449,25 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                           />
                         </td>
                         <td className="px-4 py-4">
-                          <div className="font-mono-code text-xs font-medium text-slate-900 dark:text-white">
-                            {row.order_number}
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => toggleExpand(rowKey)}
+                              aria-label="Toggle order details"
+                              className="rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+                            >
+                              {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleExpand(rowKey)}
+                              className="font-mono-code text-xs font-medium text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-300"
+                            >
+                              {row.order_number}
+                            </button>
                           </div>
                           {row.bill_reference && (
-                            <div className="mt-1">
+                            <div className="mt-1 ml-6">
                               <button
                                 type="button"
                                 onClick={() => jumpToRecord('invoices', row.bill_reference)}
@@ -1302,10 +1489,54 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                         <td className="tabular-nums px-4 py-4 text-right font-medium text-slate-900 dark:text-white">
                           {formatINR(row.total_amount)}
                         </td>
-                        <td className="no-print px-6 py-4 text-right text-xs text-slate-500 dark:text-slate-400">
-                          {row.item_count || row.items?.length || 0} items
+                        <td className="no-print w-[148px] px-4 py-4 text-right">
+                          <div className="inline-grid grid-cols-[72px_56px] items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setOrderModal(row)}
+                              className="inline-flex h-7 w-[72px] items-center justify-center gap-1 rounded-full border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
+                            >
+                              <Eye className="h-3 w-3" />
+                              <span>View</span>
+                            </button>
+                            <div className="w-[56px]" />
+                          </div>
                         </td>
                       </tr>
+                      {isExpanded && (
+                        <tr className="bg-slate-50/80 dark:bg-white/[0.02]">
+                          <td colSpan={6} className="px-6 py-4">
+                            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                              <div className="grid flex-1 grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                                <div>
+                                  <div className="text-[10px] text-slate-400">Status</div>
+                                  <div className="font-medium">{orderStatus.label}</div>
+                                </div>
+                                <div>
+                                  <div className="text-[10px] text-slate-400">Order Date</div>
+                                  <div className="font-medium">{formatShortDate(rawDate)}</div>
+                                </div>
+                                <div>
+                                  <div className="text-[10px] text-slate-400">Items</div>
+                                  <div className="font-medium">{row.item_count || row.items?.length || 0} items</div>
+                                </div>
+                                <div>
+                                  <div className="text-[10px] text-slate-400">Linked Invoice</div>
+                                  <div className="font-medium">{row.bill_reference || 'Not billed yet'}</div>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setOrderModal(row)}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-medium text-white shadow-sm hover:bg-indigo-700"
+                              >
+                                <Package className="h-3.5 w-3.5" />
+                                <span>Order Details</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
                     </React.Fragment>
                   );
                 })
@@ -1315,34 +1546,104 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
         </div>
       </section>
 
-      {/* Built-in Browser PDF Viewer Modal (includes native print, zoom & download) */}
-      {previewPdf && (
+      {/* Order Details Modal */}
+      {orderModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={() => setPreviewPdf(null)}
+          onClick={() => setOrderModal(null)}
         >
           <div
-            className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950"
+            className="w-full max-w-2xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-white/10">
-              <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                {previewPdf.title}
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-white/10">
+              <div>
+                <div className="font-mono-code text-sm font-semibold text-slate-900 dark:text-white">
+                  {orderModal.order_number}
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  Placed {formatShortDate(orderModal.order_date)}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setPreviewPdf(null)}
-                aria-label="Close viewer"
-                className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${formatOrderStatus(orderModal).cls}`}>
+                  {formatOrderStatus(orderModal).label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setOrderModal(null)}
+                  aria-label="Close order details"
+                  className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-            <iframe
-              src={previewPdf.url}
-              title={previewPdf.title}
-              className="h-full w-full flex-1 bg-slate-100 dark:bg-slate-900"
-            />
+            <div className="space-y-4 p-6">
+              <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                <div className="accent-tile p-3">
+                  <div className="text-[10px] text-slate-400">Order Total</div>
+                  <div className="mt-1 text-base font-semibold tabular-nums text-slate-900 dark:text-white">
+                    {formatINR(Number(orderModal.total_amount || 0))}
+                  </div>
+                </div>
+                <div className="accent-tile p-3">
+                  <div className="text-[10px] text-slate-400">Items</div>
+                  <div className="mt-1 text-base font-semibold tabular-nums text-slate-900 dark:text-white">
+                    {orderModal.item_count || orderModal.items?.length || 0}
+                  </div>
+                </div>
+                <div className="accent-tile col-span-2 p-3 sm:col-span-1">
+                  <div className="text-[10px] text-slate-400">Linked Invoice</div>
+                  {orderModal.bill_reference ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ref = orderModal.bill_reference;
+                        setOrderModal(null);
+                        jumpToRecord('invoices', ref);
+                      }}
+                      className="mt-1 font-mono-code text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                    >
+                      {orderModal.bill_reference}
+                    </button>
+                  ) : (
+                    <div className="mt-1 text-xs text-slate-400">Not billed yet</div>
+                  )}
+                </div>
+              </div>
+
+              {orderModal.order_notes && (
+                <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                  {orderModal.order_notes}
+                </div>
+              )}
+
+              {Array.isArray(orderModal.items) && orderModal.items.length > 0 && (
+                <div className="overflow-hidden rounded-xl border border-slate-200/70 dark:border-white/10">
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-100/70 text-[10px] text-slate-500 dark:bg-white/5">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Item</th>
+                        <th className="px-3 py-2 text-right">Ordered</th>
+                        <th className="px-3 py-2 text-right">Delivered</th>
+                        <th className="px-3 py-2 text-right">Price</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
+                      {orderModal.items.map((it: any, idx: number) => (
+                        <tr key={idx}>
+                          <td className="px-3 py-2 font-medium">{it.product_name || `Line #${idx + 1}`}</td>
+                          <td className="tabular-nums px-3 py-2 text-right">{it.quantity ?? 0}</td>
+                          <td className="tabular-nums px-3 py-2 text-right">{it.received_quantity ?? 0}</td>
+                          <td className="tabular-nums px-3 py-2 text-right">{formatINR(Number(it.unit_price ?? 0))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
