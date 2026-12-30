@@ -1,3 +1,4 @@
+import { billingSdk } from './sdk.js';
 import { catalogQrFailureMessage, diagnoseCatalogQr } from '../../../shared/catalog-qr.mjs';
 import { parseInvoiceQrLink } from '../../../shared/invoice-qr-link.mjs';
 import { clampQcReceivedQuantity, incrementQcReceivedQuantity } from '../../../shared/qc-quantity.mjs';
@@ -3864,11 +3865,9 @@ class OrdersView {
   // ===== STAGE 3: DELIVERY & BILL =====
   async getCustomerInvoices(customerId) {
       try {
-        const res = await fetch(`/api/v1/invoices?customer_id=${encodeURIComponent(customerId)}`);
-        if (!res.ok) throw new Error(`Unable to load customer invoices (${res.status}).`);
-        const data = await res.json();
-        if (!Array.isArray(data?.data)) throw new Error('The customer invoice list returned an invalid response.');
-        return data.data.sort((a, b) => new Date(b.created_at || b.bill_date || 0) - new Date(a.created_at || a.bill_date || 0));
+        const list = await billingSdk.invoices.list({ customer_id: customerId });
+        if (!Array.isArray(list)) throw new Error('The customer invoice list returned an invalid response.');
+        return list.sort((a, b) => new Date(b.created_at || b.bill_date || 0) - new Date(a.created_at || a.bill_date || 0));
       } catch (error) {
         log.error('Error fetching invoices:', error);
         throw error;
@@ -4752,10 +4751,8 @@ class OrdersView {
 
   async getCustomerBillItems(customerName) {
       try {
-        const resp = await fetch(`/api/v1/billing/customer-items/${encodeURIComponent(customerName)}`);
-        if (!resp.ok) return [];
-        const payload = await resp.json();
-        return payload.data || [];
+        const list = await billingSdk.ledger.customerItems(customerName);
+        return Array.isArray(list) ? list : [];
       } catch (e) {
         log.error('Error:', e);
         return [];

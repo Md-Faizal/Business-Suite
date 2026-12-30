@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { billingSdk } from './sdk.js';
 const log = (typeof window !== 'undefined' && window.MacOSLogger) ? window.MacOSLogger.createScope('Billing:Estimate') : { debug: () => {}, info: () => {}, warn: console.warn.bind(console), error: console.error.bind(console) };
 
 class EstimateEditor {
@@ -2740,23 +2741,12 @@ class EstimateEditor {
     try {
       const payload = savedEstimate ? this.prepareSavedEstimate(savedEstimate) : this.getEstimatePayload();
 
-      const resp = await fetch('/api/v1/documents/estimate/preview-pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({ error: resp.statusText }));
-        throw new Error(err.error?.message || err.error || 'Failed to export estimate PDF');
-      }
-
       if (!window.LedgerFileUtils?.exportToLocation) {
         throw new Error('Estimate file export is unavailable.');
       }
       const rawFileName = `${payload.estimate_no || 'Estimate'}.pdf`;
       const fileName = /^estimate[_ -]/i.test(rawFileName) ? rawFileName : `Estimate_${rawFileName}`;
-      const blob = await resp.blob();
+      const blob = await billingSdk.documents.previewEstimatePdf(payload);
       const saveResult = await window.LedgerFileUtils.exportToLocation(
         payload.party_name || payload.customer_name,
         fileName,

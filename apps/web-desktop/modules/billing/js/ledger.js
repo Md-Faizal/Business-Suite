@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { billingSdk } from './sdk.js';
 const log = (typeof window !== 'undefined' && window.MacOSLogger) ? window.MacOSLogger.createScope('Billing:Ledger') : { debug: () => {}, info: () => {}, warn: console.warn.bind(console), error: console.error.bind(console) };
 
 /**
@@ -739,10 +740,10 @@ class LedgerView {
     try {
       // 1. Fire-and-forget management tasks (Recalculate & Activity status)
       // These are important but shouldn't block the initial render - the polling will pick up the changes
-      fetch('/api/v1/billing/ledger/recalculate', { method: 'POST' })
+      billingSdk.ledger.recalculate()
         .catch(e => log.warn('Background recalculate failed:', e));
         
-      fetch('/api/v1/contacts/activity/update-all', { method: 'POST' })
+      billingSdk.contacts.updateAllActivity()
         .catch(e => log.warn('Background activity update failed:', e));
 
       // 2. Immediate Data Load
@@ -2490,13 +2491,7 @@ class LedgerView {
 
       log.debug(`Updating Bill ${billId} date to ${isoDate}`);
       
-      const response = await fetch(`/api/v1/invoices/${billId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invoice_date: isoDate })
-      });
-
-      if (!response.ok) throw new Error("Failed to update bill date");
+      await billingSdk.invoices.update(billId, { invoice_date: isoDate });
 
       window.currentBillingApp.showNotification('✓ Date updated successfully', 'success');
       
@@ -2543,13 +2538,7 @@ class LedgerView {
 
       log.debug(`Updating Payment ${paymentId} date to ${isoDate}`);
       
-      const response = await fetch(`/api/v1/payments/${paymentId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ payment_date: isoDate })
-      });
-
-      if (!response.ok) throw new Error("Failed to update payment date");
+      await billingSdk.payments.update(paymentId, { payment_date: isoDate });
 
       window.currentBillingApp.showNotification('✓ Date updated successfully', 'success');
       

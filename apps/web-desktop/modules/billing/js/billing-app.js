@@ -1,3 +1,5 @@
+import { billingSdk } from './sdk.js';
+
 const log = (typeof window !== 'undefined' && window.MacOSLogger) ? window.MacOSLogger.createScope('Billing:Core') : { debug: () => {}, info: () => {}, warn: console.warn.bind(console), error: console.error.bind(console) };
 
 /**
@@ -2155,19 +2157,11 @@ export class BillingApp extends AppWindow {
     try {
       if (this.api) this.api.invalidateCache('/billing');
 
-      const response = await fetch(`/api/v1/invoices/${encodeURIComponent(billId)}`, {
-        method: 'DELETE'
-      });
+      const data = await billingSdk.invoices.remove(billId);
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || `Failed to delete: ${response.statusText}`);
-      }
-
-      log.debug(`✓ Bill ${data.deleted?.invoice_no || billId} deleted successfully`);
+      log.debug(`✓ Bill ${data?.deleted?.invoice_no || billId} deleted successfully`);
       
-      const msg = data.deleted?.invoice_no 
+      const msg = data?.deleted?.invoice_no 
         ? `Invoice ${data.deleted.invoice_no} deleted successfully` 
         : 'Bill deleted successfully';
       this.showNotification(msg, 'success');
@@ -2226,15 +2220,7 @@ export class BillingApp extends AppWindow {
     try {
       if (this.api) this.api.invalidateCache('/billing');
 
-      const response = await fetch(`/api/v1/payments/${encodeURIComponent(paymentId)}`, {
-        method: 'DELETE'
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || `Failed to delete: ${response.statusText}`);
-      }
+      await billingSdk.payments.remove(paymentId);
 
       log.debug(`✓ Payment deleted successfully`);
       this.showNotification('Payment deleted successfully', 'success');
@@ -2621,35 +2607,11 @@ export class BillingApp extends AppWindow {
         throw new Error('Bill ID is required');
       }
 
-      // Use relative path so it works with Vite dev proxy and production server
-      const API_BASE = window.BILLING_API_BASE || '';
-      const invIdNum = parseInt(billId, 10);
-      const reqBody = { invoiceNo: invoiceNo };
-      if (!isNaN(invIdNum) && String(invIdNum) === invoiceNo && invIdNum > 0) {
-        reqBody.invoiceId = invIdNum;
-      }
-      const response = await fetch(`${API_BASE}/api/v1/documents/invoice/preview-pdf`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(reqBody)
-      });
-
-      if (!response.ok) {
-        // Try to parse JSON error, fallback to text (avoid JSON parse errors when server returns HTML)
-        const contentType = response.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          const error = await response.json();
-          throw new Error(error.details || error.error?.message || error.error || 'Failed to generate PDF');
-        } else {
-          const txt = await response.text();
-          throw new Error(txt || 'Failed to generate PDF');
-        }
-      }
-
       const fileName = `invoice-${invoiceNo}.pdf`;
-      const blob = await response.blob();
+      const blob = await billingSdk.documents.previewInvoicePdf({
+        invoiceId: billId,
+        invoiceNo: invoiceNo,
+      });
 
       // Get customer name for directory mapping
       const bill = (this.billingData.bills || []).find(b => b.id == billId || b.invoice_no == billId);
@@ -2692,20 +2654,17 @@ export class BillingApp extends AppWindow {
       const docId = String(documentId).trim();
       if (!docId) throw new Error('Document ID is required');
       
-      const API_BASE = window.BILLING_API_BASE || '';
-      let endpoint = '';
-      
+      let printUrl = '';
       if (type === 'invoice') {
-        endpoint = `/api/v1/documents/invoice/pdf?invoiceNo=${encodeURIComponent(docId)}`;
+        printUrl = billingSdk.documents.getInvoicePdfUrl({ invoiceNo: docId });
       } else if (type === 'payment' || type === 'credit-note') {
-        endpoint = `/api/v1/documents/payment/pdf?paymentId=${encodeURIComponent(docId)}`;
+        printUrl = billingSdk.documents.getPaymentPdfUrl(docId);
       } else if (type === 'opening-balance') {
-        endpoint = `/api/v1/documents/opening-balance/pdf?customerName=${encodeURIComponent(docId)}`;
+        printUrl = billingSdk.documents.getOpeningBalancePdfUrl({ customerName: docId });
       } else {
         throw new Error('Invalid document type requested for printing');
       }
 
-      const printUrl = `${API_BASE}${endpoint}`;
       const w = window.open(printUrl, '_blank');
       
       if (!w) {
@@ -2985,27 +2944,8 @@ export class BillingApp extends AppWindow {
       loadingDiv.innerHTML = '<p>🔄 Generating PDF...</p>';
       document.body.appendChild(loadingDiv);
 
-      const API_BASE = window.BILLING_API_BASE || '';
-      const payIdNum = parseInt(paymentId, 10);
-      const response = await fetch(`${API_BASE}/api/v1/documents/payment/preview-pdf`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentId: (!isNaN(payIdNum) && payIdNum > 0) ? payIdNum : paymentId })
-      });
-
-      if (!response.ok) {
-        const contentType = response.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          const error = await response.json();
-          throw new Error(error.details || error.error?.message || error.error || 'Failed to generate PDF');
-        } else {
-          const txt = await response.text();
-          throw new Error(txt || 'Failed to generate PDF');
-        }
-      }
-
       const fileName = `payment-${paymentId}.pdf`;
-      const blob = await response.blob();
+      const blob = await billingSdk.documents.previewPaymentPdf(paymentId);
 
       // Get customer name for directory mapping
       const payment = (this.billingData.payments || []).find(p => p.id == paymentId);
