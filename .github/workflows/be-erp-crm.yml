@@ -109,7 +109,7 @@ jobs:
             chmod 600 "$kf"
             echo "==> Deploying erp-crm-core to ${label}"
             ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 -i "$kf" "${user}@${host}" \
-              'cd /home/ubuntu/stack/apps/business-suite && docker compose pull erp-crm-blue erp-crm-green && docker compose up -d erp-crm-blue erp-crm-green'
+              'cd /home/ubuntu/stack/apps/business-suite && docker compose pull erp-crm-blue erp-crm-green && (docker ps -a --format "{{.Names}}" | grep -E "(^|_)erp-crm-(blue|green)$" | xargs -r docker rm -f || true) && docker compose up -d --remove-orphans erp-crm-blue erp-crm-green'
             rm -f "$kf"
             echo "✓ ${label} updated"
           }
