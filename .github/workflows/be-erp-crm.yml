@@ -100,3 +100,7 @@ jobs:
             -d "{\"version\":\"${SHORT_SHA}\",\"docker_image\":\"ghcr.io/md-faizal/erp-crm-core:${GITHUB_SHA}\"}" \
             "$NEXUS_ROLLOUT_URL" || echo "000")
           echo "Rollout HTTP ${HTTP_CODE}: $(cat /tmp/rollout.json 2>/dev/null || true)"
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "::error::Nexus Store rollout failed with HTTP ${HTTP_CODE}"
+            exit 1
+          fi
