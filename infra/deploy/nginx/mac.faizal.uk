@@ -38,9 +38,12 @@ server {
     }
 
     # 3. Clean short-URL HTML entry rewrites (never fall back to lock screen index.html)
-    location ~ ^/(ledger|l)(/|$) {
-        try_files /customer-ledger.html =404;
-        add_header Cache-Control "no-store, must-revalidate";
+    # Retired legacy customer portal — permanently redirect to uca.faizal.uk
+    location ~ ^/(ledger|l)/([^/]+)/?$ {
+        return 301 https://uca.faizal.uk/l/$2;
+    }
+    location ~ ^/(ledger|l|customer-ledger(\.html)?)/?$ {
+        return 301 https://uca.faizal.uk/;
     }
     location ~ ^/(pay|p|payment-gateway)(/|$) {
         try_files /payment-gateway.html =404;
