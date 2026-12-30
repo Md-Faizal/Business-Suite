@@ -381,7 +381,7 @@ class BillingDashboard {
     return ranges.map((range, index) => {
       const previousRange = this.getTimelineRange(period, offset + ranges.length - index);
       const sumRange = ({ start, end }) => bills.reduce((sum, bill) => {
-        const date = this.parseDate(bill.bill_date || bill.created_at);
+        const date = this.parseDate(bill.invoice_date || bill.bill_date || bill.created_at);
         return date && date >= start && date < end ? sum + Number(bill.total || 0) : sum;
       }, 0);
       const value = sumRange(range);
@@ -530,7 +530,7 @@ class BillingDashboard {
 
   shiftSalesTimeline(offsetDelta) {
     const { bills } = this.getScopedData();
-    const maxOffset = this.getTimelineMaxOffset(bills, bill => bill.bill_date || bill.created_at, this.salesView);
+    const maxOffset = this.getTimelineMaxOffset(bills, bill => bill.invoice_date || bill.bill_date || bill.created_at, this.salesView);
     this.salesWindowOffset = Math.min(maxOffset, Math.max(0, this.salesWindowOffset + offsetDelta));
     this.salesSelectedIndex = null;
     this.renderSalesMetrics();
@@ -923,8 +923,8 @@ class BillingDashboard {
 
       // Sort chronologically
       const sortedBills = [...cBills].sort((a, b) => {
-        const dateA = this.parseDate(a.bill_date || a.created_at);
-        const dateB = this.parseDate(b.bill_date || b.created_at);
+        const dateA = this.parseDate(a.invoice_date || a.bill_date || a.created_at);
+        const dateB = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
         return (dateA || 0) - (dateB || 0);
       });
 
@@ -1429,14 +1429,14 @@ class BillingDashboard {
     // Find earliest bill date for all-time label helper
     let earliestBillDate = null;
     bills.forEach(b => {
-      const date = this.parseDate(b.bill_date || b.created_at);
+      const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
       if (date && (!earliestBillDate || date < earliestBillDate)) {
         earliestBillDate = date;
       }
     });
 
     const filteredBills = bills.filter(b => {
-      const date = this.parseDate(b.bill_date || b.created_at);
+      const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
       return date && (!startDate || date >= startDate) && (!endDate || date <= endDate);
     });
 
@@ -1556,7 +1556,7 @@ class BillingDashboard {
     }[this.salesView];
     const changeClass = selectedPoint.change > 0 ? 'positive' : (selectedPoint.change < 0 ? 'negative' : 'neutral');
     const changeSign = selectedPoint.change > 0 ? '↑' : (selectedPoint.change < 0 ? '↓' : '→');
-    const maxSalesOffset = this.getTimelineMaxOffset(bills, bill => bill.bill_date || bill.created_at, this.salesView);
+    const maxSalesOffset = this.getTimelineMaxOffset(bills, bill => bill.invoice_date || bill.bill_date || bill.created_at, this.salesView);
     const firstPoint = salesPoints[0];
     const lastPoint = salesPoints[salesPoints.length - 1];
 
@@ -1920,7 +1920,7 @@ class BillingDashboard {
     const { startDate, endDate } = this.getAvgDateRange();
 
     const filteredBills = bills.filter(b => {
-      const date = this.parseDate(b.bill_date || b.created_at);
+      const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
       return date && (!startDate || date >= startDate) && (!endDate || date <= endDate);
     });
 
@@ -1936,7 +1936,7 @@ class BillingDashboard {
     if (dateRangeEl) {
       let earliestBillDate = null;
       bills.forEach(b => {
-        const date = this.parseDate(b.bill_date || b.created_at);
+        const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
         if (date && (!earliestBillDate || date < earliestBillDate)) earliestBillDate = date;
       });
       dateRangeEl.innerText = this.formatDateRangeText(startDate, endDate, earliestBillDate);
@@ -1973,7 +1973,7 @@ class BillingDashboard {
 
     const grouped = {};
     filteredBills.forEach(b => {
-      const date = new Date(b.bill_date || b.created_at);
+      const date = new Date(b.invoice_date || b.bill_date || b.created_at);
       const dateStr = date.toISOString().split('T')[0];
       if (!grouped[dateStr]) grouped[dateStr] = [];
       grouped[dateStr].push(b.total || 0);
@@ -2211,7 +2211,7 @@ class BillingDashboard {
     const { startDate, endDate } = this.getMetricsDateRange();
 
     const periodBills = filteredBills.filter(b => {
-      const date = this.parseDate(b.bill_date || b.created_at);
+      const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
       return date && (!startDate || date >= startDate) && (!endDate || date <= endDate);
     });
 
@@ -2226,11 +2226,14 @@ class BillingDashboard {
       const items = bill.items || [];
       items.forEach(item => {
         const name = item.product_name || item.name || 'Unknown';
+        const qty = Number(item.qty ?? item.quantity ?? 0);
+        const unitRate = Number(item.rate ?? item.price ?? item.unit_price ?? 0);
+        const lineTotal = Number(item.final_amount ?? item.total ?? (qty * unitRate));
         if (!productMap[name]) {
           productMap[name] = { name, quantity: 0, revenue: 0 };
         }
-        productMap[name].quantity += item.quantity || 0;
-        productMap[name].revenue += item.total || (item.quantity || 0) * (item.price || 0);
+        productMap[name].quantity += qty;
+        productMap[name].revenue += lineTotal;
       });
     });
     const topProducts = Object.values(productMap)
@@ -2450,8 +2453,8 @@ class BillingDashboard {
       const openingBalance = contact ? parseFloat(contact.opening_balance || 0) : 0;
 
       const sortedBills = [...cBills].sort((a, b) => {
-        const dateA = this.parseDate(a.bill_date || a.created_at);
-        const dateB = this.parseDate(b.bill_date || b.created_at);
+        const dateA = this.parseDate(a.invoice_date || a.bill_date || a.created_at);
+        const dateB = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
         return (dateA || 0) - (dateB || 0);
       });
 
@@ -2503,7 +2506,7 @@ class BillingDashboard {
         }
 
         if (remainingToSettle > 0.01) {
-          const billDate = this.parseDate(bill.bill_date || bill.created_at);
+          const billDate = this.parseDate(bill.invoice_date || bill.bill_date || bill.created_at);
           if (billDate) {
             const daysAgo = Math.floor((now - billDate) / (1000 * 60 * 60 * 24));
             if (daysAgo > 30) {
@@ -2716,7 +2719,7 @@ class BillingDashboard {
     filteredBills.forEach(bill => {
       const remaining = billBalances[bill.id];
       if (remaining && remaining > 0.01) {
-        const billDate = this.parseDate(bill.bill_date || bill.created_at);
+        const billDate = this.parseDate(bill.invoice_date || bill.bill_date || bill.created_at);
         if (billDate) {
           const daysAgo = Math.floor((now - billDate) / (1000 * 60 * 60 * 24));
           if (daysAgo <= 30) {
@@ -2866,13 +2869,13 @@ class BillingDashboard {
 
     // Current period calculations - strictly from invoice totals (no opening balance)
     const currentMonthBills = bills.filter(b => {
-      const date = this.parseDate(b.bill_date || b.created_at);
+      const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
       return date && date.getMonth() === currentMonth && date.getFullYear() === currentYear;
     });
     const monthlySales = currentMonthBills.reduce((sum, b) => sum + (b.total || 0), 0);
 
     const lastMonthBills = bills.filter(b => {
-      const date = this.parseDate(b.bill_date || b.created_at);
+      const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
       const lastMonth = currentMonth === 0 ? 11 : currentMonth - 1;
       const lastYear = currentMonth === 0 ? currentYear - 1 : currentYear;
       return date && date.getMonth() === lastMonth && date.getFullYear() === lastYear;
@@ -2880,13 +2883,13 @@ class BillingDashboard {
     const lastMonthSales = lastMonthBills.reduce((sum, b) => sum + (b.total || 0), 0);
 
     const currentQuarterBills = bills.filter(b => {
-      const date = this.parseDate(b.bill_date || b.created_at);
+      const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
       return date && Math.floor(date.getMonth() / 3) === currentQuarter && date.getFullYear() === currentYear;
     });
     const quarterlySales = currentQuarterBills.reduce((sum, b) => sum + (b.total || 0), 0);
 
     const lastQuarterBills = bills.filter(b => {
-      const date = this.parseDate(b.bill_date || b.created_at);
+      const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
       const lastQuarter = currentQuarter === 0 ? 3 : currentQuarter - 1;
       const lastYear = currentQuarter === 0 ? currentYear - 1 : currentYear;
       return date && Math.floor(date.getMonth() / 3) === lastQuarter && date.getFullYear() === lastYear;
@@ -2894,13 +2897,13 @@ class BillingDashboard {
     const lastQuarterSales = lastQuarterBills.reduce((sum, b) => sum + (b.total || 0), 0);
 
     const currentYearBills = bills.filter(b => {
-      const date = this.parseDate(b.bill_date || b.created_at);
+      const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
       return date && date.getFullYear() === currentYear;
     });
     const yearlySales = currentYearBills.reduce((sum, b) => sum + (b.total || 0), 0);
 
     const lastYearBills = bills.filter(b => {
-      const date = this.parseDate(b.bill_date || b.created_at);
+      const date = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
       return date && date.getFullYear() === currentYear - 1;
     });
     const lastYearSales = lastYearBills.reduce((sum, b) => sum + (b.total || 0), 0);
@@ -2932,11 +2935,14 @@ class BillingDashboard {
       const items = bill.items || [];
       items.forEach(item => {
         const name = item.product_name || item.name || 'Unknown';
+        const qty = Number(item.qty ?? item.quantity ?? 0);
+        const unitRate = Number(item.rate ?? item.price ?? item.unit_price ?? 0);
+        const lineTotal = Number(item.final_amount ?? item.total ?? (qty * unitRate));
         if (!productMap[name]) {
           productMap[name] = { name, total: 0, count: 0 };
         }
-        productMap[name].total += item.total || (item.quantity || 0) * (item.price || 0);
-        productMap[name].count += item.quantity || 0;
+        productMap[name].total += lineTotal;
+        productMap[name].count += qty;
       });
     });
 
@@ -3003,8 +3009,8 @@ class BillingDashboard {
 
       // Run FIFO settlement algorithm
       const sortedBills = [...cBills].sort((a, b) => {
-        const dateA = this.parseDate(a.bill_date || a.created_at);
-        const dateB = this.parseDate(b.bill_date || b.created_at);
+        const dateA = this.parseDate(a.invoice_date || a.bill_date || a.created_at);
+        const dateB = this.parseDate(b.invoice_date || b.bill_date || b.created_at);
         return (dateA || 0) - (dateB || 0);
       });
 
@@ -3058,7 +3064,7 @@ class BillingDashboard {
 
         // If not settled (remaining balance > 0.01)
         if (remainingToSettle > 0.01) {
-          const billDate = this.parseDate(bill.bill_date || bill.created_at);
+          const billDate = this.parseDate(bill.invoice_date || bill.bill_date || bill.created_at);
           if (billDate) {
             const daysAgo = Math.floor((now - billDate) / (1000 * 60 * 60 * 24));
             // Overdue if older than 30 days from invoice date

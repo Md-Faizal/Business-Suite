@@ -493,10 +493,12 @@ async fn list_invoices(State(state): State<AppState>) -> Response {
     match state.db.list_invoices() {
         Ok(items) => {
             let contacts = state.db.list_contacts().unwrap_or_default();
+            let mut items_map = state.db.list_all_invoice_items_map().unwrap_or_default();
             let values: Vec<_> = items
                 .into_iter()
                 .map(|invoice| {
                     let customer = contacts.iter().find(|c| c.id == invoice.customer_id);
+                    let invoice_items = items_map.remove(&invoice.id).unwrap_or_default();
                     let mut value = serde_json::to_value(&invoice).unwrap_or_else(|_| json!({}));
                     if let Some(object) = value.as_object_mut() {
                         object.insert(
@@ -506,6 +508,7 @@ async fn list_invoices(State(state): State<AppState>) -> Response {
                         object.insert("reference_no".to_string(), json!(invoice.invoice_no));
                         object.insert("total".to_string(), json!(invoice.grand_total));
                         object.insert("subtotal".to_string(), json!(invoice.total_amount));
+                        object.insert("items".to_string(), json!(invoice_items));
                     }
                     value
                 })
@@ -630,7 +633,14 @@ async fn create_invoice(
 
 async fn get_invoice(State(state): State<AppState>, Path(id): Path<i64>) -> Response {
     match state.db.get_invoice(id) {
-        Ok(Some(invoice)) => (StatusCode::OK, Json(ApiEnvelope::ok(invoice))).into_response(),
+        Ok(Some(invoice)) => {
+            let invoice_items = state.db.list_invoice_items(invoice.id).unwrap_or_default();
+            let mut value = serde_json::to_value(&invoice).unwrap_or_else(|_| json!({}));
+            if let Some(object) = value.as_object_mut() {
+                object.insert("items".to_string(), json!(invoice_items));
+            }
+            (StatusCode::OK, Json(ApiEnvelope::ok(value))).into_response()
+        }
         Ok(None) => (
             StatusCode::NOT_FOUND,
             Json(json!({ "ok": false, "error": DomainError::not_found("Invoice") })),

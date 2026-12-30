@@ -1507,9 +1507,12 @@ impl Database {
         let conn = self.lock()?;
         let mut stmt = conn
             .prepare(
-                "SELECT id, invoice_id, product_id, variant_id, batch_id, qty, rate,
-                        COALESCE(gst_percent, 0), COALESCE(final_amount, 0)
-                 FROM invoice_items WHERE invoice_id = ?1 ORDER BY id ASC",
+                "SELECT ii.id, ii.invoice_id, ii.product_id, p.name, ii.variant_id, ii.batch_id,
+                        ii.qty, ii.rate, COALESCE(ii.gst_percent, 0), COALESCE(ii.final_amount, 0)
+                 FROM invoice_items ii
+                 LEFT JOIN products p ON p.id = ii.product_id
+                 WHERE ii.invoice_id = ?1
+                 ORDER BY ii.id ASC",
             )
             .map_err(db_err)?;
         let rows = stmt
@@ -1518,18 +1521,60 @@ impl Database {
                     "id": r.get::<_, i64>(0)?,
                     "invoice_id": r.get::<_, i64>(1)?,
                     "product_id": r.get::<_, Option<i64>>(2)?,
-                    "variant_id": r.get::<_, Option<i64>>(3)?,
-                    "batch_id": r.get::<_, Option<i64>>(4)?,
-                    "qty": r.get::<_, i64>(5)?,
-                    "rate": r.get::<_, f64>(6)?,
-                    "gst_percent": r.get::<_, f64>(7)?,
-                    "final_amount": r.get::<_, f64>(8)?,
+                    "product_name": r.get::<_, Option<String>>(3)?,
+                    "variant_id": r.get::<_, Option<i64>>(4)?,
+                    "batch_id": r.get::<_, Option<i64>>(5)?,
+                    "qty": r.get::<_, i64>(6)?,
+                    "rate": r.get::<_, f64>(7)?,
+                    "gst_percent": r.get::<_, f64>(8)?,
+                    "final_amount": r.get::<_, f64>(9)?,
                 }))
             })
             .map_err(db_err)?
             .collect::<Result<Vec<_>, _>>()
             .map_err(db_err)?;
         Ok(rows)
+    }
+
+    pub fn list_all_invoice_items_map(
+        &self,
+    ) -> Result<std::collections::HashMap<i64, Vec<serde_json::Value>>, DomainError> {
+        let conn = self.lock()?;
+        let mut map: std::collections::HashMap<i64, Vec<serde_json::Value>> =
+            std::collections::HashMap::new();
+        let mut stmt = conn
+            .prepare(
+                "SELECT ii.id, ii.invoice_id, ii.product_id, p.name, ii.variant_id, ii.batch_id,
+                        ii.qty, ii.rate, COALESCE(ii.gst_percent, 0), COALESCE(ii.final_amount, 0)
+                 FROM invoice_items ii
+                 LEFT JOIN products p ON p.id = ii.product_id
+                 ORDER BY ii.id ASC",
+            )
+            .map_err(db_err)?;
+        let rows = stmt
+            .query_map([], |r| {
+                let invoice_id: i64 = r.get(1)?;
+                Ok((
+                    invoice_id,
+                    serde_json::json!({
+                        "id": r.get::<_, i64>(0)?,
+                        "invoice_id": invoice_id,
+                        "product_id": r.get::<_, Option<i64>>(2)?,
+                        "product_name": r.get::<_, Option<String>>(3)?,
+                        "variant_id": r.get::<_, Option<i64>>(4)?,
+                        "batch_id": r.get::<_, Option<i64>>(5)?,
+                        "qty": r.get::<_, i64>(6)?,
+                        "rate": r.get::<_, f64>(7)?,
+                        "gst_percent": r.get::<_, f64>(8)?,
+                        "final_amount": r.get::<_, f64>(9)?,
+                    }),
+                ))
+            })
+            .map_err(db_err)?;
+        for row in rows.flatten() {
+            map.entry(row.0).or_default().push(row.1);
+        }
+        Ok(map)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1586,14 +1631,16 @@ impl Database {
         };
 
         let sql = format!(
-            "SELECT id, customer_id, order_number, COALESCE(status, 'PENDING'), COALESCE(total_amount, 0), order_notes,
-                    {}, {}, {}, {}, {}
-             FROM orders ORDER BY id DESC",
-            col_or_null("created_at"),
-            col_or_null("order_date"),
-            col_or_null("current_stage"),
-            col_or_null("delivery_date"),
-            col_or_null("bill_reference"),
+            "SELECT o.id, o.customer_id, o.order_number, COALESCE(o.status, 'PENDING'), COALESCE(o.total_amount, 0), o.order_notes,
+                    {}, {}, {}, {}, {}, c.name
+             FROM orders o
+             LEFT JOIN contacts c ON c.id = o.customer_id
+             ORDER BY o.id DESC",
+            col_or_null("created_at").replace("created_at", "o.created_at"),
+            col_or_null("order_date").replace("order_date", "o.order_date"),
+            col_or_null("current_stage").replace("current_stage", "o.current_stage"),
+            col_or_null("delivery_date").replace("delivery_date", "o.delivery_date"),
+            col_or_null("bill_reference").replace("bill_reference", "o.bill_reference"),
         );
 
         let mut stmt = conn.prepare(&sql).map_err(db_err)?;
@@ -1605,10 +1652,12 @@ impl Database {
                 let current_stage: Option<String> = r.get(8)?;
                 let delivery_date: Option<String> = r.get(9)?;
                 let bill_reference: Option<String> = r.get(10)?;
+                let customer_name: Option<String> = r.get(11)?;
                 let order_date_val = order_date.or_else(|| created_at.clone());
                 Ok(serde_json::json!({
                     "id": id,
                     "customer_id": r.get::<_, i64>(1)?,
+                    "customer_name": customer_name.unwrap_or_else(|| "Unknown".to_string()),
                     "order_number": r.get::<_, String>(2)?,
                     "status": r.get::<_, String>(3)?,
                     "total_amount": r.get::<_, f64>(4)?,
