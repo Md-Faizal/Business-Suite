@@ -215,6 +215,7 @@ fn build_router(state: AppState) -> Router {
         .nest("/directory", routes::medium::directory_router())
         .nest("/settings", routes::medium::settings_router())
         .merge(routes::subresources::router())
+        .merge(routes::documents::router())
         .merge(routes::advanced::router())
         .merge(routes::parity::protected_router())
         .merge(routes::final_parity::protected_router())

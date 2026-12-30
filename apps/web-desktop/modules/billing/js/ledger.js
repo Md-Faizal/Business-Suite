@@ -3195,16 +3195,16 @@ class LedgerView {
       };
 
       if (type === 'invoice') {
-        endpoint = '/api/billing/preview-invoice-pdf';
+        endpoint = '/api/v1/documents/invoice/preview-pdf';
         title = `Invoice ${documentId}`;
       } else if (type === 'estimate') {
-        endpoint = '/api/billing/preview-estimate-pdf';
+        endpoint = '/api/v1/documents/estimate/preview-pdf';
         title = `Estimate ${documentId?.estimate_no || 'Preview'}`;
       } else if (type === 'payment' || type === 'credit-note') {
-        endpoint = '/api/billing/preview-payment-pdf';
+        endpoint = '/api/v1/documents/payment/preview-pdf';
         title = type === 'credit-note' ? `Credit Note ${documentId}` : `Payment ${documentId}`;
       } else if (type === 'opening-balance') {
-        endpoint = '/api/billing/preview-opening-balance';
+        endpoint = '/api/v1/documents/opening-balance/preview-pdf';
         title = `Opening Balance - ${documentId}`;
       } else if (type === 'ledger') {
         isGetRequest = true;
@@ -3433,7 +3433,7 @@ class LedgerView {
       document.body.appendChild(loadingDiv);
 
       const API_BASE = window.BILLING_API_BASE || '';
-      const response = await fetch(`${API_BASE}/api/billing/export-opening-balance`, {
+      const response = await fetch(`${API_BASE}/api/v1/documents/opening-balance/preview-pdf`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ customerName: customerName })

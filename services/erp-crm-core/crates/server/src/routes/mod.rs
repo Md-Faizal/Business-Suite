@@ -4,6 +4,7 @@ pub mod auth;
 pub mod billing;
 pub mod catalog;
 pub mod contacts;
+pub mod documents;
 pub mod final_parity;
 pub mod medium;
 pub mod nexus;
