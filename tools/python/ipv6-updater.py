@@ -14,7 +14,7 @@ import dotenv
 # --- USER CONFIGURATION ---
 ZONE_NAME = "faizal.uk"  # Your domain
 API_TOKEN = "hhVlLzXlQOiFr64YTpszK0Sz2WY9XhUMVq-8kyxp"  # Cloudflare API Token (keep this secret!)
-RECORD_NAMES = ["faizal.uk", "erp.faizal.uk", "mine.faizal.uk", "mac.faizal.uk"]  # Root, subdomains, and mac subdomain
+RECORD_NAMES = ["faizal.uk", "mine.faizal.uk", "mac.faizal.uk"]  # Root, subdomains, and mac subdomain
 CHECK_INTERVAL_SECONDS = 300  # Check for IPv6 changes every 5 minutes
 
 HEADERS = {
