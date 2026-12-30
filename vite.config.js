@@ -44,8 +44,13 @@ export default defineConfig(({ mode }) => {
         configureServer(server) {
           server.middlewares.use((req, res, next) => {
             const pathName = req.url.split('?')[0];
-            if (pathName === '/customer-ledger' || pathName === '/ledger' || pathName.startsWith('/ledger/') || pathName === '/l' || pathName.startsWith('/l/')) {
-              req.url = '/customer-ledger.html' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '');
+            if (pathName === '/customer-ledger' || pathName === '/customer-ledger.html' || pathName === '/ledger' || pathName.startsWith('/ledger/') || pathName === '/l' || pathName.startsWith('/l/')) {
+              const parts = pathName.split('/').filter(Boolean);
+              const token = parts.length >= 2 && (parts[0] === 'ledger' || parts[0] === 'l') ? parts[1] : '';
+              res.statusCode = 301;
+              res.setHeader('Location', token ? `https://uca.faizal.uk/l/${encodeURIComponent(token)}` : 'https://uca.faizal.uk/');
+              res.end();
+              return;
             } else if (pathName === '/payment-gateway' || pathName === '/pay' || pathName.startsWith('/p/') || pathName.startsWith('/pay/')) {
               req.url = '/payment-gateway.html' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '');
             } else if (pathName === '/order-fulfillment' || pathName === '/plant' || pathName.startsWith('/plant/') || pathName.startsWith('/order-fulfillment/')) {
@@ -93,7 +98,6 @@ export default defineConfig(({ mode }) => {
           index: resolve(__dirname, 'apps/web-desktop/index.html'),
           home: resolve(__dirname, 'apps/web-desktop/home.html'),
           offline: resolve(__dirname, 'apps/web-desktop/offline.html'),
-          'customer-ledger': resolve(__dirname, 'apps/web-desktop/customer-ledger.html'),
           'payment-gateway': resolve(__dirname, 'apps/web-desktop/payment-gateway.html'),
           'order-fulfillment': resolve(__dirname, 'apps/web-desktop/order-fulfillment.html'),
           'public-product': resolve(__dirname, 'apps/web-desktop/public-product.html'),

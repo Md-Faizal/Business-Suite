@@ -1313,7 +1313,7 @@ class LedgerView {
                };
 
                if (token) {
-                 renderShareMenu(`${window.location.origin}/ledger/${token}`);
+                 renderShareMenu(`https://uca.faizal.uk/l/${encodeURIComponent(token)}`);
                } else {
                  fetch(`/api/v1/contacts/${customerId}`, { credentials: 'same-origin' })
                    .then(res => res.json())
@@ -1325,12 +1325,11 @@ class LedgerView {
                        customerObj.ledgerToken = token;
                        customerObj.token = token;
                      }
-                     const url = token ? `${window.location.origin}/ledger/${token}` : `${window.location.origin}/customer-ledger.html?id=${customerId}`;
+                     const url = token ? `https://uca.faizal.uk/l/${encodeURIComponent(token)}` : 'https://uca.faizal.uk/';
                      renderShareMenu(url);
                    })
                    .catch(() => {
-                     const url = `${window.location.origin}/customer-ledger.html?id=${customerId}`;
-                     renderShareMenu(url);
+                     renderShareMenu('https://uca.faizal.uk/');
                    });
                }
              } else {

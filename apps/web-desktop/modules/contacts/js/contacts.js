@@ -589,7 +589,7 @@ class ContactsApp extends AppWindow {
                 }
               } catch (_) { }
             }
-            const baseUrl = token ? `${window.location.origin}/ledger/${token}` : `${window.location.origin}/customer-ledger.html?id=${contact.id}`;
+            const baseUrl = token ? `https://uca.faizal.uk/l/${encodeURIComponent(token)}` : 'https://uca.faizal.uk/';
             const copyUrl = baseUrl + (baseUrl.includes("?") ? "&" : "?") + "src=manual_share";
             const waUrl = baseUrl + (baseUrl.includes("?") ? "&" : "?") + "src=whatsapp";
 
