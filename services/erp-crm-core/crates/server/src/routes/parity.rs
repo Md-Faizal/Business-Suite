@@ -80,11 +80,11 @@ pub fn public_router() -> Router<AppState> {
         )
         .route(
             "/public/payments/razorpay/create-order",
-            post(public_razorpay_not_configured),
+            post(public_razorpay_create_order),
         )
         .route(
             "/public/payments/razorpay/verify",
-            post(public_razorpay_not_configured),
+            post(public_razorpay_verify),
         )
 }
 
@@ -1032,12 +1032,235 @@ async fn public_get_payment_receipt_pdf(
     }
 }
 
-async fn public_razorpay_not_configured() -> Response {
+fn hmac_sha256_hex(secret: &[u8], message: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    const BLOCK_SIZE: usize = 64;
+    let mut key = [0u8; BLOCK_SIZE];
+    if secret.len() > BLOCK_SIZE {
+        let hashed = Sha256::digest(secret);
+        key[..hashed.len()].copy_from_slice(&hashed);
+    } else {
+        key[..secret.len()].copy_from_slice(secret);
+    }
+    let mut ipad = [0x36u8; BLOCK_SIZE];
+    let mut opad = [0x5cu8; BLOCK_SIZE];
+    for i in 0..BLOCK_SIZE {
+        ipad[i] ^= key[i];
+        opad[i] ^= key[i];
+    }
+    let mut inner = Sha256::new();
+    inner.update(ipad);
+    inner.update(message);
+    let inner_hash = inner.finalize();
+
+    let mut outer = Sha256::new();
+    outer.update(opad);
+    outer.update(inner_hash);
+    let mac = outer.finalize();
+    mac.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn razorpay_keys() -> Option<(String, String)> {
+    let key_id = std::env::var("RAZORPAY_KEY_ID")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())?;
+    let key_secret = std::env::var("RAZORPAY_KEY_SECRET")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())?;
+    Some((key_id, key_secret))
+}
+
+async fn public_razorpay_create_order(Json(payload): Json<serde_json::Value>) -> Response {
+    let Some((key_id, key_secret)) = razorpay_keys() else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({
+                "ok": false,
+                "error": "Online card and net-banking checkout is temporarily unavailable. Please use UPI or Bank Transfer to complete your payment."
+            })),
+        )
+            .into_response();
+    };
+
+    let amount = payload.get("amount").and_then(|v| v.as_u64()).unwrap_or(0);
+    if amount < 100 {
+        return bad_req("Minimum payment amount is 100 paise (INR 1.00)");
+    }
+    let currency = payload
+        .get("currency")
+        .and_then(|v| v.as_str())
+        .unwrap_or("INR");
+    let receipt = payload
+        .get("receipt")
+        .and_then(|v| v.as_str())
+        .unwrap_or("uca_portal");
+    let notes = payload.get("notes").cloned().unwrap_or_else(|| json!({}));
+
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "ok": false, "error": e.to_string() })),
+            )
+                .into_response();
+        }
+    };
+
+    let resp = client
+        .post("https://api.razorpay.com/v1/orders")
+        .basic_auth(&key_id, Some(&key_secret))
+        .json(&json!({
+            "amount": amount,
+            "currency": currency,
+            "receipt": receipt,
+            "notes": notes,
+        }))
+        .send()
+        .await;
+
+    match resp {
+        Ok(r) => {
+            let status = r.status();
+            let body: serde_json::Value = r.json().await.unwrap_or_else(|_| json!({}));
+            if status.is_success() {
+                (
+                    StatusCode::OK,
+                    Json(json!({
+                        "order_id": body.get("id").and_then(|v| v.as_str()).unwrap_or(""),
+                        "amount": body.get("amount").and_then(|v| v.as_u64()).unwrap_or(amount),
+                        "currency": body.get("currency").and_then(|v| v.as_str()).unwrap_or(currency),
+                        "receipt": body.get("receipt").and_then(|v| v.as_str()).unwrap_or(receipt),
+                        "key_id": key_id,
+                    })),
+                )
+                    .into_response()
+            } else {
+                let msg = body
+                    .pointer("/error/description")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("Unable to create payment order");
+                (
+                    StatusCode::BAD_GATEWAY,
+                    Json(json!({ "ok": false, "error": msg })),
+                )
+                    .into_response()
+            }
+        }
+        Err(_) => (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({
+                "ok": false,
+                "error": "Unable to reach online payment gateway right now. Please try UPI or Bank Transfer."
+            })),
+        )
+            .into_response(),
+    }
+}
+
+async fn public_razorpay_verify(
+    State(s): State<AppState>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let Some((_key_id, key_secret)) = razorpay_keys() else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({
+                "ok": false,
+                "error": "Online card and net-banking checkout is temporarily unavailable. Please use UPI or Bank Transfer to complete your payment."
+            })),
+        )
+            .into_response();
+    };
+
+    let order_id = payload
+        .get("razorpay_order_id")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    let payment_id = payload
+        .get("razorpay_payment_id")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    let signature = payload
+        .get("razorpay_signature")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+
+    if order_id.is_empty() || payment_id.is_empty() || signature.is_empty() {
+        return bad_req("Missing payment verification fields");
+    }
+
+    let expected = hmac_sha256_hex(
+        key_secret.as_bytes(),
+        format!("{order_id}|{payment_id}").as_bytes(),
+    );
+    if !constant_time_eq(expected.as_bytes(), signature.to_ascii_lowercase().as_bytes()) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": "Payment signature verification failed." })),
+        )
+            .into_response();
+    }
+
+    let link_code = payload
+        .get("link_code")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    let amount_inr = payload
+        .get("amount_inr")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
+    let payer_name = payload
+        .get("payer_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+
+    if !link_code.is_empty() {
+        if let Ok(conn) = s.db.lock() {
+            let _ = conn.execute(
+                "UPDATE payment_links
+                 SET status = 'PAID', claimed_utr = ?1, claimed_amount = ?2,
+                     payer_name = ?3, claimed_notes = 'Verified via Razorpay',
+                     claimed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+                 WHERE UPPER(link_code) = UPPER(?4)",
+                rusqlite::params![payment_id, amount_inr, payer_name, link_code],
+            );
+        }
+    }
+
     (
-        StatusCode::SERVICE_UNAVAILABLE,
+        StatusCode::OK,
         Json(json!({
-            "ok": false,
-            "error": "Online card and net-banking checkout is temporarily unavailable. Please use UPI or Bank Transfer to complete your payment."
+            "success": true,
+            "verified": true,
+            "order_id": order_id,
+            "payment_id": payment_id,
+            "confirmation": {
+                "utr": payment_id,
+                "amount_claimed": amount_inr,
+                "payer_name": payer_name,
+                "submitted_at": "verified",
+            }
         })),
     )
         .into_response()

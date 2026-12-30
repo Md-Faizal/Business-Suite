@@ -24,6 +24,8 @@ services:
       - NEXUS_AUTH_HUB_URL=${NEXUS_AUTH_HUB_URL:-http://auth.faizal.uk/api/auth}
       - NEXUS_INTERNAL_KEY=${NEXUS_INTERNAL_KEY:-}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-540487611333-t0i54c3b0k07nuoaljkdr68otst89se5.apps.googleusercontent.com}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
       - ERP_AUTO_SEED=${ERP_AUTO_SEED:-true}
     volumes:
       - ./database:/app/database
@@ -59,6 +61,8 @@ services:
       - NEXUS_AUTH_HUB_URL=${NEXUS_AUTH_HUB_URL:-http://auth.faizal.uk/api/auth}
       - NEXUS_INTERNAL_KEY=${NEXUS_INTERNAL_KEY:-}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-540487611333-t0i54c3b0k07nuoaljkdr68otst89se5.apps.googleusercontent.com}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
       - ERP_AUTO_SEED=${ERP_AUTO_SEED:-true}
     volumes:
       - ./database:/app/database
