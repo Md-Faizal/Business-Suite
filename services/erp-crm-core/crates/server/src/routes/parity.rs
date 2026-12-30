@@ -253,6 +253,7 @@ async fn public_get_ledger(State(s): State<AppState>, Path(token): Path<String>)
                 "invoice_no": inv.invoice_no,
                 "invoice_date": inv.invoice_date,
                 "bill_date": inv.invoice_date,
+                "date": inv.invoice_date.clone().unwrap_or_else(|| inv.created_at.clone()),
                 "due_date": inv.due_date,
                 "total_amount": inv.total_amount,
                 "total_discount": inv.total_discount,
@@ -260,6 +261,7 @@ async fn public_get_ledger(State(s): State<AppState>, Path(token): Path<String>)
                 "round_off": inv.round_off,
                 "grand_total": inv.grand_total,
                 "total": inv.grand_total,
+                "amount": inv.grand_total,
                 "notes": inv.notes,
                 "created_at": inv.created_at,
                 "items": items,
@@ -280,6 +282,7 @@ async fn public_get_ledger(State(s): State<AppState>, Path(token): Path<String>)
                 "payment_medium": p.payment_medium,
                 "reference_number": p.reference_number,
                 "payment_date": p.payment_date,
+                "date": p.payment_date.clone().unwrap_or_else(|| p.created_at.clone()),
                 "invoice_id": p.invoice_id,
                 "notes": p.notes,
                 "created_at": p.created_at,
@@ -305,6 +308,25 @@ async fn public_get_ledger(State(s): State<AppState>, Path(token): Path<String>)
         .sum();
     let balance_due = c.opening_balance + total_billed - total_paid;
 
+    let settings_map: std::collections::HashMap<String, String> = s
+        .db
+        .list_settings()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| (row.setting_key, row.setting_value))
+        .collect();
+
+    let bank = json!({
+        "account_holder": settings_map.get("bank_account_holder").or_else(|| settings_map.get("company_legal_name")).cloned().unwrap_or_default(),
+        "account_number": settings_map.get("bank_account_number").cloned().unwrap_or_default(),
+        "ifsc": settings_map.get("bank_ifsc").cloned().unwrap_or_default(),
+        "account_type": settings_map.get("bank_account_type").cloned().unwrap_or_else(|| "Current Account".to_string()),
+        "branch": settings_map.get("bank_branch").cloned().unwrap_or_default(),
+        "upi_id": settings_map.get("bank_upi_id").or_else(|| settings_map.get("upi_id")).cloned().unwrap_or_default(),
+        "mmid": settings_map.get("bank_mmid").cloned().unwrap_or_default(),
+        "show_mmid": settings_map.get("bank_show_mmid").cloned().unwrap_or_else(|| "true".to_string()),
+    });
+
     (
         StatusCode::OK,
         Json(ApiEnvelope::ok(json!({
@@ -316,8 +338,10 @@ async fn public_get_ledger(State(s): State<AppState>, Path(token): Path<String>)
                 "address": c.address,
                 "gstin": c.gstin,
                 "opening_balance": c.opening_balance,
+                "current_due": balance_due,
                 "ledger_token": c.ledger_token,
             },
+            "bank": bank,
             "summary": {
                 "opening_balance": c.opening_balance,
                 "total_billed": total_billed,

@@ -246,12 +246,14 @@ async function fetchLedgerData(customerId) {
       }
     }
     
+    const currentDueValue = parseFloat(rawData.customer.current_due ?? rawData.summary?.balance_due ?? 0);
+    rawData.customer.current_due = currentDueValue;
     document.getElementById('customerName').textContent = rawData.customer.name;
     document.getElementById('printCustomerName').textContent = rawData.customer.name;
     document.getElementById('printDate').textContent = new Date().toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' }).toUpperCase();
     const currentDueEl = document.getElementById('currentDue');
-    currentDueEl.textContent = formatCurrency(Math.abs(rawData.customer.current_due));
-    if (rawData.customer.current_due < 0) currentDueEl.textContent += ' (CR)';
+    currentDueEl.textContent = formatCurrency(Math.abs(currentDueValue));
+    if (currentDueValue < 0) currentDueEl.textContent += ' (CR)';
     document.getElementById('openingBalance').textContent = formatCurrency(rawData.customer.opening_balance);
     
     const statusBadge = document.getElementById('statusBadge');
