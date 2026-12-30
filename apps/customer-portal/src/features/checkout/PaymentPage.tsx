@@ -255,15 +255,15 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
     <div className="squircle-surface overflow-hidden">
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Left Summary Column (Stripe Checkout style) */}
-        <div className="border-b border-slate-200/70 bg-slate-50/70 p-6 dark:border-white/10 dark:bg-white/[0.02] sm:p-8 lg:col-span-5 lg:border-r lg:border-b-0">
+        <div className="border-b border-slate-200/70 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.02] sm:p-6 lg:col-span-5 lg:border-r lg:border-b-0 lg:p-8">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
             <ShieldCheck className="h-4 w-4 text-emerald-500" />
             <span>{paymentLink?.company_name || 'Utkal Chemical Aushadhalaya'}</span>
           </div>
 
-          <div className="mt-6">
+          <div className="mt-5 sm:mt-6">
             <p className="text-xs text-slate-500 dark:text-slate-400">Amount Payable</p>
-            <div className="mt-1 text-4xl font-semibold tracking-tight text-slate-950 dark:text-white">
+            <div className="mt-1 text-3xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl">
               <AnimatedNumber value={payableAmount} />
             </div>
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
@@ -323,7 +323,7 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
         </div>
 
         {/* Right Payment Terminal Column */}
-        <div className="p-6 sm:p-8 lg:col-span-7">
+        <div className="p-4 sm:p-6 lg:col-span-7 lg:p-8">
           {confirmedInfo ? (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
@@ -361,15 +361,17 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
           ) : (
             <>
               {/* Draggable Segmented Method Selector */}
-              <AnimatedSegmentedSlider
-                value={method}
-                onChange={setMethod}
-                options={[
-                  { id: 'upi', label: 'UPI QR (0%)', icon: QrCode },
-                  { id: 'bank', label: 'Bank Transfer', icon: Landmark },
-                  { id: 'aggregator', label: 'Cards / Net', icon: Sparkles },
-                ]}
-              />
+              <div className="max-w-full overflow-x-auto pb-0.5 sm:pb-0">
+                <AnimatedSegmentedSlider
+                  value={method}
+                  onChange={setMethod}
+                  options={[
+                    { id: 'upi', label: 'UPI QR (0%)', icon: QrCode },
+                    { id: 'bank', label: 'Bank Transfer', icon: Landmark },
+                    { id: 'aggregator', label: 'Cards / Net', icon: Sparkles },
+                  ]}
+                />
+              </div>
 
               {method === 'upi' && (
                 <div key="method-upi" className="animate-content-in mt-6 space-y-5">
@@ -447,11 +449,11 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
                   ].map(([label, val]) => (
                     <div
                       key={String(label)}
-                      className="accent-tile flex items-center justify-between px-4 py-3"
+                      className="accent-tile flex items-center justify-between gap-3 px-3.5 py-3 sm:px-4"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">{label}</div>
-                        <div className="font-mono-code text-xs font-medium text-slate-900 dark:text-white">
+                        <div className="font-mono-code break-all text-xs font-medium text-slate-900 dark:text-white">
                           {val && String(val).trim() ? val : 'Not configured'}
                         </div>
                       </div>
@@ -459,7 +461,7 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
                         <button
                           type="button"
                           onClick={() => copyText(String(label), val)}
-                          className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 px-3 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
                         >
                           <Copy className="h-3 w-3" />
                           <span>{copiedField === label ? 'Copied' : 'Copy'}</span>

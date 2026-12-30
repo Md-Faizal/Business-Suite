@@ -124,7 +124,7 @@ export const OrderPage: React.FC<OrderPageProps> = ({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Left Catalog Surface */}
-      <section className="squircle-surface p-5 sm:p-6 lg:col-span-8">
+      <section className="squircle-surface p-4 sm:p-6 lg:col-span-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-lg font-semibold text-slate-950 dark:text-white">
@@ -148,13 +148,13 @@ export const OrderPage: React.FC<OrderPageProps> = ({
         </div>
 
         {/* Category Pills */}
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                 selectedCategory === cat
                   ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
@@ -261,7 +261,7 @@ export const OrderPage: React.FC<OrderPageProps> = ({
 
       {/* Right Sticky Floating Cart */}
       <aside className="lg:col-span-4">
-        <div className="squircle-surface sticky top-6 p-5 sm:p-6">
+        <div className="squircle-surface p-4 sm:p-6 lg:sticky lg:top-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ShoppingBag className="h-4 w-4 text-slate-500" />

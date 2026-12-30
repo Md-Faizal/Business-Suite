@@ -746,10 +746,10 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
   return (
     <div className="space-y-6">
       {/* Primary Squircle Summary Surface */}
-      <section className="squircle-surface p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+      <section className="squircle-surface p-4 sm:p-6 lg:p-8">
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center lg:gap-6">
           <div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
                 {computed.outstanding <= 0.01
                   ? 'Settled'
@@ -766,16 +766,16 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
             <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
               Total Outstanding Due
             </p>
-            <h1 className="mt-1 text-4xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-5xl">
+            <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl lg:text-5xl">
               <AnimatedNumber value={computed.outstanding} />
             </h1>
           </div>
 
-          <div className="no-print flex flex-wrap items-center gap-3">
+          <div className="no-print grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
             <button
               type="button"
               onClick={() => onGoToPay(computed.outstanding)}
-              className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100"
+              className="col-span-2 inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 sm:col-span-1"
             >
               <span>Pay Balance</span>
               <ArrowUpRight className="h-4 w-4" />
@@ -783,19 +783,19 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
             <button
               type="button"
               onClick={onGoToOrder}
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-900 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 sm:px-5 sm:py-3"
             >
-              <ShoppingBag className="h-4 w-4" />
+              <ShoppingBag className="h-4 w-4 shrink-0" />
               <span>Place Order</span>
             </button>
             <button
               type="button"
               onClick={() => openLedgerPdf(`Account Statement — ${ledger.customer.name}`)}
               title="Open the complete consolidated account statement PDF (includes built-in print & download)"
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10 sm:py-3"
             >
-              <FileText className="h-4 w-4" />
-              <span>Account Statement</span>
+              <FileText className="h-4 w-4 shrink-0" />
+              <span>Statement</span>
             </button>
           </div>
         </div>
@@ -951,7 +951,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
             </div>
           </div>
 
-          <div className="accent-tile p-3.5 col-span-2 sm:col-span-1">
+          <div className="accent-tile col-span-2 p-3.5 sm:col-span-3 lg:col-span-1">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">Purchases Period</div>
             <div className="mt-1 space-y-0.5 text-[11px]">
               <div className="flex justify-between">
@@ -973,20 +973,22 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
 
       {/* Transactions Squircle Surface */}
       <section className="squircle-surface overflow-hidden">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200/70 px-6 py-4 dark:border-white/10 sm:flex-row sm:items-center">
-          <AnimatedSegmentedSlider
-            value={tableTab}
-            onChange={(next) => {
-              setTableTab(next);
-              setSelectedIds(new Set());
-              setExpandedRowKey(null);
-            }}
-            options={[
-              { id: 'invoices', label: `Invoices (${ledger.bills.length})` },
-              { id: 'payments', label: `Payments (${ledger.payments.length})` },
-              { id: 'orders', label: `Orders (${ledger.orders.length})` },
-            ]}
-          />
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-200/70 px-4 py-3.5 dark:border-white/10 sm:px-6 sm:py-4 lg:flex-row lg:items-center">
+          <div className="max-w-full overflow-x-auto pb-0.5 lg:pb-0">
+            <AnimatedSegmentedSlider
+              value={tableTab}
+              onChange={(next) => {
+                setTableTab(next);
+                setSelectedIds(new Set());
+                setExpandedRowKey(null);
+              }}
+              options={[
+                { id: 'invoices', label: `Invoices (${ledger.bills.length})` },
+                { id: 'payments', label: `Payments (${ledger.payments.length})` },
+                { id: 'orders', label: `Orders (${ledger.orders.length})` },
+              ]}
+            />
+          </div>
 
           <div className="no-print flex flex-wrap items-center gap-2">
             <div className="relative flex items-center gap-1.5">
@@ -1012,7 +1014,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
             </div>
 
             {datePreset === 'custom' && (
-              <div className="flex items-center gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <input
                   type="date"
                   value={customStart}
@@ -1029,14 +1031,14 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
               </div>
             )}
 
-            <div className="relative">
+            <div className="relative min-w-[140px] flex-1 sm:flex-none">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search reference..."
-                className="w-40 rounded-full border border-slate-200 bg-transparent py-1.5 pr-3 pl-8 text-xs outline-none transition focus:border-indigo-500 dark:border-white/10"
+                className="w-full rounded-full border border-slate-200 bg-transparent py-1.5 pr-3 pl-8 text-xs outline-none transition focus:border-indigo-500 dark:border-white/10 sm:w-40"
               />
             </div>
 
@@ -1087,7 +1089,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
         )}
 
         <div key={tableTab} className="animate-content-in overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[600px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200/60 text-xs font-medium text-slate-500 dark:border-white/10 dark:text-slate-400">
                 <th className="w-10 px-4 py-3.5">
@@ -1778,14 +1780,14 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
       {/* Order Details Modal (portaled to body so transform parents don't trap fixed/z-index) */}
       {orderModal && createPortal(
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
           onClick={() => setOrderModal(null)}
         >
           <div
-            className="w-full max-w-2xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950"
+            className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950 sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-white/10">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3.5 dark:border-white/10 sm:px-6 sm:py-4">
               <div>
                 <div className="font-mono-code text-sm font-semibold text-slate-900 dark:text-white">
                   {orderModal.order_number}
@@ -1898,8 +1900,8 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
               )}
 
               {Array.isArray(orderModal.items) && orderModal.items.length > 0 && (
-                <div className="overflow-hidden rounded-xl border border-slate-200/70 dark:border-white/10">
-                  <table className="w-full text-xs">
+                <div className="overflow-x-auto rounded-xl border border-slate-200/70 dark:border-white/10">
+                  <table className="w-full min-w-[460px] text-xs">
                     <thead className="bg-slate-100/70 text-[10px] text-slate-500 dark:bg-white/5">
                       <tr>
                         <th className="px-3 py-2 text-left">Product</th>
@@ -1945,15 +1947,15 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
       {/* macOS-style In-Page Blob PDF Viewer Modal (portaled to body above FloatingDock) */}
       {pdfModal && createPortal(
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
           onClick={closePdfModal}
         >
           <div
-            className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950"
+            className="flex h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950 sm:h-[90vh] sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-white/10">
-              <div className="text-sm font-semibold text-slate-900 dark:text-white">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-2.5 dark:border-white/10 sm:px-5 sm:py-3">
+              <div className="min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-white">
                 {pdfModal.title}
               </div>
               <div className="flex items-center gap-2">

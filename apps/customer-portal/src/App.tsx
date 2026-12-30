@@ -143,25 +143,27 @@ const PortalAppInner: React.FC = () => {
   })();
 
   return (
-    <div className="min-h-screen pb-28">
+    <div className="min-h-screen pb-32 sm:pb-28">
       {/* Minimal Top Brand Header */}
-      <header className="no-print mx-auto flex max-w-6xl items-center justify-between px-4 pt-6 pb-4 sm:px-6">
-        <div className="flex items-center gap-3">
-          <UcaLogo size={38} />
-          <div>
-            <div className="text-sm font-semibold text-slate-950 dark:text-white">
+      <header className="no-print mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 pt-4 pb-3 sm:px-6 sm:pt-6 sm:pb-4">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <div className="shrink-0">
+            <UcaLogo size={36} />
+          </div>
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
               Utkal Chemical Aushadhalaya
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="truncate text-xs text-slate-500 dark:text-slate-400">
               {ledger?.customer.name || paymentLink?.customer_name || 'Customer Portal'}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {(ledger?.is_demo || paymentLink?.is_demo) && (
             <span className="rounded-full bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-600 dark:bg-indigo-400/15 dark:text-indigo-300">
-              Demo Mode
+              Demo
             </span>
           )}
           {(session.token || session.payCode) && (
@@ -177,7 +179,7 @@ const PortalAppInner: React.FC = () => {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6">
+      <main className="mx-auto max-w-6xl px-3 sm:px-6">
         {stale && (
           <div className="mb-4 flex items-center gap-2 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-700 dark:text-amber-300">
             <AlertCircle className="h-4 w-4 shrink-0" />
