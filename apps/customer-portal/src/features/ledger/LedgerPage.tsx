@@ -4,11 +4,10 @@ import {
   ArrowUp,
   ArrowUpDown,
   ArrowUpRight,
+  Calendar,
   Download,
-  ExternalLink,
   Eye,
   FileText,
-  Printer,
   Search,
   ShoppingBag,
   X,
@@ -28,6 +27,59 @@ interface LedgerPageProps {
 
 type TableTab = 'invoices' | 'payments' | 'orders';
 type SortField = 'ref' | 'date' | 'status' | 'amount';
+type DateRangePreset =
+  | 'all'
+  | 'this_month'
+  | 'last_month'
+  | 'this_quarter'
+  | 'last_quarter'
+  | 'this_year'
+  | 'last_year'
+  | 'custom';
+
+function formatDaysAgo(raw?: string | null): string {
+  const ms = parseDateMs(raw);
+  if (!ms) return '';
+  const days = Math.max(0, Math.floor((Date.now() - ms) / 86_400_000));
+  if (days === 0) return 'Today';
+  if (days === 1) return '1 day ago';
+  return `${days} days ago`;
+}
+
+function getDateBounds(
+  preset: DateRangePreset,
+  customStart: string,
+  customEnd: string
+): { start: number | null; end: number | null } {
+  if (preset === 'all') return { start: null, end: null };
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const q = Math.floor(m / 3);
+  const startOf = (yr: number, mo: number, day = 1) => new Date(yr, mo, day, 0, 0, 0, 0).getTime();
+  const endOf = (yr: number, mo: number, day: number) =>
+    new Date(yr, mo, day, 23, 59, 59, 999).getTime();
+
+  switch (preset) {
+    case 'this_month':
+      return { start: startOf(y, m), end: endOf(y, m + 1, 0) };
+    case 'last_month':
+      return { start: startOf(y, m - 1), end: endOf(y, m, 0) };
+    case 'this_quarter':
+      return { start: startOf(y, q * 3), end: endOf(y, q * 3 + 3, 0) };
+    case 'last_quarter':
+      return { start: startOf(y, q * 3 - 3), end: endOf(y, q * 3, 0) };
+    case 'this_year':
+      return { start: startOf(y, 0), end: endOf(y, 11, 31) };
+    case 'last_year':
+      return { start: startOf(y - 1, 0), end: endOf(y - 1, 11, 31) };
+    case 'custom':
+      return {
+        start: customStart ? new Date(`${customStart}T00:00:00`).getTime() : null,
+        end: customEnd ? new Date(`${customEnd}T23:59:59.999`).getTime() : null,
+      };
+  }
+}
 
 interface PdfPreviewState {
   title: string;
@@ -105,6 +157,9 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
 }) => {
   const [tableTab, setTableTab] = useState<TableTab>('invoices');
   const [search, setSearch] = useState('');
+  const [datePreset, setDatePreset] = useState<DateRangePreset>('all');
+  const [customStart, setCustomStart] = useState('');
+  const [customEnd, setCustomEnd] = useState('');
   const [sortField, setSortField] = useState<SortField>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -259,9 +314,13 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
       }
     }
 
-    // Last invoice & last payment
+    // Last invoice, last payment & last order
     const lastInvoice = sortedInvoicesAsc[sortedInvoicesAsc.length - 1] || null;
     const lastPayment = sortedPaymentsAsc[sortedPaymentsAsc.length - 1] || null;
+    const sortedOrdersAsc = [...rawOrders].sort(
+      (a, b) => parseDateMs(a.order_date) - parseDateMs(b.order_date)
+    );
+    const lastOrder = sortedOrdersAsc[sortedOrdersAsc.length - 1] || null;
 
     // Averages & cadence
     const avgInvoice = rawInvoices.length > 0 ? totalPurchases / rawInvoices.length : 0;
@@ -313,6 +372,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
       thisYear,
       lastInvoice,
       lastPayment,
+      lastOrder,
       avgInvoice,
       avgPayment,
       cadenceDays,
@@ -344,10 +404,20 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     const dir = sortDir === 'asc' ? 1 : -1;
+    const bounds = getDateBounds(datePreset, customStart, customEnd);
+    const inDateRange = (raw?: string | null) => {
+      if (bounds.start === null && bounds.end === null) return true;
+      const ms = parseDateMs(raw);
+      if (!ms) return false;
+      if (bounds.start !== null && ms < bounds.start) return false;
+      if (bounds.end !== null && ms > bounds.end) return false;
+      return true;
+    };
 
     if (tableTab === 'invoices') {
       return [...(ledger.bills || [])]
         .filter((b) => {
+          if (!inDateRange(b.invoice_date || b.created_at)) return false;
           if (!q) return true;
           const meta = computed.invoiceMeta.get(b.id);
           return (
@@ -377,6 +447,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
     if (tableTab === 'payments') {
       return [...(ledger.payments || [])]
         .filter((p) => {
+          if (!inDateRange(p.payment_date || p.created_at)) return false;
           if (!q) return true;
           const ref = p.reference_number || `PMT-${p.id}`;
           const method = formatPaymentMethod(p.payment_medium, p.type);
@@ -414,6 +485,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
 
     return [...(ledger.orders || [])]
       .filter((o) => {
+        if (!inDateRange(o.order_date)) return false;
         if (!q) return true;
         return (
           String(o.order_number).toLowerCase().includes(q) ||
@@ -429,7 +501,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
         }
         return (parseDateMs(a.order_date) - parseDateMs(b.order_date)) * dir;
       });
-  }, [ledger, tableTab, search, sortField, sortDir, computed]);
+  }, [ledger, tableTab, search, datePreset, customStart, customEnd, sortField, sortDir, computed]);
 
   const jumpToRecord = (tab: TableTab, ref: string) => {
     setTableTab(tab);
@@ -572,6 +644,15 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
               <ShoppingBag className="h-4 w-4" />
               <span>Place Order</span>
             </button>
+            <button
+              type="button"
+              onClick={() => openLedgerPdf(`Account Statement — ${ledger.customer.name}`)}
+              title="Open the complete consolidated account statement PDF (includes built-in print & download)"
+              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+            >
+              <FileText className="h-4 w-4" />
+              <span>Account Statement</span>
+            </button>
           </div>
         </div>
 
@@ -654,7 +735,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
         </div>
 
         {/* Row 2: Detailed Account Insights */}
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <div className="accent-tile p-3.5">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">Last Invoice</div>
             <div className="mt-1 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
@@ -667,6 +748,11 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                 ? formatShortDate(computed.lastInvoice.invoice_date || computed.lastInvoice.created_at)
                 : 'No invoices'}
             </div>
+            {computed.lastInvoice && (
+              <div className="mt-0.5 text-[10px] font-medium text-indigo-600 dark:text-indigo-400">
+                {formatDaysAgo(computed.lastInvoice.invoice_date || computed.lastInvoice.created_at)}
+              </div>
+            )}
           </div>
 
           <div className="accent-tile p-3.5">
@@ -679,6 +765,26 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                 ? formatShortDate(computed.lastPayment.payment_date || computed.lastPayment.created_at)
                 : 'No payments'}
             </div>
+            {computed.lastPayment && (
+              <div className="mt-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                {formatDaysAgo(computed.lastPayment.payment_date || computed.lastPayment.created_at)}
+              </div>
+            )}
+          </div>
+
+          <div className="accent-tile p-3.5">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">Last Order</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+              {computed.lastOrder ? formatINR(Number(computed.lastOrder.total_amount || 0)) : '—'}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {computed.lastOrder ? formatShortDate(computed.lastOrder.order_date) : 'No orders'}
+            </div>
+            {computed.lastOrder && (
+              <div className="mt-0.5 text-[10px] font-medium text-indigo-600 dark:text-indigo-400">
+                {formatDaysAgo(computed.lastOrder.order_date)}
+              </div>
+            )}
           </div>
 
           <div className="accent-tile p-3.5">
@@ -738,6 +844,46 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
           />
 
           <div className="no-print flex flex-wrap items-center gap-2">
+            <div className="relative flex items-center gap-1.5">
+              <Calendar className="pointer-events-none h-3.5 w-3.5 text-slate-400" />
+              <select
+                value={datePreset}
+                onChange={(e) => {
+                  setDatePreset(e.target.value as DateRangePreset);
+                  setSelectedIds(new Set());
+                }}
+                aria-label="Filter by date range"
+                className="rounded-full border border-slate-200 bg-transparent px-3 py-1.5 text-xs font-medium text-slate-700 outline-none transition focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <option value="all">All Time</option>
+                <option value="this_month">This Month</option>
+                <option value="last_month">Last Month</option>
+                <option value="this_quarter">This Quarter</option>
+                <option value="last_quarter">Last Quarter</option>
+                <option value="this_year">This Year</option>
+                <option value="last_year">Last Year</option>
+                <option value="custom">Custom Range</option>
+              </select>
+            </div>
+
+            {datePreset === 'custom' && (
+              <div className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="rounded-full border border-slate-200 bg-transparent px-2.5 py-1 text-xs outline-none dark:border-white/10"
+                />
+                <span className="text-slate-400">to</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="rounded-full border border-slate-200 bg-transparent px-2.5 py-1 text-xs outline-none dark:border-white/10"
+                />
+              </div>
+            )}
+
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
@@ -745,7 +891,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search reference..."
-                className="w-44 rounded-full border border-slate-200 bg-transparent py-1.5 pr-3 pl-8 text-xs outline-none transition focus:border-indigo-500 dark:border-white/10"
+                className="w-40 rounded-full border border-slate-200 bg-transparent py-1.5 pr-3 pl-8 text-xs outline-none transition focus:border-indigo-500 dark:border-white/10"
               />
             </div>
 
@@ -755,36 +901,16 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
               title={
                 selectedIds.size > 0
                   ? `Export the ${selectedIds.size} selected ${tableTab} rows to CSV`
-                  : `Export visible ${tableTab} to CSV`
+                  : `Export all shown ${tableTab} rows to CSV`
               }
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
             >
               <Download className="h-3.5 w-3.5" />
               <span>
                 {selectedIds.size > 0
-                  ? `Export Selected (${selectedIds.size}) CSV`
-                  : `Export ${tableTab[0].toUpperCase() + tableTab.slice(1)} CSV`}
+                  ? `Export Selected (${selectedIds.size})`
+                  : `Export CSV`}
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openLedgerPdf(`Full Ledger Statement — ${ledger.customer.name}`)}
-              title="View your complete consolidated account statement PDF"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>Full Statement PDF</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openLedgerPdf(`Print Ledger Statement — ${ledger.customer.name}`)}
-              title="Open the complete consolidated ledger PDF to print"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Print Statement</span>
             </button>
           </div>
         </div>
@@ -1168,41 +1294,28 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
         </div>
       </section>
 
-      {/* PDF Preview Modal */}
+      {/* Built-in Browser PDF Viewer Modal (includes native print, zoom & download) */}
       {previewPdf && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-white/10">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={() => setPreviewPdf(null)}
+        >
+          <div
+            className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-white/10">
               <div className="text-sm font-semibold text-slate-900 dark:text-white">
                 {previewPdf.title}
               </div>
-              <div className="flex items-center gap-2">
-                <a
-                  href={previewPdf.url}
-                  download
-                  className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white dark:bg-white dark:text-slate-950"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download</span>
-                </a>
-                <a
-                  href={previewPdf.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 dark:border-white/10 dark:text-slate-300"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  <span>Open</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewPdf(null)}
-                  aria-label="Close preview"
-                  className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewPdf(null)}
+                aria-label="Close viewer"
+                className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
             <iframe
               src={previewPdf.url}
