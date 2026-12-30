@@ -762,8 +762,8 @@ class LedgerView {
       // Update header stats with totals - FILTER OUT EXCLUDED CUSTOMERS (except for workers)
       const statsCustomers = ledgerData.filter(c => !this.isExcluded(c));
       
-      const totalBills = statsCustomers.reduce((sum, c) => sum + (c.total_bills || 0), 0);
-      const totalPayments = statsCustomers.reduce((sum, c) => sum + (c.total_payments || 0), 0);
+      const totalBills = statsCustomers.reduce((sum, c) => sum + (c.bills_count ?? c.bills?.length ?? 0), 0);
+      const totalPayments = statsCustomers.reduce((sum, c) => sum + (c.payments_count ?? c.payments?.length ?? 0), 0);
       const totalDue = statsCustomers.reduce((sum, c) => sum + (c.amountDue || 0), 0);
       
       if (window.MacOSLogger && window.MacOSLogger.isDebugEnabled('Ledger')) {
@@ -971,8 +971,8 @@ class LedgerView {
       totalDueSpan.style.color = totalDueColor;
       
       // Update total bills and payments in header
-      const totalBills = statsFiltered.reduce((sum, c) => sum + (c.total_bills || 0), 0);
-      const totalPayments = statsFiltered.reduce((sum, c) => sum + (c.total_payments || 0), 0);
+      const totalBills = statsFiltered.reduce((sum, c) => sum + (c.bills_count ?? c.bills?.length ?? 0), 0);
+      const totalPayments = statsFiltered.reduce((sum, c) => sum + (c.payments_count ?? c.payments?.length ?? 0), 0);
       const totalBillsSpan = document.getElementById('ledgerTotalBills');
       const totalPaymentsSpan = document.getElementById('ledgerTotalPayments');
       if (totalBillsSpan) totalBillsSpan.textContent = totalBills;

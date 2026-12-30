@@ -157,9 +157,9 @@
         }
 
         const verifyRaw = await verifyRes.json().catch(() => ({}));
-        const verifyData = verifyRaw?.data || verifyRaw || {};
-        const verifiedUser = verifyData.user || verifyData.profile || null;
-        if (!verifiedUser && !verifyData.authenticated) {
+        const verifyData = verifyRaw?.data?.data || verifyRaw?.data || verifyRaw || {};
+        const verifiedUser = verifyData.user || verifyData.profile || verifyRaw?.user || null;
+        if (!verifiedUser && !verifyData.authenticated && !verifyData.success && !verifyRaw?.ok) {
           sessionStorage.removeItem('macos_session_active');
           redirectToLogin();
           return;
@@ -237,8 +237,8 @@
             if (checkRes.ok) {
               consecutiveAuthFailures = 0;
               const rawData = await checkRes.json().catch(() => ({}));
-              const data = rawData?.data || rawData || {};
-              if (!data.user && !data.profile && !data.authenticated) {
+              const data = rawData?.data?.data || rawData?.data || rawData || {};
+              if (!data.user && !data.profile && !data.authenticated && !data.success && !rawData?.ok) {
                 sessionStorage.removeItem('macos_session_active');
                 alert('Your session has ended or was terminated from another device.');
                 window.location.replace('index.html');

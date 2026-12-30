@@ -587,10 +587,31 @@ fn build_router(state: AppState) -> Router {
 
     let static_dir = std::env::var("SHELL_STATIC_DIR").unwrap_or_else(|_| "/app/public".to_string());
     let index_file = format!("{static_dir}/index.html");
+    let ledger_file = format!("{static_dir}/customer-ledger.html");
+    let pay_file = format!("{static_dir}/payment-gateway.html");
+    let plant_file = format!("{static_dir}/order-fulfillment.html");
+    let ship_file = format!("{static_dir}/shipment-track.html");
     let static_service = ServeDir::new(&static_dir).not_found_service(ServeFile::new(index_file));
 
     Router::new()
         .route("/health", get(health))
+        .route("/customer-ledger", axum::routing::get_service(ServeFile::new(ledger_file.clone())))
+        .route("/ledger", axum::routing::get_service(ServeFile::new(ledger_file.clone())))
+        .route("/ledger/:token", axum::routing::get_service(ServeFile::new(ledger_file.clone())))
+        .route("/l", axum::routing::get_service(ServeFile::new(ledger_file.clone())))
+        .route("/l/:token", axum::routing::get_service(ServeFile::new(ledger_file)))
+        .route("/payment-gateway", axum::routing::get_service(ServeFile::new(pay_file.clone())))
+        .route("/pay", axum::routing::get_service(ServeFile::new(pay_file.clone())))
+        .route("/pay/:code", axum::routing::get_service(ServeFile::new(pay_file.clone())))
+        .route("/p/:code", axum::routing::get_service(ServeFile::new(pay_file)))
+        .route("/order-fulfillment", axum::routing::get_service(ServeFile::new(plant_file.clone())))
+        .route("/order-fulfillment/:id", axum::routing::get_service(ServeFile::new(plant_file.clone())))
+        .route("/plant", axum::routing::get_service(ServeFile::new(plant_file.clone())))
+        .route("/plant/:id", axum::routing::get_service(ServeFile::new(plant_file)))
+        .route("/track/shipment", axum::routing::get_service(ServeFile::new(ship_file.clone())))
+        .route("/shipment", axum::routing::get_service(ServeFile::new(ship_file.clone())))
+        .route("/shipment/:id", axum::routing::get_service(ServeFile::new(ship_file.clone())))
+        .route("/s/:id", axum::routing::get_service(ServeFile::new(ship_file)))
         .nest("/api/v1", api)
         .fallback_service(static_service)
         .layer(CompressionLayer::new())

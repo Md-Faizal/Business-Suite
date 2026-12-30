@@ -20,7 +20,7 @@ use std::time::Duration;
 use tower_http::{
     compression::CompressionLayer,
     cors::{Any, CorsLayer},
-    services::{ServeDir, ServeFile},
+    services::ServeDir,
     set_header::SetResponseHeaderLayer,
     trace::TraceLayer,
 };
@@ -281,7 +281,7 @@ async fn get_ledger(
     Path(token): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let path = format!("/api/billing/public/ledger/{token}");
+    let path = format!("/api/v1/public/ledger/{token}");
     let key = format!("ledger:{token}");
     cached_get_proxy(&state, &headers, &path, Some(&key)).await
 }
@@ -321,7 +321,7 @@ async fn get_ledger_pdf(
     req: Request,
 ) -> Response {
     let query = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
-    let path = format!("/api/billing/public/ledger/{token}/export-pdf{query}");
+    let path = format!("/api/v1/public/ledger/{token}/pdf{query}");
     cached_get_proxy(&state, req.headers(), &path, None).await
 }
 
@@ -412,10 +412,39 @@ async fn post_razorpay_verify_payment(
     .await
 }
 
-fn build_router(state: AppState) -> Router {
+async fn spa_fallback(State(state): State<AppState>, req: Request) -> Response {
+    let path = req.uri().path();
+    // Never return index.html for missing JS/CSS/font/image assets (prevents MIME type white screen).
+    if path.starts_with("/assets/")
+        || path.ends_with(".js")
+        || path.ends_with(".mjs")
+        || path.ends_with(".css")
+        || path.ends_with(".map")
+        || path.ends_with(".svg")
+        || path.ends_with(".png")
+        || path.ends_with(".jpg")
+        || path.ends_with(".woff2")
+    {
+        return (StatusCode::NOT_FOUND, "Asset not found").into_response();
+    }
     let index_html = state.config.static_dir.join("index.html");
-    let serve_spa = ServeDir::new(&state.config.static_dir)
-        .fallback(ServeFile::new(index_html));
+    match tokio::fs::read(&index_html).await {
+        Ok(bytes) => (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+                (header::CACHE_CONTROL, "no-store, must-revalidate"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => (StatusCode::NOT_FOUND, "index.html not found").into_response(),
+    }
+}
+
+fn build_router(state: AppState) -> Router {
+    let assets_dir = ServeDir::new(state.config.static_dir.join("assets"));
+    let favicon_file = tower_http::services::ServeFile::new(state.config.static_dir.join("favicon.svg"));
 
     let api_routes = Router::new()
         .route("/ledger/:token", get(get_ledger))
@@ -438,7 +467,9 @@ fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health_handler))
         .nest("/api/portal", api_routes)
-        .fallback_service(serve_spa)
+        .nest_service("/assets", assets_dir)
+        .route_service("/favicon.svg", favicon_file)
+        .fallback(spa_fallback)
         .layer(SetResponseHeaderLayer::if_not_present(
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
