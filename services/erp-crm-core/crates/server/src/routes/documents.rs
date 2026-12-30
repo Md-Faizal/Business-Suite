@@ -89,6 +89,18 @@ fn load_app_settings_map(state: &AppState) -> HashMap<String, String> {
         .collect()
 }
 
+fn bool_from_settings(settings: &HashMap<String, String>, key: &str, default: bool) -> bool {
+    settings
+        .get(key)
+        .map(|value| {
+            matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "true" | "1" | "yes" | "on"
+            )
+        })
+        .unwrap_or(default)
+}
+
 pub(crate) async fn preview_invoice_pdf(
     State(state): State<AppState>,
     Json(req): Json<InvoicePreviewRequest>,
@@ -170,6 +182,8 @@ pub(crate) async fn preview_invoice_pdf(
         })
         .collect();
 
+    let app_settings = load_app_settings_map(&state);
+    let duplex_print = bool_from_settings(&app_settings, "invoice_duplex_print", true);
     let half_total_gst = inv.total_gst / 2.0;
     let data = InvoiceRenderData {
         invoice_no: inv.invoice_no,
@@ -200,9 +214,9 @@ pub(crate) async fn preview_invoice_pdf(
         grand_total: inv.grand_total,
         previous_due: inv.previous_due,
         products,
-        duplex_print: false,
+        duplex_print,
         export_mode: false,
-        app_settings: load_app_settings_map(&state),
+        app_settings,
         customer_ledger_token: contact.and_then(|c| c.ledger_token.clone()),
         invoice_ledger_ref: None,
         customer_id: Some(inv.customer_id),
@@ -223,6 +237,7 @@ async fn preview_estimate_pdf(
     State(state): State<AppState>,
     Json(payload): Json<serde_json::Value>,
 ) -> Response {
+    let explicit_duplex = payload.get("duplex_print").is_some();
     let mut data: EstimateRenderData = match serde_json::from_value(payload) {
         Ok(d) => d,
         Err(e) => {
@@ -234,6 +249,9 @@ async fn preview_estimate_pdf(
     };
     if data.app_settings.is_empty() {
         data.app_settings = load_app_settings_map(&state);
+    }
+    if !explicit_duplex {
+        data.duplex_print = bool_from_settings(&data.app_settings, "invoice_duplex_print", true);
     }
     match render_estimate_pdf(&data) {
         Ok(bytes) => pdf_response(bytes),
@@ -371,6 +389,8 @@ pub(crate) fn render_invoice_pdf_bytes(
             }
         })
         .collect();
+    let app_settings = load_app_settings_map(state);
+    let duplex_print = bool_from_settings(&app_settings, "invoice_duplex_print", true);
     let half_total_gst = inv.total_gst / 2.0;
     let data = InvoiceRenderData {
         invoice_no: inv.invoice_no,
@@ -399,9 +419,9 @@ pub(crate) fn render_invoice_pdf_bytes(
         grand_total: inv.grand_total,
         previous_due: inv.previous_due,
         products,
-        duplex_print: false,
+        duplex_print,
         export_mode: false,
-        app_settings: load_app_settings_map(state),
+        app_settings,
         customer_ledger_token: contact.and_then(|c| c.ledger_token.clone()),
         invoice_ledger_ref: None,
         customer_id: Some(inv.customer_id),

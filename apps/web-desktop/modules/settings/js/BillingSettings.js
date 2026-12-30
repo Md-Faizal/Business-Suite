@@ -1232,11 +1232,42 @@ export class BillingSettingsComponent {
         const defaultOrig = collectedOrigins.find(o => o.is_default) || collectedOrigins[0];
         const shippingOriginsJson = JSON.stringify(collectedOrigins);
 
+        const rawSignatureData = this.settings.proprietor_signature_data || '';
+        const convertSignatureToJpegBase64 = (dataUrl) => new Promise((resolve) => {
+            if (!dataUrl || !String(dataUrl).trim()) {
+                resolve('');
+                return;
+            }
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const c = document.createElement('canvas');
+                    const maxW = 480;
+                    const scale = img.width > maxW ? (maxW / img.width) : 1;
+                    c.width = Math.max(1, Math.round(img.width * scale));
+                    c.height = Math.max(1, Math.round(img.height * scale));
+                    const cctx = c.getContext('2d');
+                    cctx.fillStyle = '#ffffff';
+                    cctx.fillRect(0, 0, c.width, c.height);
+                    cctx.drawImage(img, 0, 0, c.width, c.height);
+                    const jpegUrl = c.toDataURL('image/jpeg', 0.92);
+                    const commaIdx = jpegUrl.indexOf(',');
+                    resolve(commaIdx >= 0 ? jpegUrl.slice(commaIdx + 1) : '');
+                } catch (_) {
+                    resolve('');
+                }
+            };
+            img.onerror = () => resolve('');
+            img.src = dataUrl;
+        });
+        const proprietorSignatureJpegBase64 = await convertSignatureToJpegBase64(rawSignatureData);
+
         const newSettings = {
             ...this.settings,
             invoice_duplex_print: isDuplex,
             invoice_show_dues_widget: showDuesWidget,
             document_signature_mode: documentSignatureMode,
+            invoice_auto_sign_disclaimer: documentSignatureMode === 'auto_digital' ? 'true' : 'false',
             document_use_proprietor_signature: useProprietorSignature,
             invoice_authority_sign_no_qr: invoiceClassicSign,
             company_name: this.container.querySelector('#settingCompanyName')?.value?.trim() || 'UTKAL CHEMICAL AUSHADHALAYA',
@@ -1254,7 +1285,8 @@ export class BillingSettingsComponent {
             company_gmp_ref: this.container.querySelector('#settingCompanyGmp')?.value?.trim() || '',
             proprietor_name: this.container.querySelector('#settingProprietorName')?.value?.trim() || 'MD  FAIZAL',
             proprietor_title: this.container.querySelector('#settingProprietorTitle')?.value?.trim() || 'Proprietor',
-            proprietor_signature_data: this.settings.proprietor_signature_data || '',
+            proprietor_signature_data: rawSignatureData,
+            proprietor_signature_jpeg_base64: proprietorSignatureJpegBase64,
             document_proprietor_signature_preference_set: 'true',
             bank_show_mmid: showMmid,
             payment_upi_id: this.container.querySelector('#settingUpiId')?.value || '',

@@ -270,7 +270,7 @@ fn uses_auto_digital_signature(settings: &HashMap<String, String>) -> bool {
         && bool_from_settings(settings, "invoice_auto_sign_disclaimer", false)
 }
 
-fn decode_base64(value: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn decode_base64(value: &str) -> Result<Vec<u8>, String> {
     let mut decoded = Vec::with_capacity(value.len() * 3 / 4);
     let mut accumulator = 0u32;
     let mut bit_count = 0;

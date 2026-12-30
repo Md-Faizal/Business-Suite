@@ -66,10 +66,12 @@ impl ReportCompanyHeader {
                 h.office_address = v.clone();
             }
         }
-        if let Some(v) = settings.get("company_ayush_licence") {
-            if !v.trim().is_empty() {
-                h.ayush_license_no = v.clone();
-            }
+        if let Some(v) = settings
+            .get("company_ayush_license")
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| settings.get("company_ayush_licence").filter(|s| !s.trim().is_empty()))
+        {
+            h.ayush_license_no = v.clone();
         }
         if let Some(v) = settings.get("company_gstin") {
             if !v.trim().is_empty() {
