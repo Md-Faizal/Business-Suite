@@ -1,21 +1,22 @@
 # utkal.faizal.uk — Official Utkal Chemical Aushadhalaya Brand, Catalog & Compliance Site
-# Served statically by host Nginx from /home/ubuntu/MacOS-Production/apps/uca-brand-site
+# Served statically by host Nginx from /var/www/utkal/current (atomic symlink)
 
 server {
     listen 80;
     listen [::]:80;
     server_name utkal.faizal.uk;
 
-    root /home/ubuntu/MacOS-Production/apps/uca-brand-site;
+    root /var/www/utkal/current;
     index index.html;
 
     location / {
         try_files $uri $uri.html /index.html;
+        add_header Cache-Control "no-store, must-revalidate";
     }
 
     location ~* \.(?:css|js|json|png|jpg|jpeg|svg|webp)$ {
         try_files $uri =404;
-        expires 1h;
+        expires 7d;
         add_header Cache-Control "public";
     }
 }

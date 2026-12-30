@@ -1,15 +1,12 @@
-# Minimal runtime image — Rust binary and Vite dist are built on the CI runner with native caching.
+# Minimal API-only runtime image — frontend static files are deployed separately to host Nginx.
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 COPY .ci-shell-server /usr/local/bin/macos-shell-server
-COPY .ci-shell-dist /app/public
-COPY storage/wallpapers/builtin/tahoe-beach-2 /app/public/storage/wallpapers/builtin/tahoe-beach-2
 
 ENV SHELL_HOST=0.0.0.0 \
     SHELL_PORT=4200 \
-    SHELL_STATIC_DIR=/app/public \
     SHELL_DATABASE_URL=file:/app/database/macos_shell.db
 
 VOLUME ["/app/database"]

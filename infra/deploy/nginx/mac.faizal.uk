@@ -1,68 +1,61 @@
+# mac.faizal.uk — MacOS Business Suite Web Desktop (Static via Host Nginx) + API-only Rust Backends
+#
+# Static frontend: /var/www/macos-web/current (atomic symlink flipped by deploy-static.sh)
+# Backends:
+#   - macos_shell_backend (127.0.0.1:4201/4202): notes, quick-notes, reminders, calendar, preferences, shell
+#   - macos_backend       (127.0.0.1:4101/4102): erp-crm-core (/api/v1/* business logic)
+
 server {
     listen 80;
     listen [::]:80;
-    server_name mac.faizal.uk faizal.uk;
-    root /home/ubuntu/MacOS-Production;
+    server_name mac.faizal.uk;
+    root /var/www/macos-web/current;
     index index.html;
 
-    # -------------------------------------------------------
-    # 1. Vite-hashed bundles: /assets/*.js, /assets/*.css etc.
-    #    Served DIRECTLY from disk — never proxied to Node.
-    # -------------------------------------------------------
-    location ~* ^/assets/ {
-        try_files $uri @node_upstream;
+    # 1. Hashed Vite bundles — NEVER fall back to index.html (prevents MIME white screens)
+    location ^~ /assets/ {
+        try_files $uri =404;
         expires 1y;
-        add_header Cache-Control "public, immutable";
-        add_header X-Content-Type-Options "nosniff";
-
-        # Ensure correct MIME types
-        types {
-            application/javascript  js mjs;
-            text/css                css;
-            image/svg+xml           svg svgz;
-            image/webp              webp;
-            image/png               png;
-            image/jpeg              jpg jpeg;
-        }
-    }
-
-    # -------------------------------------------------------
-    # 2. Static frontend module files (/frontend/...)
-    #    Served DIRECTLY from disk.
-    # -------------------------------------------------------
-    location ~* ^/frontend/ {
-        try_files $uri @node_upstream;
+        add_header Cache-Control "public, max-age=31536000, immutable";
         add_header X-Content-Type-Options "nosniff";
     }
 
-    # -------------------------------------------------------
-    # 3. Wallpapers (/Assets/Wallpaper/...) → Wallpapers/ dir
-    # -------------------------------------------------------
-    # Use ^~ to ensure this prefix match takes precedence over regex
-    location ^~ /Assets/Wallpaper/ {
-        alias /home/ubuntu/MacOS-Production/Wallpapers/;
-        try_files $uri @node_upstream;
-        expires 7d;
-        add_header Cache-Control "public";
+    # 2. Widget CSS, shared JS, and wallpapers served directly from static release
+    location ^~ /modules/ {
+        try_files $uri =404;
+        add_header Cache-Control "no-cache";
+        add_header X-Content-Type-Options "nosniff";
     }
-    location ^~ /assets/Wallpaper/ {
-        alias /home/ubuntu/MacOS-Production/Wallpapers/;
-        try_files $uri @node_upstream;
+    location ^~ /shared/ {
+        try_files $uri =404;
+        add_header Cache-Control "no-cache";
+        add_header X-Content-Type-Options "nosniff";
+    }
+    location ^~ /storage/ {
+        try_files $uri =404;
         expires 7d;
         add_header Cache-Control "public";
     }
 
-    # -------------------------------------------------------
-    # 4. manifest.json + other root static files
-    # -------------------------------------------------------
-    location = /manifest.json {
-        try_files $uri @node_upstream;
+    # 3. Clean short-URL HTML entry rewrites (never fall back to lock screen index.html)
+    location ~ ^/(ledger|l)(/|$) {
+        try_files /customer-ledger.html =404;
+        add_header Cache-Control "no-store, must-revalidate";
+    }
+    location ~ ^/(pay|p|payment-gateway)(/|$) {
+        try_files /payment-gateway.html =404;
+        add_header Cache-Control "no-store, must-revalidate";
+    }
+    location ~ ^/(plant|order-fulfillment)(/|$) {
+        try_files /order-fulfillment.html =404;
+        add_header Cache-Control "no-store, must-revalidate";
+    }
+    location ~ ^/(shipment|s|track/shipment)(/|$) {
+        try_files /shipment-track.html =404;
+        add_header Cache-Control "no-store, must-revalidate";
     }
 
-    # -------------------------------------------------------
-    # 4b. Synthetic Health Probe for Monitoring (Better Stack)
-    #     Passes through directly to backend health check
-    # -------------------------------------------------------
+    # 4. Health probe
     location = /health {
         access_log off;
         proxy_pass http://macos_backend/health;
@@ -76,9 +69,20 @@ server {
         proxy_next_upstream error timeout http_502 http_503 http_504;
     }
 
-    # -------------------------------------------------------
-    # 5. Backend API Proxy → Active Blue/Green Docker Upstream
-    # -------------------------------------------------------
+    # 5. Workspace / Shell API routes -> shell-workspace-core (127.0.0.1:4201/4202)
+    location ~ ^/api/v1/(notes|quick-notes|reminders|calendar|preferences|shell)(/|$) {
+        proxy_pass http://macos_shell_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 30s;
+        proxy_next_upstream error timeout http_502 http_503 http_504;
+    }
+
+    # 6. Business ERP/CRM API routes -> erp-crm-core (127.0.0.1:4101/4102)
     location /api {
         proxy_pass http://macos_backend;
         proxy_http_version 1.1;
@@ -95,33 +99,12 @@ server {
         proxy_next_upstream error timeout http_502 http_503 http_504;
     }
 
-    # -------------------------------------------------------
-    # 6. Everything else → Active Blue/Green Docker Upstream
-    # -------------------------------------------------------
+    # 7. HTML pages — never cache aggressively so updates appear immediately
     location / {
-        proxy_pass http://macos_backend;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_cache_bypass $http_upgrade;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        try_files $uri $uri.html /index.html;
+        add_header Cache-Control "no-store, must-revalidate";
+        add_header X-Content-Type-Options "nosniff";
     }
 
-    # -------------------------------------------------------
-    # Fallback Proxy for Assets Nginx Cannot Read Directly
-    # -------------------------------------------------------
-    location @node_upstream {
-        proxy_pass http://macos_backend;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-    # Handle large file uploads
     client_max_body_size 500M;
 }

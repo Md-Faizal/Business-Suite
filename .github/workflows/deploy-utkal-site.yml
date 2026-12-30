@@ -1,0 +1,50 @@
+name: "🌿 Utkal Brand Site (Frontend: Rsync → Host Nginx)"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/uca-brand-site/**'
+      - 'infra/deploy/ubuntu/deploy-static.sh'
+      - '.github/workflows/deploy-utkal-site.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-utkal-site
+  cancel-in-progress: true
+
+jobs:
+  deploy-frontend:
+    name: "⚡ Deploy Utkal Static Site"
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Push Atomic Static Release to VMs
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          COS_SSH_HOST: ${{ secrets.COS_SSH_HOST }}
+          COS_SSH_USER: ${{ secrets.COS_SSH_USER }}
+          COS_SSH_KEY: ${{ secrets.COS_SSH_KEY }}
+          PRO_SSH_HOST: ${{ secrets.PRO_SSH_HOST }}
+          PRO_SSH_USER: ${{ secrets.PRO_SSH_USER }}
+          PRO_SSH_KEY: ${{ secrets.PRO_SSH_KEY }}
+        run: |
+          SHA="${GITHUB_SHA::10}"
+          deploy_vm() {
+            local label="$1" host="$2" user="$3" key="$4"
+            if [ -z "$host" ] || [ -z "$user" ] || [ -z "$key" ]; then
+              echo "SKIP ${label}: SSH secrets not configured yet."
+              return 0
+            fi
+            local kf
+            kf="$(mktemp)"
+            printf '%s\n' "$key" > "$kf"
+            chmod 600 "$kf"
+            bash infra/deploy/ubuntu/deploy-static.sh utkal apps/uca-brand-site "$SHA" "$user" "$host" "$kf"
+            rm -f "$kf"
+          }
+          deploy_vm "my-mac" "$SSH_HOST" "$SSH_USER" "$SSH_KEY"
+          deploy_vm "cos" "$COS_SSH_HOST" "$COS_SSH_USER" "$COS_SSH_KEY"
+          deploy_vm "pro" "$PRO_SSH_HOST" "$PRO_SSH_USER" "$PRO_SSH_KEY"

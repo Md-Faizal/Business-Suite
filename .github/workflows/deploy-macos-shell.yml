@@ -1,4 +1,4 @@
-name: 🖥️ [FRONTEND + BACKEND] MacOS Shell (mac.faizal.uk)
+name: "🖥️ MacOS Shell (Frontend: Rsync · Backend: GHCR)"
 
 on:
   push:
@@ -9,6 +9,7 @@ on:
       - 'vite.config.js'
       - 'package.json'
       - 'package-lock.json'
+      - 'infra/deploy/ubuntu/deploy-static.sh'
       - '.github/workflows/deploy-macos-shell.yml'
   workflow_dispatch:
 
@@ -21,8 +22,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-push:
-    name: 🧪 Test & Push macos-shell
+  deploy-frontend:
+    name: "⚡ Deploy Static Frontend (Rsync → Host Nginx)"
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -30,17 +31,59 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
+
+      - name: Build Web Desktop Frontend
+        run: |
+          PUPPETEER_SKIP_DOWNLOAD=true npm ci
+          npm run build
+          if [ -d storage/wallpapers/builtin/tahoe-beach-2 ]; then
+            mkdir -p dist/storage/wallpapers/builtin/tahoe-beach-2
+            cp -r storage/wallpapers/builtin/tahoe-beach-2/. dist/storage/wallpapers/builtin/tahoe-beach-2/
+          fi
+
+      - name: Push Atomic Static Release to VMs
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          COS_SSH_HOST: ${{ secrets.COS_SSH_HOST }}
+          COS_SSH_USER: ${{ secrets.COS_SSH_USER }}
+          COS_SSH_KEY: ${{ secrets.COS_SSH_KEY }}
+          PRO_SSH_HOST: ${{ secrets.PRO_SSH_HOST }}
+          PRO_SSH_USER: ${{ secrets.PRO_SSH_USER }}
+          PRO_SSH_KEY: ${{ secrets.PRO_SSH_KEY }}
+        run: |
+          SHA="${GITHUB_SHA::10}"
+          deploy_vm() {
+            local label="$1" host="$2" user="$3" key="$4"
+            if [ -z "$host" ] || [ -z "$user" ] || [ -z "$key" ]; then
+              echo "SKIP ${label}: SSH secrets not configured yet."
+              return 0
+            fi
+            local kf
+            kf="$(mktemp)"
+            printf '%s\n' "$key" > "$kf"
+            chmod 600 "$kf"
+            bash infra/deploy/ubuntu/deploy-static.sh macos-web dist "$SHA" "$user" "$host" "$kf"
+            rm -f "$kf"
+          }
+          deploy_vm "my-mac" "$SSH_HOST" "$SSH_USER" "$SSH_KEY"
+          deploy_vm "cos" "$COS_SSH_HOST" "$COS_SSH_USER" "$COS_SSH_KEY"
+          deploy_vm "pro" "$PRO_SSH_HOST" "$PRO_SSH_USER" "$PRO_SSH_KEY"
+
+  deploy-backend:
+    name: "🦀 Test & Push API-only macos-shell (GHCR)"
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: services/shell-workspace-core -> target
           shared-key: macos-shell-release
 
-      - name: 🧪 Build Frontend & Test/Build macos-shell
+      - name: Test & Build shell-workspace-server
         run: |
-          PUPPETEER_SKIP_DOWNLOAD=true npm ci
-          npm run build
-          rm -rf .ci-shell-dist && cp -r dist .ci-shell-dist
           cargo test --manifest-path services/shell-workspace-core/Cargo.toml
           cargo build --release --manifest-path services/shell-workspace-core/Cargo.toml --bin shell-workspace-server
           cp services/shell-workspace-core/target/release/shell-workspace-server .ci-shell-server
@@ -66,14 +109,13 @@ jobs:
           cache-to: type=gha,mode=max,scope=macos-shell
 
   nexus-store-rollout:
-    name: 📦 Nexus Store Rollout
-    needs: [build-and-push]
+    name: "📦 Nexus Store Rollout (Backend)"
+    needs: [deploy-backend]
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Nexus Store Rolling Update
         env:
           NEXUS_CI_PAT: ${{ secrets.NEXUS_CI_PAT }}
-          # Uses legacy macos-server slug until nexus-fleet defines a dedicated macos-shell app ID.
           NEXUS_ROLLOUT_URL: ${{ vars.NEXUS_SHELL_ROLLOUT_URL || 'https://faizal.uk/api/store/apps/macos-server/rollout' }}
         run: |
           if [ -z "$NEXUS_CI_PAT" ]; then
@@ -82,18 +124,10 @@ jobs:
           fi
           SHORT_SHA="${GITHUB_SHA::8}"
           PAYLOAD="{\"version\":\"shell-${SHORT_SHA}\",\"docker_image\":\"ghcr.io/md-faizal/macos-shell:${GITHUB_SHA}\"}"
-          BODY_FILE="$(mktemp)"
-          trap 'rm -f "$BODY_FILE"' EXIT
           HTTP_CODE=$(curl -sS --max-time 30 --retry 3 --retry-delay 5 --retry-all-errors \
-            -o "$BODY_FILE" -w "%{http_code}" -X POST \
+            -o /tmp/rollout.json -w "%{http_code}" -X POST \
             -H "Authorization: Bearer ${NEXUS_CI_PAT}" \
             -H "Content-Type: application/json" \
             -d "$PAYLOAD" \
             "$NEXUS_ROLLOUT_URL" || echo "000")
-          BODY=$(cat "$BODY_FILE" 2>/dev/null || true)
-          echo "Nexus Store rollout (${NEXUS_ROLLOUT_URL}) HTTP ${HTTP_CODE}: ${BODY}"
-          case "$HTTP_CODE" in
-            2??) echo "Nexus Store rollout accepted." ;;
-            401|403) echo "WARNING: Nexus Store rejected NEXUS_CI_PAT (HTTP ${HTTP_CODE}). Rotate/re-issue an active admin nex_live_ PAT in GitHub Secrets. GHCR image build and push succeeded." ;;
-            *) echo "WARNING: Nexus Store rollout was not completed; GHCR image build and push succeeded." ;;
-          esac
+          echo "Nexus Store rollout HTTP ${HTTP_CODE}: $(cat /tmp/rollout.json 2>/dev/null || true)"

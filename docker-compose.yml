@@ -86,7 +86,6 @@ services:
       - SHELL_HOST=0.0.0.0
       - NODE_NAME=${NODE_NAME:-}
       - SHELL_PORT=4200
-      - SHELL_STATIC_DIR=/app/public
       - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/macos-shell/macos_shell.db}
     volumes:
       - ./database:/app/database
@@ -114,7 +113,6 @@ services:
       - SHELL_HOST=0.0.0.0
       - NODE_NAME=${NODE_NAME:-}
       - SHELL_PORT=4200
-      - SHELL_STATIC_DIR=/app/public
       - SHELL_DATABASE_URL=${SHELL_DATABASE_URL:-file:/app/database/macos-shell/macos_shell.db}
     volumes:
       - ./database:/app/database
@@ -142,7 +140,6 @@ services:
       - PORTAL_PORT=3005
       - NODE_NAME=${NODE_NAME:-}
       - UPSTREAM_API_URL=${UPSTREAM_API_URL:-http://erp-crm-blue:4100}
-      - PORTAL_STATIC_DIR=/app/apps/customer-portal/dist
       - PORTAL_READ_RPM=${PORTAL_READ_RPM:-90}
       - PORTAL_WRITE_RPM=${PORTAL_WRITE_RPM:-15}
     mem_limit: ${PORTAL_MEM_LIMIT:-32m}
@@ -170,7 +167,6 @@ services:
       - PORTAL_PORT=3005
       - NODE_NAME=${NODE_NAME:-}
       - UPSTREAM_API_URL=${UPSTREAM_API_URL:-http://erp-crm-blue:4100}
-      - PORTAL_STATIC_DIR=/app/apps/customer-portal/dist
       - PORTAL_READ_RPM=${PORTAL_READ_RPM:-90}
       - PORTAL_WRITE_RPM=${PORTAL_WRITE_RPM:-15}
     mem_limit: ${PORTAL_MEM_LIMIT:-32m}
