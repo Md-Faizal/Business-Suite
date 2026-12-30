@@ -100,7 +100,9 @@ export const MagneticRangeSlider: React.FC<MagneticRangeSliderProps> = ({
         {snapPercents.map((m) => (
           <div
             key={m}
-            style={{ left: `${m}%` }}
+            style={{
+              left: m >= 100 ? 'calc(100% - 4px)' : m <= 0 ? '4px' : `${m}%`,
+            }}
             className={`pointer-events-none absolute top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors ${
               pct >= m ? 'bg-white/60 dark:bg-slate-900/50' : 'bg-slate-400/50 dark:bg-white/30'
             }`}
@@ -121,16 +123,24 @@ export const MagneticRangeSlider: React.FC<MagneticRangeSliderProps> = ({
         />
       </div>
 
-      <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+      {/* Milestone labels aligned directly under their track dots */}
+      <div className="relative mt-1 h-6 text-[11px] text-slate-400">
         {snapPercents.map((m) => {
           const val = Math.round(min + (m / 100) * (safeMax - min));
           const isNear = Math.abs(pct - m) < 1.5;
+          const posStyle =
+            m >= 100
+              ? { right: 0 }
+              : m <= 0
+              ? { left: 0 }
+              : { left: `${m}%`, transform: 'translateX(-50%)' };
           return (
             <button
               key={m}
               type="button"
+              style={posStyle}
               onClick={() => onChange(val)}
-              className={`rounded-full px-2 py-0.5 transition ${
+              className={`absolute top-0 whitespace-nowrap rounded-full px-2 py-0.5 transition ${
                 isNear
                   ? 'bg-slate-900/10 font-semibold text-slate-900 dark:bg-white/15 dark:text-white'
                   : 'hover:text-slate-700 dark:hover:text-slate-200'
@@ -140,7 +150,12 @@ export const MagneticRangeSlider: React.FC<MagneticRangeSliderProps> = ({
             </button>
           );
         })}
-        <span className="tabular-nums font-medium text-slate-600 dark:text-slate-300">
+      </div>
+
+      {/* Selected amount on its own row so it never shifts milestone labels */}
+      <div className="mt-1 flex items-center justify-between text-[11px]">
+        <span className="text-slate-500 dark:text-slate-400">Selected</span>
+        <span className="tabular-nums font-semibold text-slate-900 dark:text-white">
           {formatINR(value)}
         </span>
       </div>
