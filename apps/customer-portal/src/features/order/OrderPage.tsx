@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Minus, Plus, Search, ShoppingBag, Tag } from 'lucide-react';
+import { Minus, Plus, Search, ShoppingBag } from 'lucide-react';
 import { CartItem, CatalogProduct, CatalogVariant } from '../../shared/api/types';
 import { portalApi } from '../../shared/api/portalApi';
 import { formatINR } from '../../shared/ui/format';
@@ -30,7 +30,6 @@ export const OrderPage: React.FC<OrderPageProps> = ({
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedVariants, setSelectedVariants] = useState<Record<number, number>>({});
-  const [promoCode, setPromoCode] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,14 +93,7 @@ export const OrderPage: React.FC<OrderPageProps> = ({
     [cart]
   );
 
-  const promoDiscount = useMemo(() => {
-    if (promoCode.trim().toUpperCase() === 'FIRST10') {
-      return Math.round(subtotal * 0.1);
-    }
-    return 0;
-  }, [subtotal, promoCode]);
-
-  const total = Math.max(0, subtotal - promoDiscount);
+  const total = Math.max(0, subtotal);
   const withinBuyingPower = total <= buyingPower;
 
   const handleSubmit = async (payNow: boolean) => {
@@ -112,7 +104,6 @@ export const OrderPage: React.FC<OrderPageProps> = ({
       const res = await portalApi.submitOrder({
         token,
         items: cart,
-        promo_code: promoCode.trim() || undefined,
         notes: notes.trim() || undefined,
         payment_intent: payNow ? 'pay_now' : 'credit',
       });
@@ -307,34 +298,14 @@ export const OrderPage: React.FC<OrderPageProps> = ({
             </div>
           )}
 
-          {/* Promo Code */}
+          {/* Order Notes */}
           <div className="mt-5 border-t border-slate-200/70 pt-4 dark:border-white/10">
-            <div className="relative">
-              <Tag className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value)}
-                placeholder="Promo code (try FIRST10)"
-                className="w-full rounded-xl border border-slate-200 bg-transparent py-2 pr-3 pl-8 text-xs uppercase outline-none transition focus:border-indigo-500 dark:border-white/10"
-              />
-            </div>
-
-            {promoDiscount > 0 && (
-              <div className="mt-2 flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400">
-                <span className="inline-flex items-center gap-1">
-                  <Check className="h-3.5 w-3.5" /> FIRST10 applied
-                </span>
-                <span className="tabular-nums font-medium">−{formatINR(promoDiscount)}</span>
-              </div>
-            )}
-
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Dispatch notes (optional)..."
-              className="mt-3 w-full rounded-xl border border-slate-200 bg-transparent p-2.5 text-xs outline-none transition focus:border-indigo-500 dark:border-white/10"
+              className="w-full rounded-xl border border-slate-200 bg-transparent p-2.5 text-xs outline-none transition focus:border-indigo-500 dark:border-white/10"
             />
           </div>
 

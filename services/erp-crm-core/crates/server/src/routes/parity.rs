@@ -56,6 +56,10 @@ pub fn public_router() -> Router<AppState> {
             get(public_get_invoice_pdf),
         )
         .route(
+            "/public/ledger/:token/payment/:payment_id/pdf",
+            get(public_get_payment_pdf),
+        )
+        .route(
             "/public/ledger/invoice-pdf",
             post(crate::routes::documents::preview_invoice_pdf),
         )
@@ -658,6 +662,19 @@ async fn public_get_invoice_pdf(
             Err(e) => return bad_req(&e.to_string()),
         };
     crate::routes::documents::preview_invoice_pdf(State(s), Json(req)).await
+}
+
+async fn public_get_payment_pdf(
+    State(s): State<AppState>,
+    Path((_token, payment_id)): Path<(String, i64)>,
+) -> Response {
+    let payload = serde_json::json!({ "payment_id": payment_id });
+    let req: crate::routes::documents::PaymentPreviewRequest =
+        match serde_json::from_value(payload) {
+            Ok(r) => r,
+            Err(e) => return bad_req(&e.to_string()),
+        };
+    crate::routes::documents::preview_payment_pdf(State(s), Json(req)).await
 }
 
 async fn public_submit_order(

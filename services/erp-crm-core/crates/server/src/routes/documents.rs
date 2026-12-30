@@ -27,7 +27,7 @@ pub(crate) struct InvoicePreviewRequest {
 }
 
 #[derive(Deserialize, Default)]
-struct PaymentPreviewRequest {
+pub(crate) struct PaymentPreviewRequest {
     #[serde(alias = "paymentId")]
     payment_id: Option<i64>,
 }
@@ -241,7 +241,7 @@ async fn preview_estimate_pdf(
     }
 }
 
-async fn preview_payment_pdf(
+pub(crate) async fn preview_payment_pdf(
     State(state): State<AppState>,
     Json(req): Json<PaymentPreviewRequest>,
 ) -> Response {

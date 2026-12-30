@@ -123,10 +123,6 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
     );
     const totalPaid = rawPayments.reduce((sum, p) => sum + getPaymentAmount(p), 0);
     const outstanding = Math.max(0, opening + totalPurchases - totalPaid);
-    const creditLimit = Number(ledger.customer.credit_limit || 500000);
-    const buyingPower = Math.max(0, creditLimit - outstanding);
-    const limitUsedPct =
-      creditLimit > 0 ? Math.min(100, Math.round((outstanding / creditLimit) * 100)) : 0;
     const totalBilledWithOpening = Math.max(0, opening + totalPurchases);
     const paidPct =
       totalBilledWithOpening > 0
@@ -286,6 +282,23 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
     }
     const avgSettlementDays =
       settlementCount > 0 ? Math.round(settlementDaysTotal / settlementCount) : null;
+
+    // Migrated dynamic credit limit formula from customer-pattern-engine.js
+    let creditLimit = Number(ledger.customer.credit_limit) || 0;
+    if (creditLimit <= 0) {
+      if (avgInvoice > 0) {
+        const interval = Math.max(1, cadenceDays ?? 12);
+        const settlement = avgSettlementDays ?? 14;
+        const pipelineRatio = Math.max(1.0, settlement / interval);
+        const multiplier = Math.min(2.5, Math.max(1.5, pipelineRatio * 1.25));
+        creditLimit = Math.max(25000, Math.round((avgInvoice * multiplier) / 5000) * 5000);
+      } else {
+        creditLimit = 50000;
+      }
+    }
+    const buyingPower = Math.max(0, creditLimit - outstanding);
+    const limitUsedPct =
+      creditLimit > 0 ? Math.min(100, Math.round((outstanding / creditLimit) * 100)) : 0;
 
     return {
       totalPurchases,
@@ -462,15 +475,44 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
   };
 
   const handleExportCsv = () => {
-    const rows = (ledger.bills || []).map((b) => [
-      b.invoice_no,
-      formatShortDate(b.invoice_date || b.created_at),
-      Number(b.amount ?? b.grand_total ?? 0).toFixed(2),
-      computed.invoiceMeta.get(b.id)?.status || 'Pending',
+    const safeName = ledger.customer.name.replace(/\s+/g, '_');
+    const sourceRows =
+      selectedIds.size > 0
+        ? filteredRows.filter((r: any) => selectedIds.has(String(r.id)))
+        : filteredRows;
+
+    if (tableTab === 'invoices') {
+      const rows = sourceRows.map((b: any) => [
+        b.invoice_no,
+        formatShortDate(b.invoice_date || b.created_at),
+        Number(b.amount ?? b.grand_total ?? 0).toFixed(2),
+        computed.invoiceMeta.get(b.id)?.status || 'Pending',
+      ]);
+      downloadCsv(`invoices_${safeName}.csv`, ['Invoice', 'Date', 'Amount (INR)', 'Status'], rows);
+      return;
+    }
+
+    if (tableTab === 'payments') {
+      const rows = sourceRows.map((p: any) => [
+        p.reference_number || `PMT-${p.id}`,
+        formatShortDate(p.payment_date || p.created_at),
+        formatPaymentMethod(p.payment_medium, p.type),
+        getPaymentAmount(p).toFixed(2),
+      ]);
+      downloadCsv(`payments_${safeName}.csv`, ['Reference', 'Date', 'Method', 'Amount (INR)'], rows);
+      return;
+    }
+
+    const rows = sourceRows.map((o: any) => [
+      o.order_number,
+      formatShortDate(o.order_date),
+      formatOrderStatus(o).label,
+      Number(o.total_amount || 0).toFixed(2),
+      o.bill_reference || '',
     ]);
     downloadCsv(
-      `invoices_${ledger.customer.name.replace(/\s+/g, '_')}.csv`,
-      ['Invoice', 'Date', 'Amount (INR)', 'Status'],
+      `orders_${safeName}.csv`,
+      ['Order', 'Date', 'Status', 'Amount (INR)', 'Linked Invoice'],
       rows
     );
   };
@@ -710,11 +752,19 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
             <button
               type="button"
               onClick={handleExportCsv}
-              title="Export all invoices to a CSV spreadsheet (ignores checkboxes)"
+              title={
+                selectedIds.size > 0
+                  ? `Export the ${selectedIds.size} selected ${tableTab} rows to CSV`
+                  : `Export visible ${tableTab} to CSV`
+              }
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Export Invoices CSV</span>
+              <span>
+                {selectedIds.size > 0
+                  ? `Export Selected (${selectedIds.size}) CSV`
+                  : `Export ${tableTab[0].toUpperCase() + tableTab.slice(1)} CSV`}
+              </span>
             </button>
 
             <button
@@ -1045,7 +1095,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                               onClick={() =>
                                 setPreviewPdf({
                                   title: `${methodLabel} — ${ref}`,
-                                  url: portalApi.getLedgerPdfUrl(token),
+                                  url: portalApi.getPaymentPdfUrl(token, row.id),
                                 })
                               }
                               className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"

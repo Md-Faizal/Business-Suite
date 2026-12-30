@@ -155,6 +155,8 @@ export const portalApi = {
   getLedgerPdfUrl: (token: string) => `/api/portal/ledger/${encodeURIComponent(token)}/export-pdf`,
   getInvoicePdfUrl: (token: string, invoiceId: number) =>
     `/api/portal/ledger/${encodeURIComponent(token)}/invoice/${invoiceId}`,
+  getPaymentPdfUrl: (token: string, paymentId: number) =>
+    `/api/portal/ledger/${encodeURIComponent(token)}/payment/${paymentId}`,
   getPaymentReceiptPdfUrl: (code: string) =>
     `/api/portal/pay/${encodeURIComponent(code)}/receipt.pdf`,
 };

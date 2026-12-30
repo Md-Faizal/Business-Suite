@@ -127,9 +127,17 @@ const PortalAppInner: React.FC = () => {
       )
     : paymentLink?.amount || 0;
 
-  const buyingPower = ledger
-    ? Math.max(0, Number(ledger.customer.credit_limit || 500000) - outstandingAmount)
-    : 0;
+  const buyingPower = (() => {
+    if (!ledger) return 0;
+    let limit = Number(ledger.customer.credit_limit) || 0;
+    if (limit <= 0) {
+      const bills = ledger.bills || [];
+      const total = bills.reduce((s, b) => s + Number(b.amount ?? b.grand_total ?? 0), 0);
+      const avgBill = bills.length > 0 ? total / bills.length : 0;
+      limit = avgBill > 0 ? Math.max(25000, Math.round((avgBill * 1.5) / 5000) * 5000) : 50000;
+    }
+    return Math.max(0, limit - outstandingAmount);
+  })();
 
   return (
     <div className="min-h-screen pb-28">
