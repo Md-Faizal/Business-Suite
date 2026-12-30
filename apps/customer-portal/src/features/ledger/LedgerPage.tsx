@@ -41,8 +41,12 @@ type DateRangePreset =
   | 'last_year'
   | 'custom';
 
-function openNativePdf(url: string) {
-  window.open(url, '_blank', 'noopener,noreferrer');
+interface PdfModalState {
+  title: string;
+  url: string | null;
+  downloadName: string;
+  loading: boolean;
+  error: string | null;
 }
 
 function formatDaysAgo(raw?: string | null): string {
@@ -174,9 +178,52 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
   const [highlightedRef, setHighlightedRef] = useState<string | null>(null);
   const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
   const [orderModal, setOrderModal] = useState<any | null>(null);
+  const [pdfModal, setPdfModal] = useState<PdfModalState | null>(null);
 
   const toggleExpand = (key: string) => {
     setExpandedRowKey((prev) => (prev === key ? null : key));
+  };
+
+  const closePdfModal = () => {
+    if (pdfModal?.url && pdfModal.url.startsWith('blob:')) {
+      URL.revokeObjectURL(pdfModal.url);
+    }
+    setPdfModal(null);
+  };
+
+  const openPdfInModal = async (
+    title: string,
+    fetchUrl: string,
+    downloadName: string,
+    postBody?: unknown
+  ) => {
+    setPdfModal({ title, url: null, downloadName, loading: true, error: null });
+    try {
+      const res = await fetch(
+        fetchUrl,
+        postBody
+          ? {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(postBody),
+            }
+          : { method: 'GET' }
+      );
+      if (!res.ok) throw new Error(`Unable to load PDF (HTTP ${res.status})`);
+      const blob = await res.blob();
+      const pdfBlob =
+        blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+      const blobUrl = URL.createObjectURL(pdfBlob);
+      setPdfModal({ title, url: blobUrl, downloadName, loading: false, error: null });
+    } catch (err) {
+      setPdfModal({
+        title,
+        url: null,
+        downloadName,
+        loading: false,
+        error: err instanceof Error ? err.message : 'Unable to load PDF',
+      });
+    }
   };
 
   const computed = useMemo(() => {
@@ -562,19 +609,12 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
         ? { invoice_ids: chosenIds, payment_ids: [] }
         : { invoice_ids: [], payment_ids: chosenIds };
 
-    try {
-      const res = await fetch(`/api/portal/ledger/${encodeURIComponent(token)}/merged-pdf`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error('Unable to merge selected PDFs');
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      openNativePdf(blobUrl);
-    } catch {
-      openNativePdf(portalApi.getLedgerPdfUrl(token));
-    }
+    await openPdfInModal(
+      `Merged ${tableTab === 'invoices' ? 'Invoices' : 'Payments'} (${chosenIds.length})`,
+      `/api/portal/ledger/${encodeURIComponent(token)}/merged-pdf`,
+      `merged_${tableTab}.pdf`,
+      body
+    );
   };
 
   const handleExportCsv = () => {
@@ -620,8 +660,12 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
     );
   };
 
-  const openLedgerPdf = (_autoTitle?: string) => {
-    openNativePdf(portalApi.getLedgerPdfUrl(token));
+  const openLedgerPdf = (autoTitle?: string) => {
+    openPdfInModal(
+      autoTitle || `Account Statement — ${ledger.customer.name}`,
+      portalApi.getLedgerPdfUrl(token),
+      `statement_${ledger.customer.name.replace(/\s+/g, '_')}.pdf`
+    );
   };
 
   let lastYearSeen = '';
@@ -1178,7 +1222,17 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                             <div className="inline-grid grid-cols-[72px_56px] items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => openNativePdf(pdfUrl)}
+                                onClick={() =>
+                                  openPdfInModal(
+                                    tableTab === 'invoices'
+                                      ? `Invoice ${row.invoice_no}`
+                                      : `${formatPaymentMethod(row.payment_medium, row.type)} — ${row.reference_number || `PMT-${row.id}`}`,
+                                    pdfUrl,
+                                    tableTab === 'invoices'
+                                      ? `Invoice_${row.invoice_no}.pdf`
+                                      : `Receipt_${row.reference_number || `PMT-${row.id}`}.pdf`
+                                  )
+                                }
                                 className="inline-flex h-7 w-[72px] items-center justify-center gap-1 rounded-full border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
                               >
                                 <Eye className="h-3 w-3" />
@@ -1238,46 +1292,109 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() => openNativePdf(pdfUrl)}
-                                  className="group relative flex h-24 w-36 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white/60 shadow-xs backdrop-blur-md transition hover:border-indigo-400 dark:border-white/15 dark:bg-white/5"
+                                  onClick={() =>
+                                    openPdfInModal(
+                                      `Invoice ${row.invoice_no}`,
+                                      pdfUrl,
+                                      `Invoice_${row.invoice_no}.pdf`
+                                    )
+                                  }
+                                  className="group relative flex h-28 w-44 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white/60 shadow-xs transition hover:border-indigo-400 dark:border-white/15 dark:bg-white/5"
                                 >
-                                  <div className="pointer-events-none absolute inset-2 space-y-1.5 blur-[2px] opacity-55">
-                                    <div className="h-2 w-14 rounded bg-indigo-500/60" />
-                                    <div className="h-1.5 w-full rounded bg-slate-300 dark:bg-white/20" />
-                                    <div className="h-1.5 w-5/6 rounded bg-slate-300 dark:bg-white/20" />
-                                    <div className="h-1.5 w-3/4 rounded bg-slate-300 dark:bg-white/20" />
-                                    <div className="mt-2 h-2 w-12 rounded bg-emerald-500/50" />
-                                  </div>
-                                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-slate-900 shadow-sm backdrop-blur dark:bg-slate-900/90 dark:text-white">
+                                  <iframe
+                                    src={`${pdfUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+                                    title={`Preview ${row.invoice_no}`}
+                                    tabIndex={-1}
+                                    className="pointer-events-none absolute -top-2 -left-2 h-[220%] w-[220%] origin-top-left scale-[0.48] border-0 opacity-80 blur-[1.5px]"
+                                  />
+                                  <div className="pointer-events-none absolute inset-0 bg-white/30 backdrop-blur-[2px] transition group-hover:bg-white/15 group-hover:backdrop-blur-[1px] dark:bg-slate-950/35" />
+                                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-900 shadow-sm dark:bg-slate-900/95 dark:text-white">
                                     <ExternalLink className="h-3 w-3 text-indigo-500" />
                                     <span>View PDF</span>
                                   </div>
                                 </button>
                               </div>
-                              {Array.isArray(row.items) && row.items.length > 0 && (
-                                <div className="mt-4 overflow-hidden rounded-xl border border-slate-200/70 dark:border-white/10">
-                                  <table className="w-full text-xs">
-                                    <thead className="bg-slate-100/70 text-[10px] text-slate-500 dark:bg-white/5">
-                                      <tr>
-                                        <th className="px-3 py-2 text-left">Product</th>
-                                        <th className="px-3 py-2 text-right">Qty</th>
-                                        <th className="px-3 py-2 text-right">Rate</th>
-                                        <th className="px-3 py-2 text-right">Total</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                                      {row.items.map((it: any, idx: number) => (
-                                        <tr key={idx}>
-                                          <td className="px-3 py-1.5 font-medium">{it.product_name || 'Item'}</td>
-                                          <td className="tabular-nums px-3 py-1.5 text-right">{it.qty ?? it.quantity ?? 0}</td>
-                                          <td className="tabular-nums px-3 py-1.5 text-right">{formatINR(Number(it.rate ?? it.price ?? 0))}</td>
-                                          <td className="tabular-nums px-3 py-1.5 text-right font-medium">{formatINR(Number(it.final_amount ?? it.total ?? 0))}</td>
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                  </table>
+                              {/* Related Payments & Orders */}
+                              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div className="rounded-xl border border-slate-200/70 bg-white/70 p-3 dark:border-white/10 dark:bg-white/[0.03]">
+                                  <div className="mb-2 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+                                    Related Payments ({meta?.linkedPaymentRefs.length || 0})
+                                  </div>
+                                  {meta?.linkedPaymentRefs.length ? (
+                                    <div className="space-y-1.5">
+                                      {meta.linkedPaymentRefs.map((ref) => {
+                                        const p = (ledger.payments || []).find(
+                                          (x) => (x.reference_number || `PMT-${x.id}`) === ref
+                                        );
+                                        return (
+                                          <button
+                                            key={ref}
+                                            type="button"
+                                            onClick={() => jumpToRecord('payments', ref)}
+                                            className="flex w-full items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-left text-xs transition hover:bg-emerald-500/20"
+                                          >
+                                            <div>
+                                              <div className="font-mono-code font-medium text-emerald-800 dark:text-emerald-300">
+                                                {ref}
+                                              </div>
+                                              {p && (
+                                                <div className="text-[10px] text-emerald-700/80 dark:text-emerald-300/70">
+                                                  {formatPaymentMethod(p.payment_medium, p.type)} · {formatShortDate(p.payment_date || p.created_at)}
+                                                </div>
+                                              )}
+                                            </div>
+                                            {p && (
+                                              <span className="tabular-nums font-semibold text-emerald-700 dark:text-emerald-300">
+                                                {formatINR(getPaymentAmount(p))}
+                                              </span>
+                                            )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <div className="text-xs text-slate-400">No payments allocated yet.</div>
+                                  )}
                                 </div>
-                              )}
+                                <div className="rounded-xl border border-slate-200/70 bg-white/70 p-3 dark:border-white/10 dark:bg-white/[0.03]">
+                                  <div className="mb-2 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+                                    Related Orders ({meta?.linkedOrderRefs.length || 0})
+                                  </div>
+                                  {meta?.linkedOrderRefs.length ? (
+                                    <div className="space-y-1.5">
+                                      {meta.linkedOrderRefs.map((ref) => {
+                                        const o = (ledger.orders || []).find((x) => x.order_number === ref);
+                                        return (
+                                          <button
+                                            key={ref}
+                                            type="button"
+                                            onClick={() => (o ? setOrderModal(o) : jumpToRecord('orders', ref))}
+                                            className="flex w-full items-center justify-between rounded-lg bg-indigo-500/10 px-2.5 py-1.5 text-left text-xs transition hover:bg-indigo-500/20"
+                                          >
+                                            <div>
+                                              <div className="font-mono-code font-medium text-indigo-800 dark:text-indigo-300">
+                                                {ref}
+                                              </div>
+                                              {o && (
+                                                <div className="text-[10px] text-indigo-700/80 dark:text-indigo-300/70">
+                                                  {formatOrderStatus(o).label} · {formatShortDate(o.order_date)}
+                                                </div>
+                                              )}
+                                            </div>
+                                            {o && (
+                                              <span className="tabular-nums font-semibold text-indigo-700 dark:text-indigo-300">
+                                                {formatINR(Number(o.total_amount || 0))}
+                                              </span>
+                                            )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <div className="text-xs text-slate-400">No linked orders.</div>
+                                  )}
+                                </div>
+                              </div>
                             </td>
                           </tr>
                         )}
@@ -1367,7 +1484,17 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                             <div className="inline-grid grid-cols-[72px_56px] items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => openNativePdf(pdfUrl)}
+                                onClick={() =>
+                                  openPdfInModal(
+                                    tableTab === 'invoices'
+                                      ? `Invoice ${row.invoice_no}`
+                                      : `${formatPaymentMethod(row.payment_medium, row.type)} — ${row.reference_number || `PMT-${row.id}`}`,
+                                    pdfUrl,
+                                    tableTab === 'invoices'
+                                      ? `Invoice_${row.invoice_no}.pdf`
+                                      : `Receipt_${row.reference_number || `PMT-${row.id}`}.pdf`
+                                  )
+                                }
                                 className="inline-flex h-7 w-[72px] items-center justify-center gap-1 rounded-full border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
                               >
                                 <Eye className="h-3 w-3" />
@@ -1405,20 +1532,67 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() => openNativePdf(pdfUrl)}
-                                  className="group relative flex h-24 w-36 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white/60 shadow-xs backdrop-blur-md transition hover:border-emerald-400 dark:border-white/15 dark:bg-white/5"
+                                  onClick={() =>
+                                    openPdfInModal(
+                                      `${methodLabel} — ${ref}`,
+                                      pdfUrl,
+                                      `Receipt_${ref}.pdf`
+                                    )
+                                  }
+                                  className="group relative flex h-28 w-44 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white/60 shadow-xs transition hover:border-emerald-400 dark:border-white/15 dark:bg-white/5"
                                 >
-                                  <div className="pointer-events-none absolute inset-2 space-y-1.5 blur-[2px] opacity-55">
-                                    <div className="h-2 w-12 rounded bg-emerald-500/60" />
-                                    <div className="h-1.5 w-full rounded bg-slate-300 dark:bg-white/20" />
-                                    <div className="h-1.5 w-4/5 rounded bg-slate-300 dark:bg-white/20" />
-                                    <div className="h-1.5 w-2/3 rounded bg-slate-300 dark:bg-white/20" />
-                                  </div>
-                                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-slate-900 shadow-sm backdrop-blur dark:bg-slate-900/90 dark:text-white">
+                                  <iframe
+                                    src={`${pdfUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+                                    title={`Preview ${ref}`}
+                                    tabIndex={-1}
+                                    className="pointer-events-none absolute -top-2 -left-2 h-[220%] w-[220%] origin-top-left scale-[0.48] border-0 opacity-80 blur-[1.5px]"
+                                  />
+                                  <div className="pointer-events-none absolute inset-0 bg-white/30 backdrop-blur-[2px] transition group-hover:bg-white/15 group-hover:backdrop-blur-[1px] dark:bg-slate-950/35" />
+                                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-900 shadow-sm dark:bg-slate-900/95 dark:text-white">
                                     <ExternalLink className="h-3 w-3 text-emerald-500" />
                                     <span>View Receipt</span>
                                   </div>
                                 </button>
+                              </div>
+                              {/* Related Invoices */}
+                              <div className="mt-4 rounded-xl border border-slate-200/70 bg-white/70 p-3 dark:border-white/10 dark:bg-white/[0.03]">
+                                <div className="mb-2 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+                                  Related Invoices ({linkedInvs.length})
+                                </div>
+                                {linkedInvs.length > 0 ? (
+                                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                    {linkedInvs.map((invNo) => {
+                                      const inv = (ledger.bills || []).find((b) => b.invoice_no === invNo);
+                                      const metaInv = inv ? computed.invoiceMeta.get(inv.id) : null;
+                                      return (
+                                        <button
+                                          key={invNo}
+                                          type="button"
+                                          onClick={() => jumpToRecord('invoices', invNo)}
+                                          className="flex items-center justify-between rounded-lg bg-indigo-500/10 px-2.5 py-1.5 text-left text-xs transition hover:bg-indigo-500/20"
+                                        >
+                                          <div>
+                                            <div className="font-mono-code font-medium text-indigo-800 dark:text-indigo-300">
+                                              {invNo}
+                                            </div>
+                                            {inv && (
+                                              <div className="text-[10px] text-indigo-700/80 dark:text-indigo-300/70">
+                                                {metaInv?.status || 'Pending'} · {formatShortDate(inv.invoice_date || inv.created_at)}
+                                              </div>
+                                            )}
+                                          </div>
+                                          {inv && (
+                                            <span className="tabular-nums font-semibold text-indigo-700 dark:text-indigo-300">
+                                              {formatINR(Number(inv.amount ?? inv.grand_total ?? 0))}
+                                            </span>
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <div className="text-xs text-slate-400">Applied to opening balance / account credit.</div>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -1642,6 +1816,59 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                     </tbody>
                   </table>
                 </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* macOS-style In-Page Blob PDF Viewer Modal */}
+      {pdfModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={closePdfModal}
+        >
+          <div
+            className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-white/10">
+              <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                {pdfModal.title}
+              </div>
+              <div className="flex items-center gap-2">
+                {pdfModal.url && (
+                  <a
+                    href={pdfModal.url}
+                    download={pdfModal.downloadName}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white dark:bg-white dark:text-slate-950"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={closePdfModal}
+                  aria-label="Close PDF viewer"
+                  className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="relative flex flex-1 items-center justify-center bg-slate-100 dark:bg-slate-900">
+              {pdfModal.loading && (
+                <div className="text-sm font-medium text-slate-500">Loading PDF...</div>
+              )}
+              {pdfModal.error && (
+                <div className="text-sm font-medium text-rose-600">{pdfModal.error}</div>
+              )}
+              {pdfModal.url && (
+                <iframe
+                  src={pdfModal.url}
+                  title={pdfModal.title}
+                  className="h-full w-full border-0"
+                />
               )}
             </div>
           </div>
