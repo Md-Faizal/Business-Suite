@@ -533,16 +533,37 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
     }
   };
 
-  const handleBatchDownload = () => {
-    const chosen = filteredRows.filter((r: any) => selectedIds.has(String(r.id)));
-    if (tableTab === 'invoices') {
-      chosen.forEach((row: any, idx: number) => {
-        setTimeout(() => {
-          window.open(portalApi.getInvoicePdfUrl(token, row.id), '_blank', 'noopener,noreferrer');
-        }, idx * 250);
+  const handleBatchDownload = async () => {
+    const chosenIds = Array.from(selectedIds)
+      .map((s) => Number(s))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    if (chosenIds.length === 0) return;
+
+    if (tableTab === 'orders') {
+      openLedgerPdf(`Account Statement — ${ledger.customer.name}`);
+      return;
+    }
+
+    const body =
+      tableTab === 'invoices'
+        ? { invoice_ids: chosenIds, payment_ids: [] }
+        : { invoice_ids: [], payment_ids: chosenIds };
+
+    try {
+      const res = await fetch(`/api/portal/ledger/${encodeURIComponent(token)}/merged-pdf`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       });
-    } else {
-      window.open(portalApi.getLedgerPdfUrl(token), '_blank', 'noopener,noreferrer');
+      if (!res.ok) throw new Error('Unable to merge selected PDFs');
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      setPreviewPdf({
+        title: `Merged ${tableTab === 'invoices' ? 'Invoices' : 'Payments'} (${chosenIds.length})`,
+        url: blobUrl,
+      });
+    } catch {
+      openLedgerPdf(`Account Statement — ${ledger.customer.name}`);
     }
   };
 
@@ -928,7 +949,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1 font-medium text-white hover:bg-indigo-700"
               >
                 <Download className="h-3 w-3" />
-                <span>Download Selected</span>
+                <span>View Merged PDF</span>
               </button>
               <button
                 type="button"

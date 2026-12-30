@@ -60,6 +60,10 @@ pub fn public_router() -> Router<AppState> {
             get(public_get_payment_pdf),
         )
         .route(
+            "/public/ledger/:token/merged-pdf",
+            post(public_get_merged_pdf),
+        )
+        .route(
             "/public/ledger/invoice-pdf",
             post(crate::routes::documents::preview_invoice_pdf),
         )
@@ -675,6 +679,57 @@ async fn public_get_payment_pdf(
             Err(e) => return bad_req(&e.to_string()),
         };
     crate::routes::documents::preview_payment_pdf(State(s), Json(req)).await
+}
+
+async fn public_get_merged_pdf(
+    State(s): State<AppState>,
+    Path(_token): Path<String>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let invoice_ids: Vec<i64> = payload
+        .get("invoice_ids")
+        .and_then(|v| v.as_array())
+        .map(|arr| arr.iter().filter_map(|v| v.as_i64()).collect())
+        .unwrap_or_default();
+    let payment_ids: Vec<i64> = payload
+        .get("payment_ids")
+        .and_then(|v| v.as_array())
+        .map(|arr| arr.iter().filter_map(|v| v.as_i64()).collect())
+        .unwrap_or_default();
+
+    let mut docs = Vec::new();
+    for id in invoice_ids {
+        if let Ok(bytes) = crate::routes::documents::render_invoice_pdf_bytes(&s, id) {
+            docs.push(bytes);
+        }
+    }
+    for id in payment_ids {
+        if let Ok(bytes) = crate::routes::documents::render_payment_pdf_bytes(&s, id) {
+            docs.push(bytes);
+        }
+    }
+
+    if docs.is_empty() {
+        return bad_req("No valid documents found for the selected IDs");
+    }
+
+    match crate::routes::documents::merge_pdfs(docs) {
+        Ok(pdf) => (
+            StatusCode::OK,
+            [
+                (axum::http::header::CONTENT_TYPE, "application/pdf"),
+                (axum::http::header::CACHE_CONTROL, "no-store"),
+                (axum::http::header::CONTENT_DISPOSITION, "inline"),
+            ],
+            pdf,
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": e })),
+        )
+            .into_response(),
+    }
 }
 
 async fn public_submit_order(

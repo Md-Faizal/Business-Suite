@@ -343,6 +343,16 @@ async fn get_payment_pdf(
     cached_get_proxy(&state, &headers, &path, None).await
 }
 
+async fn post_merged_pdf(
+    State(state): State<AppState>,
+    Path(token): Path<String>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    let path = format!("/api/v1/public/ledger/{token}/merged-pdf");
+    mutation_post_proxy(&state, &headers, &path, body, None).await
+}
+
 async fn post_order(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -460,6 +470,7 @@ fn build_router(state: AppState) -> Router {
         .route("/ledger/:token/export-pdf", get(get_ledger_pdf))
         .route("/ledger/:token/invoice/:invoice_id", get(get_invoice_pdf))
         .route("/ledger/:token/payment/:payment_id", get(get_payment_pdf))
+        .route("/ledger/:token/merged-pdf", post(post_merged_pdf))
         .route("/items/:token", get(get_items))
         .route("/order", post(post_order))
         .route("/pay/:code", get(get_pay))
