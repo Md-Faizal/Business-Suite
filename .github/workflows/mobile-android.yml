@@ -1,4 +1,4 @@
-name: 📱 Build & Deploy Android App (Business Suite)
+name: "[MOBILE] Android POS App"
 
 on:
   workflow_dispatch:

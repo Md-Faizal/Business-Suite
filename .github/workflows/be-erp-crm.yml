@@ -1,4 +1,4 @@
-name: 🦀 [BACKEND] ERP + CRM API (erp.faizal.uk · mac.faizal.uk)
+name: "[BE] ERP + CRM API (erp.faizal.uk · mac.faizal.uk)"
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
     paths:
       - 'services/erp-crm-core/**'
       - 'packages/suite-core/**'
-      - '.github/workflows/deploy-erp-crm.yml'
+      - '.github/workflows/be-erp-crm.yml'
   workflow_dispatch:
 
 permissions:
@@ -14,13 +14,14 @@ permissions:
   packages: write
 
 concurrency:
-  group: deploy-erp-crm
-  cancel-in-progress: true
+  group: be-erp-crm
+  cancel-in-progress: false
 
 jobs:
   build-wasm:
-    name: 🕸️ Build Offline WASM Core
+    name: Build Offline WASM Core
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -39,8 +40,9 @@ jobs:
           retention-days: 7
 
   build-and-push:
-    name: 🧪 Test & Push erp-crm-core
+    name: Test & Push API-only Image (GHCR)
     runs-on: ubuntu-22.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -49,7 +51,7 @@ jobs:
           workspaces: services/erp-crm-core -> target
           shared-key: erp-release
 
-      - name: 🧪 Test & Build erp-crm-server
+      - name: Test & build erp-crm-server
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake pkg-config clang libclang-dev
           cargo test --workspace --manifest-path services/erp-crm-core/Cargo.toml --features erp_server/db-libsql -- --skip turso::tests::libsql_local_in_memory_roundtrip
@@ -63,9 +65,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
       - uses: docker/setup-buildx-action@v3
-
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -77,12 +77,13 @@ jobs:
           cache-from: type=gha,scope=erp-crm-core
           cache-to: type=gha,mode=max,scope=erp-crm-core
 
-  nexus-store-rollout:
-    name: 📦 Nexus Store Rollout
+  rollout:
+    name: Nexus Store Rollout
     needs: [build-and-push]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Trigger Nexus Store Rolling Update
+      - name: Dispatch Store rollout
         env:
           NEXUS_CI_PAT: ${{ secrets.NEXUS_CI_PAT }}
           NEXUS_ROLLOUT_URL: ${{ vars.NEXUS_ERP_ROLLOUT_URL || 'https://faizal.uk/api/store/apps/macos-server/rollout' }}
@@ -92,19 +93,10 @@ jobs:
             exit 0
           fi
           SHORT_SHA="${GITHUB_SHA::8}"
-          PAYLOAD="{\"version\":\"${SHORT_SHA}\",\"docker_image\":\"ghcr.io/md-faizal/erp-crm-core:${GITHUB_SHA}\"}"
-          BODY_FILE="$(mktemp)"
-          trap 'rm -f "$BODY_FILE"' EXIT
           HTTP_CODE=$(curl -sS --max-time 30 --retry 3 --retry-delay 5 --retry-all-errors \
-            -o "$BODY_FILE" -w "%{http_code}" -X POST \
+            -o /tmp/rollout.json -w "%{http_code}" -X POST \
             -H "Authorization: Bearer ${NEXUS_CI_PAT}" \
             -H "Content-Type: application/json" \
-            -d "$PAYLOAD" \
+            -d "{\"version\":\"${SHORT_SHA}\",\"docker_image\":\"ghcr.io/md-faizal/erp-crm-core:${GITHUB_SHA}\"}" \
             "$NEXUS_ROLLOUT_URL" || echo "000")
-          BODY=$(cat "$BODY_FILE" 2>/dev/null || true)
-          echo "Nexus Store rollout (${NEXUS_ROLLOUT_URL}) HTTP ${HTTP_CODE}: ${BODY}"
-          case "$HTTP_CODE" in
-            2??) echo "Nexus Store rollout accepted." ;;
-            401|403) echo "WARNING: Nexus Store rejected NEXUS_CI_PAT (HTTP ${HTTP_CODE}). Rotate/re-issue an active admin nex_live_ PAT in GitHub Secrets. ERP/CRM GHCR build and push succeeded." ;;
-            *) echo "WARNING: Nexus Store rollout was not completed; ERP/CRM GHCR build and push succeeded." ;;
-          esac
+          echo "Rollout HTTP ${HTTP_CODE}: $(cat /tmp/rollout.json 2>/dev/null || true)"

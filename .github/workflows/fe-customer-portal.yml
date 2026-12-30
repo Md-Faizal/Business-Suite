@@ -1,25 +1,40 @@
-name: "🌿 Utkal Brand Site (Frontend: Rsync → Host Nginx)"
+name: "[FE] Customer Portal (uca.faizal.uk)"
 
 on:
   push:
     branches: [main]
     paths:
-      - 'apps/uca-brand-site/**'
+      - 'apps/customer-portal/**'
       - 'infra/deploy/ubuntu/deploy-static.sh'
-      - '.github/workflows/deploy-utkal-site.yml'
+      - '.github/workflows/fe-customer-portal.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
-  group: deploy-utkal-site
+  group: fe-customer-portal
   cancel-in-progress: true
 
 jobs:
-  deploy-frontend:
-    name: "⚡ Deploy Utkal Static Site"
+  deploy:
+    name: Build & Deploy Static Release (All 3 VMs)
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Push Atomic Static Release to VMs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/customer-portal/package-lock.json
+
+      - name: Build customer-portal frontend
+        run: |
+          npm --prefix apps/customer-portal ci --prefer-offline --no-audit --no-fund
+          npm --prefix apps/customer-portal run build
+
+      - name: Deploy atomic release to VMs
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
@@ -35,14 +50,14 @@ jobs:
           deploy_vm() {
             local label="$1" host="$2" user="$3" key="$4"
             if [ -z "$host" ] || [ -z "$user" ] || [ -z "$key" ]; then
-              echo "SKIP ${label}: SSH secrets not configured yet."
+              echo "SKIP ${label}: SSH secrets not configured."
               return 0
             fi
             local kf
             kf="$(mktemp)"
             printf '%s\n' "$key" > "$kf"
             chmod 600 "$kf"
-            bash infra/deploy/ubuntu/deploy-static.sh utkal apps/uca-brand-site "$SHA" "$user" "$host" "$kf"
+            bash infra/deploy/ubuntu/deploy-static.sh customer-portal apps/customer-portal/dist "$SHA" "$user" "$host" "$kf"
             rm -f "$kf"
           }
           deploy_vm "my-mac" "$SSH_HOST" "$SSH_USER" "$SSH_KEY"

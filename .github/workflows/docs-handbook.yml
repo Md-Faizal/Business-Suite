@@ -1,4 +1,4 @@
-name: 📚 [DOCS] Engineering Handbook (docs.faizal.uk)
+name: "[DOCS] Engineering Handbook (docs.faizal.uk/macos)"
 
 on:
   push:
@@ -15,7 +15,7 @@ on:
       - 'apps/android/gradle/libs.versions.toml'
       - 'packages/suite-core/Cargo.toml'
       - 'packages/suite-core/Cargo.lock'
-      - '.github/workflows/build-documentation.yml'
+      - '.github/workflows/docs-handbook.yml'
   pull_request:
     paths:
       - 'docs/handbook/**'
@@ -29,7 +29,7 @@ on:
       - 'apps/android/gradle/libs.versions.toml'
       - 'packages/suite-core/Cargo.toml'
       - 'packages/suite-core/Cargo.lock'
-      - '.github/workflows/build-documentation.yml'
+      - '.github/workflows/docs-handbook.yml'
   workflow_dispatch:
 
 permissions:
