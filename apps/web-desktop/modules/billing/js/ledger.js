@@ -1408,16 +1408,16 @@ class LedgerView {
       document.getElementById('ledgerSelectedCustomer').textContent = 'All Customers';
       const totalDue = statsLedgerData.reduce((sum, c) => sum + (c.amountDue || 0), 0);
       const totalOpening = statsLedgerData.reduce((sum, c) => sum + (c.opening_balance || 0), 0);
-      const totalDebit = statsLedgerData.reduce((sum, c) => sum + (c.total_debit || 0), 0);
-      const totalCredit = statsLedgerData.reduce((sum, c) => sum + (c.total_credit || 0), 0);
+      const totalDebit = statsLedgerData.reduce((sum, c) => sum + (c.total_debit ?? c.total_bills ?? 0), 0);
+      const totalCredit = statsLedgerData.reduce((sum, c) => sum + (c.total_credit ?? c.total_payments ?? 0), 0);
       
       // Calculate sum of individual FIFO results for accurate summary breakdown
       let totalRemainingOpening = 0;
       let totalRemainingInvoices = 0;
       statsLedgerData.forEach(c => {
         const ob = c.opening_balance || 0;
-        const dr = c.total_debit || 0;
-        const cr = c.total_credit || 0;
+        const dr = c.total_debit ?? c.total_bills ?? 0;
+        const cr = c.total_credit ?? c.total_payments ?? 0;
         totalRemainingOpening += Math.max(0, ob - cr);
         totalRemainingInvoices += dr - Math.max(0, cr - ob);
       });
@@ -2944,16 +2944,16 @@ class LedgerView {
     } else {
       const totalDue = ledgerData.reduce((sum, c) => sum + (c.amountDue || 0), 0);
       const totalOpening = ledgerData.reduce((sum, c) => sum + (c.opening_balance || 0), 0);
-      const totalDebit = ledgerData.reduce((sum, c) => sum + (c.total_debit || 0), 0);
-      const totalCredit = ledgerData.reduce((sum, c) => sum + (c.total_credit || 0), 0);
+      const totalDebit = ledgerData.reduce((sum, c) => sum + (c.total_debit ?? c.total_bills ?? 0), 0);
+      const totalCredit = ledgerData.reduce((sum, c) => sum + (c.total_credit ?? c.total_payments ?? 0), 0);
       
       // Calculate sum of individual FIFO results for accurate summary breakdown
       let totalRemainingOpening = 0;
       let totalRemainingInvoices = 0;
       ledgerData.forEach(c => {
         const ob = c.opening_balance || 0;
-        const dr = c.total_debit || 0;
-        const cr = c.total_credit || 0;
+        const dr = c.total_debit ?? c.total_bills ?? 0;
+        const cr = c.total_credit ?? c.total_payments ?? 0;
         totalRemainingOpening += Math.max(0, ob - cr);
         totalRemainingInvoices += dr - Math.max(0, cr - ob);
       });

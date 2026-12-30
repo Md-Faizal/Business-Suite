@@ -340,6 +340,7 @@ async fn ledger_customers(State(state): State<AppState>) -> Response {
                 "exclude_from_stats": c.exclude_from_stats,
                 "opening_balance": c.opening_balance,
                 "total_bills": total_bills,
+                "total_debit": total_bills,
                 "total_payments": total_payments,
                 "total_credit": total_payments,
                 "amountDue": balance,
