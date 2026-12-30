@@ -77,11 +77,22 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
     const amt = Math.max(0, payableAmount);
     const limit = 100000;
     const count = Math.max(1, Math.ceil(amt / limit));
+    const safeName = (paymentLink?.customer_name || customerName || 'Customer')
+      .replace(/[^a-zA-Z0-9 ._-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 24);
+    const safeRef = (notes.trim() || paymentLink?.code || 'Ledger')
+      .replace(/[^a-zA-Z0-9 ._-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 16);
     const list = [];
     let rem = amt;
     for (let i = 1; i <= count; i++) {
       const partAmt = Math.min(rem, limit);
-      const note = `UCA-LEDGER-P${i}`;
+      const partSuffix = count > 1 ? ` P${i}/${count}` : '';
+      const note = `UCA ${safeRef} - ${safeName}${partSuffix}`.trim().slice(0, 50);
       const uri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
         companyName
       )}&am=${partAmt.toFixed(2)}&cu=INR&tn=${encodeURIComponent(note)}`;
@@ -96,7 +107,7 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
       rem = Math.max(0, rem - partAmt);
     }
     return list;
-  }, [paymentLink, payableAmount, upiId, companyName]);
+  }, [paymentLink, payableAmount, upiId, companyName, customerName, notes]);
 
   const activeTranche = tranches[activeTrancheIdx] || tranches[0];
 
@@ -403,6 +414,9 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
                       </div>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         GPay, PhonePe, Paytm, or BHIM · VPA: {bank.upi_id}
+                      </p>
+                      <p className="mt-1 font-mono-code text-[11px] text-slate-400 dark:text-slate-500">
+                        Note: {activeTranche.note}
                       </p>
                       <a
                         href={activeTranche.upi_uri}
