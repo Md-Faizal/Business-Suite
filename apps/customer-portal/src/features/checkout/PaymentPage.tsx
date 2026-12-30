@@ -30,6 +30,8 @@ interface PaymentPageProps {
   bankDetails?: BankDetails;
   fallbackAmount?: number;
   customerName?: string;
+  customerId?: number;
+  customerToken?: string;
   onConfirmed?: () => void;
 }
 
@@ -40,6 +42,8 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
   bankDetails,
   fallbackAmount = 0,
   customerName = 'Customer',
+  customerId,
+  customerToken,
   onConfirmed,
 }) => {
   const [method, setMethod] = useState<PayMethod>('upi');
@@ -147,12 +151,16 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
     setSubmitting(true);
     try {
       const code = paymentLink?.code || '';
+      const invoiceList = (paymentLink?.invoices || []).map((inv) => inv.invoice_no).filter(Boolean);
+      const invoiceNoStr = invoiceList.join(', ');
       const orderRes = await portalApi.createRazorpayOrder({
         amount: amountPaise,
         currency: 'INR',
         receipt: code ? `uca_${code}_${Date.now()}` : `uca_ledger_${Date.now()}`,
         notes: {
           ...(code ? { link_code: code } : {}),
+          ...(invoiceNoStr ? { invoice_no: invoiceNoStr } : {}),
+          ...(customerId ? { customer_id: String(customerId) } : {}),
           customer_name: payerName || customerName,
         },
       });
@@ -194,6 +202,9 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({
               link_code: code || undefined,
               amount_inr: payableAmount,
               payer_name: payerName || customerName,
+              customer_id: customerId,
+              customer_token: customerToken,
+              invoice_no: invoiceNoStr || undefined,
             });
             setConfirmedInfo(
               verifyRes.data.confirmation || {

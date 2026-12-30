@@ -140,6 +140,9 @@ export const portalApi = {
     link_code?: string;
     amount_inr?: number;
     payer_name?: string;
+    customer_id?: number;
+    customer_token?: string;
+    invoice_no?: string;
   }) =>
     fetchPortalJson<{
       success: boolean;

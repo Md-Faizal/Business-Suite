@@ -1234,9 +1234,29 @@ async fn public_razorpay_verify(
         .get("payer_name")
         .and_then(|v| v.as_str())
         .unwrap_or("");
+    let invoice_no = payload
+        .get("invoice_no")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let customer_token = payload
+        .get("customer_token")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    let explicit_customer_id = payload.get("customer_id").and_then(|v| v.as_i64());
 
+    // Resolve customer_id from payment link, explicit customer_id, or ledger_token
+    let mut resolved_customer_id: Option<i64> = explicit_customer_id;
     if !link_code.is_empty() {
         if let Ok(conn) = s.db.lock() {
+            if let Ok(cid) = conn.query_row(
+                "SELECT customer_id FROM payment_links WHERE UPPER(link_code) = UPPER(?1)",
+                rusqlite::params![link_code],
+                |r| r.get::<_, i64>(0),
+            ) {
+                resolved_customer_id = Some(cid);
+            }
             let _ = conn.execute(
                 "UPDATE payment_links
                  SET status = 'PAID', claimed_utr = ?1, claimed_amount = ?2,
@@ -1247,6 +1267,92 @@ async fn public_razorpay_verify(
             );
         }
     }
+    if resolved_customer_id.is_none() && !customer_token.is_empty() {
+        resolved_customer_id = s
+            .db
+            .list_contacts()
+            .unwrap_or_default()
+            .into_iter()
+            .find(|c| {
+                c.ledger_token
+                    .as_deref()
+                    .map(|t| t.eq_ignore_ascii_case(customer_token))
+                    .unwrap_or(false)
+                    || customer_token.parse::<i64>().ok() == Some(c.id)
+            })
+            .map(|c| c.id);
+    }
+
+    // Auto-credit ERP payments table (guarded against duplicate payment_id)
+    let mut credited_payment_id: Option<i64> = None;
+    let mut already_credited = false;
+    if let Some(cid) = resolved_customer_id {
+        if amount_inr > 0.0 {
+            let existing = s
+                .db
+                .list_payments()
+                .unwrap_or_default()
+                .into_iter()
+                .find(|p| p.reference_number.as_deref() == Some(payment_id));
+            if let Some(prev) = existing {
+                already_credited = true;
+                credited_payment_id = Some(prev.id);
+            } else {
+                let invoice_id = invoice_no.and_then(|no| {
+                    s.db.list_invoices()
+                        .unwrap_or_default()
+                        .into_iter()
+                        .find(|inv| inv.customer_id == cid && inv.invoice_no.eq_ignore_ascii_case(no))
+                        .map(|inv| inv.id)
+                });
+                let note_text = match invoice_no {
+                    Some(no) => format!("Auto-credited via Razorpay (order {order_id}, invoice {no})"),
+                    None => format!("Auto-credited via Razorpay (order {order_id})"),
+                };
+                let today = {
+                    let secs = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs() as i64)
+                        .unwrap_or(0);
+                    let days = secs.div_euclid(86_400);
+                    let z = days + 719_468;
+                    let era = z.div_euclid(146_097);
+                    let doe = z - era * 146_097;
+                    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+                    let y = yoe + era * 400;
+                    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+                    let mp = (5 * doy + 2) / 153;
+                    let d = doy - (153 * mp + 2) / 5 + 1;
+                    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+                    let yr = if m <= 2 { y + 1 } else { y };
+                    format!("{yr:04}-{m:02}-{d:02}")
+                };
+                let p_input = erp_billing::PaymentInput {
+                    customer_id: cid,
+                    payment_type: Some("PAYMENT".to_string()),
+                    amount: amount_inr,
+                    credit_amount: 0.0,
+                    reason: Some("Online payment via Razorpay".to_string()),
+                    payment_medium: Some("Razorpay".to_string()),
+                    reference_number: Some(payment_id.to_string()),
+                    payment_date: Some(today),
+                    invoice_id,
+                    notes: Some(note_text),
+                };
+                if let Ok(rec) = s.db.create_payment(&p_input) {
+                    credited_payment_id = Some(rec.id);
+                    if !link_code.is_empty() {
+                        if let Ok(conn) = s.db.lock() {
+                            let _ = conn.execute(
+                                "UPDATE payment_links SET settled_payment_id = ?1 WHERE UPPER(link_code) = UPPER(?2)",
+                                rusqlite::params![rec.id, link_code],
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     (
         StatusCode::OK,
@@ -1255,6 +1361,9 @@ async fn public_razorpay_verify(
             "verified": true,
             "order_id": order_id,
             "payment_id": payment_id,
+            "auto_credited": credited_payment_id.is_some(),
+            "already_credited": already_credited,
+            "credited_payment_id": credited_payment_id,
             "confirmation": {
                 "utr": payment_id,
                 "amount_claimed": amount_inr,

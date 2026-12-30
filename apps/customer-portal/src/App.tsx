@@ -282,6 +282,8 @@ const PortalAppInner: React.FC = () => {
               bankDetails={ledger?.bank_details}
               fallbackAmount={payAmountOverride || outstandingAmount}
               customerName={ledger?.customer.name}
+              customerId={ledger?.customer.id}
+              customerToken={session.token}
               onConfirmed={() => loadSessionData(session)}
             />
           </div>
