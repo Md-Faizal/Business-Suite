@@ -3,10 +3,10 @@
 
 use std::collections::HashMap;
 
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use erp_documents::core_documents::pdf::{
     render_estimate_pdf, render_invoice_pdf, render_payment_voucher_pdf, EstimateRenderData,
@@ -19,7 +19,7 @@ use serde_json::json;
 use crate::AppState;
 
 #[derive(Deserialize, Default)]
-struct InvoicePreviewRequest {
+pub(crate) struct InvoicePreviewRequest {
     #[serde(alias = "invoiceId")]
     invoice_id: Option<i64>,
     #[serde(alias = "invoiceNo")]
@@ -48,6 +48,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/documents/opening-balance/preview-pdf",
             post(preview_opening_balance_pdf),
+        )
+        .route(
+            "/documents/opening-balance/pdf",
+            get(get_opening_balance_pdf),
         )
 }
 
@@ -85,7 +89,7 @@ fn load_app_settings_map(state: &AppState) -> HashMap<String, String> {
         .collect()
 }
 
-async fn preview_invoice_pdf(
+pub(crate) async fn preview_invoice_pdf(
     State(state): State<AppState>,
     Json(req): Json<InvoicePreviewRequest>,
 ) -> Response {
@@ -309,6 +313,13 @@ async fn preview_payment_pdf(
         Ok(bytes) => pdf_response(bytes),
         Err(err) => pdf_err(StatusCode::INTERNAL_SERVER_ERROR, err),
     }
+}
+
+async fn get_opening_balance_pdf(
+    State(state): State<AppState>,
+    Query(req): Query<OpeningBalancePreviewRequest>,
+) -> Response {
+    preview_opening_balance_pdf(State(state), Json(req)).await
 }
 
 async fn preview_opening_balance_pdf(

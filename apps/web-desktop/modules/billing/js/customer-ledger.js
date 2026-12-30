@@ -717,7 +717,7 @@ function renderGroupedList(container, items, type) {
 
 async function downloadInvoice(id, invoiceNo) {
   try {
-    const response = await fetch('/api/billing/public/export-invoice-pdf', {
+    const response = await fetch('/api/v1/public/ledger/invoice-pdf', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ invoiceId: id })

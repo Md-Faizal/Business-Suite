@@ -50,6 +50,10 @@ pub fn public_router() -> Router<AppState> {
         .route("/auth/refresh", post(refresh_token))
         .route("/public/ledger/:token", get(public_get_ledger))
         .route("/public/ledger/:token/pdf", get(public_get_ledger_pdf))
+        .route(
+            "/public/ledger/invoice-pdf",
+            post(crate::routes::documents::preview_invoice_pdf),
+        )
         .route("/public/ledger/events", post(public_track_ledger_event))
 }
 

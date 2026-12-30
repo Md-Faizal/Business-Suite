@@ -3508,7 +3508,7 @@ class LedgerView {
   async printOpeningBalance(customerName) {
     try {
       const API_BASE = window.BILLING_API_BASE || '';
-      const printUrl = `${API_BASE}/api/billing/print-opening-balance?customerName=${encodeURIComponent(customerName)}`;
+      const printUrl = `${API_BASE}/api/v1/documents/opening-balance/pdf?customerName=${encodeURIComponent(customerName)}`;
       const w = window.open(printUrl, '_blank');
       if (!w) {
         throw new Error('Print window blocked - please allow popups');
