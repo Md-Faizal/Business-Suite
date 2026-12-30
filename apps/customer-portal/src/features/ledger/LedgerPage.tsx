@@ -475,9 +475,9 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
     );
   };
 
-  const openLedgerPdf = () => {
+  const openLedgerPdf = (autoTitle?: string) => {
     setPreviewPdf({
-      title: `Ledger Statement — ${ledger.customer.name}`,
+      title: autoTitle || `Full Ledger Statement — ${ledger.customer.name}`,
       url: portalApi.getLedgerPdfUrl(token),
     });
   };
@@ -710,31 +710,32 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
             <button
               type="button"
               onClick={handleExportCsv}
+              title="Export all invoices to a CSV spreadsheet (ignores checkboxes)"
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>CSV</span>
+              <span>Export Invoices CSV</span>
             </button>
 
             <button
               type="button"
-              onClick={openLedgerPdf}
+              onClick={() => openLedgerPdf(`Full Ledger Statement — ${ledger.customer.name}`)}
+              title="View your complete consolidated account statement PDF"
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
             >
               <FileText className="h-3.5 w-3.5" />
-              <span>View Statement</span>
+              <span>Full Statement PDF</span>
             </button>
 
-            <a
-              href={portalApi.getLedgerPdfUrl(token)}
-              target="_blank"
-              rel="noreferrer"
-              title="Print full ledger PDF"
+            <button
+              type="button"
+              onClick={() => openLedgerPdf(`Print Ledger Statement — ${ledger.customer.name}`)}
+              title="Open the complete consolidated ledger PDF to print"
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
             >
               <Printer className="h-3.5 w-3.5" />
-              <span>Print PDF</span>
-            </a>
+              <span>Print Statement</span>
+            </button>
           </div>
         </div>
 
