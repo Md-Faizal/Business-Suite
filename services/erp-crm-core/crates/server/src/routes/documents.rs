@@ -83,8 +83,10 @@ struct OpeningBalancePreviewRequest {
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/documents/invoice/preview-pdf", post(preview_invoice_pdf))
+        .route("/documents/invoice/pdf", get(get_invoice_pdf))
         .route("/documents/estimate/preview-pdf", post(preview_estimate_pdf))
         .route("/documents/payment/preview-pdf", post(preview_payment_pdf))
+        .route("/documents/payment/pdf", get(get_payment_pdf))
         .route(
             "/documents/opening-balance/preview-pdf",
             post(preview_opening_balance_pdf),
@@ -93,6 +95,20 @@ pub fn router() -> Router<AppState> {
             "/documents/opening-balance/pdf",
             get(get_opening_balance_pdf),
         )
+}
+
+async fn get_invoice_pdf(
+    State(state): State<AppState>,
+    Query(req): Query<InvoicePreviewRequest>,
+) -> Response {
+    preview_invoice_pdf(State(state), Json(req)).await
+}
+
+async fn get_payment_pdf(
+    State(state): State<AppState>,
+    Query(req): Query<PaymentPreviewRequest>,
+) -> Response {
+    preview_payment_pdf(State(state), Json(req)).await
 }
 
 fn pdf_response(bytes: Vec<u8>) -> Response {

@@ -1,0 +1,23 @@
+{
+  "name": "@business-suite/sdk",
+  "version": "0.1.0",
+  "description": "Zero-dependency, app-agnostic JavaScript/TypeScript SDK for the Business Suite /api/v1/* backend.",
+  "type": "module",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js",
+      "default": "./src/index.js"
+    }
+  },
+  "scripts": {
+    "test": "node --test src/*.test.js"
+  },
+  "files": [
+    "src"
+  ],
+  "license": "UNLICENSED"
+}

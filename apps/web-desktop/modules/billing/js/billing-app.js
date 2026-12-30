@@ -2155,7 +2155,7 @@ export class BillingApp extends AppWindow {
     try {
       if (this.api) this.api.invalidateCache('/billing');
 
-      const response = await fetch(`/api/billing/${billId}`, {
+      const response = await fetch(`/api/v1/invoices/${encodeURIComponent(billId)}`, {
         method: 'DELETE'
       });
 
@@ -2226,7 +2226,7 @@ export class BillingApp extends AppWindow {
     try {
       if (this.api) this.api.invalidateCache('/billing');
 
-      const response = await fetch(`/api/billing/payments/${paymentId}`, {
+      const response = await fetch(`/api/v1/payments/${encodeURIComponent(paymentId)}`, {
         method: 'DELETE'
       });
 
@@ -2623,12 +2623,17 @@ export class BillingApp extends AppWindow {
 
       // Use relative path so it works with Vite dev proxy and production server
       const API_BASE = window.BILLING_API_BASE || '';
-      const response = await fetch(`${API_BASE}/api/billing/export-invoice-pdf`, {
+      const invIdNum = parseInt(billId, 10);
+      const reqBody = { invoiceNo: invoiceNo };
+      if (!isNaN(invIdNum) && String(invIdNum) === invoiceNo && invIdNum > 0) {
+        reqBody.invoiceId = invIdNum;
+      }
+      const response = await fetch(`${API_BASE}/api/v1/documents/invoice/preview-pdf`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ invoiceNo: invoiceNo })
+        body: JSON.stringify(reqBody)
       });
 
       if (!response.ok) {
@@ -2636,19 +2641,15 @@ export class BillingApp extends AppWindow {
         const contentType = response.headers.get('content-type') || '';
         if (contentType.includes('application/json')) {
           const error = await response.json();
-          throw new Error(error.details || error.error || 'Failed to generate PDF');
+          throw new Error(error.details || error.error?.message || error.error || 'Failed to generate PDF');
         } else {
           const txt = await response.text();
           throw new Error(txt || 'Failed to generate PDF');
         }
       }
 
-      // Download PDF via JSON (base64)
-      const data = await response.json();
-      const fileName = data.fileName || `invoice-${invoiceNo}.pdf`;
-      
-      // Convert base64 to Blob
-      const blob = await (await fetch(`data:application/pdf;base64,${data.pdf}`)).blob();
+      const fileName = `invoice-${invoiceNo}.pdf`;
+      const blob = await response.blob();
 
       // Get customer name for directory mapping
       const bill = (this.billingData.bills || []).find(b => b.id == billId || b.invoice_no == billId);
@@ -2695,11 +2696,11 @@ export class BillingApp extends AppWindow {
       let endpoint = '';
       
       if (type === 'invoice') {
-        endpoint = `/api/billing/print-invoice-pdf?invoiceNo=${encodeURIComponent(docId)}`;
+        endpoint = `/api/v1/documents/invoice/pdf?invoiceNo=${encodeURIComponent(docId)}`;
       } else if (type === 'payment' || type === 'credit-note') {
-        endpoint = `/api/billing/print-payment-pdf?paymentId=${encodeURIComponent(docId)}`;
+        endpoint = `/api/v1/documents/payment/pdf?paymentId=${encodeURIComponent(docId)}`;
       } else if (type === 'opening-balance') {
-        endpoint = `/api/billing/print-opening-balance?customerName=${encodeURIComponent(docId)}`;
+        endpoint = `/api/v1/documents/opening-balance/pdf?customerName=${encodeURIComponent(docId)}`;
       } else {
         throw new Error('Invalid document type requested for printing');
       }
@@ -2742,12 +2743,17 @@ export class BillingApp extends AppWindow {
       // Call API
       // Use relative path so it works with Vite dev proxy and production server
       const API_BASE = window.BILLING_API_BASE || '';
-      const response = await fetch(`${API_BASE}/api/billing/preview-invoice-pdf`, {
+      const invIdNum = parseInt(billId, 10);
+      const previewBody = { invoiceNo: invoiceNo };
+      if (!isNaN(invIdNum) && String(invIdNum) === invoiceNo && invIdNum > 0) {
+        previewBody.invoiceId = invIdNum;
+      }
+      const response = await fetch(`${API_BASE}/api/v1/documents/invoice/preview-pdf`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ invoiceNo: invoiceNo })
+        body: JSON.stringify(previewBody)
       });
 
       if (!response.ok) {
@@ -2980,29 +2986,26 @@ export class BillingApp extends AppWindow {
       document.body.appendChild(loadingDiv);
 
       const API_BASE = window.BILLING_API_BASE || '';
-      const response = await fetch(`${API_BASE}/api/billing/export-payment-pdf`, {
+      const payIdNum = parseInt(paymentId, 10);
+      const response = await fetch(`${API_BASE}/api/v1/documents/payment/preview-pdf`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentId: paymentId })
+        body: JSON.stringify({ paymentId: (!isNaN(payIdNum) && payIdNum > 0) ? payIdNum : paymentId })
       });
 
       if (!response.ok) {
         const contentType = response.headers.get('content-type') || '';
         if (contentType.includes('application/json')) {
           const error = await response.json();
-          throw new Error(error.details || error.error || 'Failed to generate PDF');
+          throw new Error(error.details || error.error?.message || error.error || 'Failed to generate PDF');
         } else {
           const txt = await response.text();
           throw new Error(txt || 'Failed to generate PDF');
         }
       }
 
-      // Download PDF via JSON (base64)
-      const data = await response.json();
-      const fileName = data.fileName || `payment-${paymentId}.pdf`;
-      
-      // Convert base64 to Blob
-      const blob = await (await fetch(`data:application/pdf;base64,${data.pdf}`)).blob();
+      const fileName = `payment-${paymentId}.pdf`;
+      const blob = await response.blob();
 
       // Get customer name for directory mapping
       const payment = (this.billingData.payments || []).find(p => p.id == paymentId);
@@ -3044,10 +3047,11 @@ export class BillingApp extends AppWindow {
       document.body.appendChild(loadingDiv);
 
       const API_BASE = window.BILLING_API_BASE || '';
-      const response = await fetch(`${API_BASE}/api/billing/preview-payment-pdf`, {
+      const payIdNum = parseInt(paymentId, 10);
+      const response = await fetch(`${API_BASE}/api/v1/documents/payment/preview-pdf`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentId: paymentId })
+        body: JSON.stringify({ paymentId: (!isNaN(payIdNum) && payIdNum > 0) ? payIdNum : paymentId })
       });
 
       if (!response.ok) {
