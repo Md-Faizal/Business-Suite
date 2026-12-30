@@ -78,6 +78,9 @@ const PortalAppInner: React.FC = () => {
           portalApi.getCustomerItems(sess.token),
         ]);
         setLedger(ledgerRes.data);
+        portalApi.trackEvent(sess.token, 'ledger_view', {
+          source: new URLSearchParams(window.location.search).get('src') || 'direct',
+        });
         setCatalog(itemsRes.data.catalog || []);
         anyStale = anyStale || ledgerRes.stale || itemsRes.stale;
         portalApi.trackEvent(sess.token, 'VIEW');

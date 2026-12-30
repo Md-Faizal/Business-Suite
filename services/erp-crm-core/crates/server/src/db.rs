@@ -1632,7 +1632,7 @@ impl Database {
 
         let sql = format!(
             "SELECT o.id, o.customer_id, o.order_number, COALESCE(o.status, 'PENDING'), COALESCE(o.total_amount, 0), o.order_notes,
-                    {}, {}, {}, {}, {}, c.name
+                    {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, c.name
              FROM orders o
              LEFT JOIN contacts c ON c.id = o.customer_id
              ORDER BY o.id DESC",
@@ -1641,6 +1641,12 @@ impl Database {
             col_or_null("current_stage").replace("current_stage", "o.current_stage"),
             col_or_null("delivery_date").replace("delivery_date", "o.delivery_date"),
             col_or_null("bill_reference").replace("bill_reference", "o.bill_reference"),
+            col_or_null("qc_date").replace("qc_date", "o.qc_date"),
+            col_or_null("delivery_notes").replace("delivery_notes", "o.delivery_notes"),
+            col_or_null("transport").replace("transport", "o.transport"),
+            col_or_null("lr_no").replace("lr_no", "o.lr_no"),
+            col_or_null("lr_date").replace("lr_date", "o.lr_date"),
+            col_or_null("cases").replace("cases", "o.cases"),
         );
 
         let mut stmt = conn.prepare(&sql).map_err(db_err)?;
@@ -1652,7 +1658,13 @@ impl Database {
                 let current_stage: Option<String> = r.get(8)?;
                 let delivery_date: Option<String> = r.get(9)?;
                 let bill_reference: Option<String> = r.get(10)?;
-                let customer_name: Option<String> = r.get(11)?;
+                let qc_date: Option<String> = r.get(11)?;
+                let delivery_notes: Option<String> = r.get(12)?;
+                let transport: Option<String> = r.get(13)?;
+                let lr_no: Option<String> = r.get(14)?;
+                let lr_date: Option<String> = r.get(15)?;
+                let cases: Option<i64> = r.get(16)?;
+                let customer_name: Option<String> = r.get(17)?;
                 let order_date_val = order_date.or_else(|| created_at.clone());
                 Ok(serde_json::json!({
                     "id": id,
@@ -1665,7 +1677,13 @@ impl Database {
                     "created_at": created_at,
                     "order_date": order_date_val,
                     "current_stage": current_stage,
+                    "qc_date": qc_date,
                     "delivery_date": delivery_date,
+                    "delivery_notes": delivery_notes,
+                    "transport": transport,
+                    "lr_no": lr_no,
+                    "lr_date": lr_date,
+                    "cases": cases,
                     "bill_reference": bill_reference,
                     "items": [],
                 }))
@@ -1686,15 +1704,29 @@ impl Database {
             let mut items_by_order: std::collections::HashMap<i64, Vec<serde_json::Value>> =
                 std::collections::HashMap::new();
             if let Ok(mut istmt) = conn.prepare(
-                "SELECT order_id, quantity, COALESCE(received_quantity, 0), COALESCE(unit_price, 0) FROM order_items",
+                "SELECT oi.order_id, oi.quantity, COALESCE(oi.received_quantity, 0), COALESCE(oi.unit_price, 0),
+                        COALESCE(p.name, ''), COALESCE(v.pack_size_value, ''), COALESCE(v.pack_size_type, '')
+                 FROM order_items oi
+                 LEFT JOIN products p ON p.id = oi.product_id
+                 LEFT JOIN variants v ON v.id = oi.variant_id
+                 ORDER BY oi.id ASC",
             ) {
                 if let Ok(iter) = istmt.query_map([], |r| {
+                    let pname: String = r.get(4)?;
+                    let pval: String = r.get(5)?;
+                    let ptype: String = r.get(6)?;
+                    let pack = format!("{pval} {ptype}").trim().to_string();
+                    let qty: i64 = r.get(1)?;
+                    let unit_price: f64 = r.get(3)?;
                     Ok((
                         r.get::<_, i64>(0)?,
                         serde_json::json!({
-                            "quantity": r.get::<_, i64>(1)?,
+                            "product_name": if pname.trim().is_empty() { "Item".to_string() } else { pname },
+                            "pack": pack,
+                            "quantity": qty,
                             "received_quantity": r.get::<_, i64>(2)?,
-                            "unit_price": r.get::<_, f64>(3)?,
+                            "unit_price": unit_price,
+                            "line_total": qty as f64 * unit_price,
                         }),
                     ))
                 }) {

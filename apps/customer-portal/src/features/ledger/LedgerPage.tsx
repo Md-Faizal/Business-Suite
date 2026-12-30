@@ -243,6 +243,15 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
   const [orderModal, setOrderModal] = useState<any | null>(null);
   const [pdfModal, setPdfModal] = useState<PdfModalState | null>(null);
 
+  useEffect(() => {
+    if (!orderModal && !pdfModal) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [orderModal, pdfModal]);
+
   const toggleExpand = (key: string) => {
     setExpandedRowKey((prev) => (prev === key ? null : key));
   };
@@ -1210,11 +1219,12 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                         {breakRows}
                         <tr
                           data-ref-id={row.invoice_no}
-                          className={`transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02] ${
+                          onClick={() => toggleExpand(rowKey)}
+                          className={`cursor-pointer transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02] ${
                             isHighlighted ? 'bg-indigo-500/10 ring-1 ring-indigo-500/40' : ''
                           }`}
                         >
-                          <td className="px-4 py-4">
+                          <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
                             <input
                               type="checkbox"
                               checked={isChecked}
@@ -1281,7 +1291,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                               </div>
                             )}
                           </td>
-                          <td className="no-print w-[148px] px-4 py-4 text-right">
+                          <td className="no-print w-[148px] px-4 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="inline-grid grid-cols-[72px_56px] items-center gap-2">
                               <button
                                 type="button"
@@ -1471,11 +1481,12 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                         {breakRows}
                         <tr
                           data-ref-id={ref}
-                          className={`transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02] ${
+                          onClick={() => toggleExpand(rowKey)}
+                          className={`cursor-pointer transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02] ${
                             isHighlighted ? 'bg-indigo-500/10 ring-1 ring-indigo-500/40' : ''
                           }`}
                         >
-                          <td className="px-4 py-4">
+                          <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
                             <input
                               type="checkbox"
                               checked={isChecked}
@@ -1533,7 +1544,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                           <td className="tabular-nums px-4 py-4 text-right font-medium text-emerald-600 dark:text-emerald-400">
                             −{formatINR(amt)}
                           </td>
-                          <td className="no-print w-[148px] px-4 py-4 text-right">
+                          <td className="no-print w-[148px] px-4 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="inline-grid grid-cols-[72px_56px] items-center gap-2">
                               <button
                                 type="button"
@@ -1653,11 +1664,12 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                       {breakRows}
                       <tr
                         data-ref-id={row.order_number}
-                        className={`transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02] ${
+                        onClick={() => toggleExpand(rowKey)}
+                        className={`cursor-pointer transition hover:bg-slate-50/70 dark:hover:bg-white/[0.02] ${
                           isHighlighted ? 'bg-indigo-500/10 ring-1 ring-indigo-500/40' : ''
                         }`}
                       >
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={isChecked}
@@ -1706,7 +1718,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                         <td className="tabular-nums px-4 py-4 text-right font-medium text-slate-900 dark:text-white">
                           {formatINR(row.total_amount)}
                         </td>
-                        <td className="no-print w-[148px] px-4 py-4 text-right">
+                        <td className="no-print w-[148px] px-4 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="inline-grid grid-cols-[72px_56px] items-center gap-2">
                             <button
                               type="button"
@@ -1796,7 +1808,29 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                 </button>
               </div>
             </div>
-            <div className="space-y-4 p-6">
+            <div className="max-h-[75vh] space-y-4 overflow-y-auto p-6">
+              {/* Order Timeline */}
+              <div className="grid grid-cols-3 gap-2.5 text-xs">
+                <div className="accent-tile p-3">
+                  <div className="text-[10px] font-medium text-slate-400 uppercase">Ordered</div>
+                  <div className="mt-1 font-semibold text-slate-900 dark:text-white">
+                    {orderModal.order_date ? formatShortDate(orderModal.order_date) : '—'}
+                  </div>
+                </div>
+                <div className="accent-tile p-3">
+                  <div className="text-[10px] font-medium text-slate-400 uppercase">Processed / QC</div>
+                  <div className="mt-1 font-semibold text-slate-900 dark:text-white">
+                    {orderModal.qc_date ? formatShortDate(orderModal.qc_date) : 'Pending'}
+                  </div>
+                </div>
+                <div className="accent-tile p-3">
+                  <div className="text-[10px] font-medium text-slate-400 uppercase">Delivered</div>
+                  <div className="mt-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                    {orderModal.delivery_date ? formatShortDate(orderModal.delivery_date) : 'Pending'}
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
                 <div className="accent-tile p-3">
                   <div className="text-[10px] text-slate-400">Order Total</div>
@@ -1805,7 +1839,7 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                   </div>
                 </div>
                 <div className="accent-tile p-3">
-                  <div className="text-[10px] text-slate-400">Items</div>
+                  <div className="text-[10px] text-slate-400">Total Items</div>
                   <div className="mt-1 text-base font-semibold tabular-nums text-slate-900 dark:text-white">
                     {orderModal.item_count || orderModal.items?.length || 0}
                   </div>
@@ -1830,9 +1864,36 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                 </div>
               </div>
 
-              {orderModal.order_notes && (
-                <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
-                  {orderModal.order_notes}
+              {/* Dispatch Details */}
+              {(orderModal.transport || orderModal.lr_no || orderModal.cases) && (
+                <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 text-xs dark:border-white/10 dark:bg-white/5 sm:grid-cols-4">
+                  <div>
+                    <div className="text-[10px] text-slate-400">Transport</div>
+                    <div className="font-medium">{orderModal.transport || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400">LR Number</div>
+                    <div className="font-mono-code font-medium">{orderModal.lr_no || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400">LR Date</div>
+                    <div className="font-medium">{orderModal.lr_date ? formatShortDate(orderModal.lr_date) : '—'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400">Cases</div>
+                    <div className="tabular-nums font-medium">{orderModal.cases ?? '—'}</div>
+                  </div>
+                </div>
+              )}
+
+              {(orderModal.order_notes || orderModal.delivery_notes) && (
+                <div className="space-y-1.5 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                  {orderModal.order_notes && (
+                    <div><span className="font-semibold text-slate-700 dark:text-slate-200">Order Notes:</span> {orderModal.order_notes}</div>
+                  )}
+                  {orderModal.delivery_notes && (
+                    <div><span className="font-semibold text-slate-700 dark:text-slate-200">Delivery Notes:</span> {orderModal.delivery_notes}</div>
+                  )}
                 </div>
               )}
 
@@ -1841,21 +1902,37 @@ export const LedgerPage: React.FC<LedgerPageProps> = ({
                   <table className="w-full text-xs">
                     <thead className="bg-slate-100/70 text-[10px] text-slate-500 dark:bg-white/5">
                       <tr>
-                        <th className="px-3 py-2 text-left">Item</th>
+                        <th className="px-3 py-2 text-left">Product</th>
                         <th className="px-3 py-2 text-right">Ordered</th>
                         <th className="px-3 py-2 text-right">Delivered</th>
-                        <th className="px-3 py-2 text-right">Price</th>
+                        <th className="px-3 py-2 text-right">Pending</th>
+                        <th className="px-3 py-2 text-right">Rate</th>
+                        <th className="px-3 py-2 text-right">Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                      {orderModal.items.map((it: any, idx: number) => (
-                        <tr key={idx}>
-                          <td className="px-3 py-2 font-medium">{it.product_name || `Line #${idx + 1}`}</td>
-                          <td className="tabular-nums px-3 py-2 text-right">{it.quantity ?? 0}</td>
-                          <td className="tabular-nums px-3 py-2 text-right">{it.received_quantity ?? 0}</td>
-                          <td className="tabular-nums px-3 py-2 text-right">{formatINR(Number(it.unit_price ?? 0))}</td>
-                        </tr>
-                      ))}
+                      {orderModal.items.map((it: any, idx: number) => {
+                        const ordered = Number(it.quantity ?? 0);
+                        const delivered = Number(it.received_quantity ?? 0);
+                        const pending = Math.max(0, ordered - delivered);
+                        const rate = Number(it.unit_price ?? 0);
+                        const lineTotal = Number(it.line_total ?? ordered * rate);
+                        return (
+                          <tr key={idx}>
+                            <td className="px-3 py-2">
+                              <div className="font-medium text-slate-900 dark:text-white">
+                                {it.product_name || 'Item'}
+                              </div>
+                              {it.pack && <div className="text-[10px] text-slate-400">{it.pack}</div>}
+                            </td>
+                            <td className="tabular-nums px-3 py-2 text-right">{ordered}</td>
+                            <td className="tabular-nums px-3 py-2 text-right text-emerald-600 dark:text-emerald-400">{delivered}</td>
+                            <td className="tabular-nums px-3 py-2 text-right text-amber-600 dark:text-amber-400">{pending}</td>
+                            <td className="tabular-nums px-3 py-2 text-right">{formatINR(rate)}</td>
+                            <td className="tabular-nums px-3 py-2 text-right font-medium">{formatINR(lineTotal)}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

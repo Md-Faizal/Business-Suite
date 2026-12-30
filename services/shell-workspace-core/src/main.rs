@@ -587,7 +587,6 @@ fn build_router(state: AppState) -> Router {
 
     let static_dir = std::env::var("SHELL_STATIC_DIR").unwrap_or_else(|_| "/app/public".to_string());
     let index_file = format!("{static_dir}/index.html");
-    let ledger_file = format!("{static_dir}/customer-ledger.html");
     let pay_file = format!("{static_dir}/payment-gateway.html");
     let plant_file = format!("{static_dir}/order-fulfillment.html");
     let ship_file = format!("{static_dir}/shipment-track.html");
@@ -595,11 +594,15 @@ fn build_router(state: AppState) -> Router {
 
     Router::new()
         .route("/health", get(health))
-        .route("/customer-ledger", axum::routing::get_service(ServeFile::new(ledger_file.clone())))
-        .route("/ledger", axum::routing::get_service(ServeFile::new(ledger_file.clone())))
-        .route("/ledger/:token", axum::routing::get_service(ServeFile::new(ledger_file.clone())))
-        .route("/l", axum::routing::get_service(ServeFile::new(ledger_file.clone())))
-        .route("/l/:token", axum::routing::get_service(ServeFile::new(ledger_file)))
+        .route("/customer-ledger", get(|| async { axum::response::Redirect::permanent("https://uca.faizal.uk/") }))
+        .route("/ledger", get(|| async { axum::response::Redirect::permanent("https://uca.faizal.uk/") }))
+        .route("/ledger/:token", get(|AxumPath(token): AxumPath<String>| async move {
+            axum::response::Redirect::permanent(&format!("https://uca.faizal.uk/l/{token}"))
+        }))
+        .route("/l", get(|| async { axum::response::Redirect::permanent("https://uca.faizal.uk/") }))
+        .route("/l/:token", get(|AxumPath(token): AxumPath<String>| async move {
+            axum::response::Redirect::permanent(&format!("https://uca.faizal.uk/l/{token}"))
+        }))
         .route("/payment-gateway", axum::routing::get_service(ServeFile::new(pay_file.clone())))
         .route("/pay", axum::routing::get_service(ServeFile::new(pay_file.clone())))
         .route("/pay/:code", axum::routing::get_service(ServeFile::new(pay_file.clone())))
