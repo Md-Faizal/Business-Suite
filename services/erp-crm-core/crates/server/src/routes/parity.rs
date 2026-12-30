@@ -50,6 +50,11 @@ pub fn public_router() -> Router<AppState> {
         .route("/auth/refresh", post(refresh_token))
         .route("/public/ledger/:token", get(public_get_ledger))
         .route("/public/ledger/:token/pdf", get(public_get_ledger_pdf))
+        .route("/public/ledger/:token/items", get(public_get_customer_items))
+        .route(
+            "/public/ledger/:token/invoice/:invoice_id/pdf",
+            get(public_get_invoice_pdf),
+        )
         .route(
             "/public/ledger/invoice-pdf",
             post(crate::routes::documents::preview_invoice_pdf),
@@ -327,6 +332,14 @@ async fn public_get_ledger(State(s): State<AppState>, Path(token): Path<String>)
         "show_mmid": settings_map.get("bank_show_mmid").cloned().unwrap_or_else(|| "true".to_string()),
     });
 
+    let cust_orders: Vec<serde_json::Value> = s
+        .db
+        .list_orders()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|o| o.get("customer_id").and_then(|v| v.as_i64()) == Some(c.id))
+        .collect();
+
     (
         StatusCode::OK,
         Json(ApiEnvelope::ok(json!({
@@ -342,6 +355,7 @@ async fn public_get_ledger(State(s): State<AppState>, Path(token): Path<String>)
                 "ledger_token": c.ledger_token,
             },
             "bank": bank,
+            "bank_details": bank,
             "summary": {
                 "opening_balance": c.opening_balance,
                 "total_billed": total_billed,
@@ -350,6 +364,7 @@ async fn public_get_ledger(State(s): State<AppState>, Path(token): Path<String>)
             },
             "invoices": cust_invoices.clone(),
             "payments": cust_payments,
+            "orders": cust_orders,
             // Legacy compatibility aliases for customer-ledger.html
             "bills": cust_invoices,
         }))),
@@ -475,6 +490,7 @@ async fn public_get_ledger_pdf(
 async fn public_track_ledger_event(Json(payload): Json<serde_json::Value>) -> Response {
     let event_type = payload
         .get("event_type")
+        .or_else(|| payload.get("eventType"))
         .and_then(|v| v.as_str())
         .unwrap_or("view");
     let token = payload.get("token").and_then(|v| v.as_str()).unwrap_or("");
@@ -484,4 +500,144 @@ async fn public_track_ledger_event(Json(payload): Json<serde_json::Value>) -> Re
         Json(ApiEnvelope::ok(json!({ "recorded": true, "event_type": event_type }))),
     )
         .into_response()
+}
+
+async fn public_get_customer_items(
+    State(s): State<AppState>,
+    Path(token): Path<String>,
+) -> Response {
+    let trimmed = token.trim();
+    let contacts = match s.db.list_contacts() {
+        Ok(c) => c,
+        Err(e) => return db_err(e),
+    };
+    let Some(contact) = contacts.into_iter().find(|c| {
+        c.ledger_token
+            .as_deref()
+            .map(|t| t.eq_ignore_ascii_case(trimmed))
+            .unwrap_or(false)
+            || trimmed.parse::<i64>().ok() == Some(c.id)
+    }) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Customer") })),
+        )
+            .into_response();
+    };
+
+    let products = s.db.list_products().unwrap_or_default();
+    let catalog: Vec<serde_json::Value> = products
+        .into_iter()
+        .map(|p| {
+            let id = p.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
+            let name = p.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let category = p
+                .get("category_name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("General")
+                .to_string();
+            let raw_variants = p
+                .get("variants")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let mut variants = Vec::new();
+            let mut default_price = 0.0;
+            let mut default_variant_id: Option<i64> = None;
+            let mut default_batch_id: Option<i64> = None;
+            for rv in raw_variants {
+                let vid = rv.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
+                let val = rv.get("pack_size_value").and_then(|v| v.as_str()).unwrap_or("");
+                let unit_type = rv.get("pack_size_type").and_then(|v| v.as_str()).unwrap_or("");
+                let unit = format!("{val} {unit_type}").trim().to_string();
+                let batches = rv
+                    .get("batches")
+                    .and_then(|v| v.as_array())
+                    .cloned()
+                    .unwrap_or_default();
+                let first_batch = batches.first();
+                let mrp = first_batch
+                    .and_then(|b| b.get("mrp"))
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(0.0);
+                let batch_id = first_batch.and_then(|b| b.get("id")).and_then(|v| v.as_i64());
+                let batch_no = first_batch
+                    .and_then(|b| b.get("batch_no"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let exp_date = first_batch
+                    .and_then(|b| b.get("exp_date"))
+                    .and_then(|v| v.as_str())
+                    .map(String::from);
+                if default_variant_id.is_none() {
+                    default_variant_id = Some(vid);
+                    default_batch_id = batch_id;
+                    default_price = mrp;
+                }
+                variants.push(json!({
+                    "id": vid,
+                    "unit": if unit.is_empty() { "Standard".to_string() } else { unit },
+                    "batch_id": batch_id,
+                    "batch_no": batch_no,
+                    "mrp": mrp,
+                    "price": mrp,
+                    "exp_date": exp_date,
+                }));
+            }
+            json!({
+                "id": id,
+                "name": name,
+                "category": category,
+                "variant_id": default_variant_id,
+                "batch_id": default_batch_id,
+                "price": default_price,
+                "variants": variants,
+            })
+        })
+        .collect();
+
+    let invoices = s.db.list_invoices().unwrap_or_default();
+    let mut items_map = s.db.list_all_invoice_items_map().unwrap_or_default();
+    let mut recent_items = Vec::new();
+    let mut seen_products = std::collections::HashSet::new();
+    for inv in invoices.iter().filter(|i| i.customer_id == contact.id) {
+        if let Some(items) = items_map.remove(&inv.id) {
+            for it in items {
+                let pid = it.get("product_id").and_then(|v| v.as_i64()).unwrap_or(0);
+                if pid > 0 && seen_products.insert(pid) {
+                    recent_items.push(json!({
+                        "product_id": pid,
+                        "product_name": it.get("product_name").and_then(|v| v.as_str()).unwrap_or("Item"),
+                        "qty": it.get("qty").and_then(|v| v.as_f64()).unwrap_or(1.0),
+                        "rate": it.get("rate").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                    }));
+                }
+            }
+        }
+    }
+
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({
+            "customer_name": contact.name,
+            "catalog": catalog,
+            "recent_items": recent_items,
+            "items": recent_items,
+        }))),
+    )
+        .into_response()
+}
+
+async fn public_get_invoice_pdf(
+    State(s): State<AppState>,
+    Path((_token, invoice_id)): Path<(String, i64)>,
+) -> Response {
+    let payload = serde_json::json!({ "invoice_id": invoice_id });
+    let req: crate::routes::documents::InvoicePreviewRequest =
+        match serde_json::from_value(payload) {
+            Ok(r) => r,
+            Err(e) => return bad_req(&e.to_string()),
+        };
+    crate::routes::documents::preview_invoice_pdf(State(s), Json(req)).await
 }

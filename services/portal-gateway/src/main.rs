@@ -291,7 +291,7 @@ async fn get_items(
     Path(token): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let path = format!("/api/billing/public/customer-items/{token}");
+    let path = format!("/api/v1/public/ledger/{token}/items");
     let key = format!("items:{token}");
     cached_get_proxy(&state, &headers, &path, Some(&key)).await
 }
@@ -330,7 +330,7 @@ async fn get_invoice_pdf(
     Path((token, invoice_id)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> Response {
-    let path = format!("/api/billing/public/ledger/{token}/invoice/{invoice_id}.pdf");
+    let path = format!("/api/v1/public/ledger/{token}/invoice/{invoice_id}/pdf");
     cached_get_proxy(&state, &headers, &path, None).await
 }
 
@@ -371,7 +371,7 @@ async fn post_track(
     mutation_post_proxy(
         &state,
         &headers,
-        "/api/billing/public/track-event",
+        "/api/v1/public/ledger/events",
         body,
         None,
     )
