@@ -1210,22 +1210,27 @@ class LedgerView {
 
                   const shareOptions = document.createElement('div');
                   shareOptions.id = 'shareLedgerBillingPopup';
-                  shareOptions.style.cssText = 'position: fixed; background: #ffffff; border: 1px solid #111827; border-radius: 6px; padding: 10px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2); z-index: 2147483646 !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; width: 190px;';
+                  shareOptions.style.cssText = 'position: fixed; background: #ffffff; border: 1px solid #111827; border-radius: 6px; padding: 10px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2); z-index: 2147483646 !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; width: 225px;';
                   shareOptions.innerHTML = `
                     <div style="margin-bottom: 8px; font-size: 11px; font-weight: 700; color: #374151; letter-spacing: 0.5px; text-transform: uppercase;">Share Ledger Link</div>
                     <button id="copyLinkBtn" style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-bottom: 6px; padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; background: #f9fafb; color: #111827; border: 1px solid #d1d5db; border-radius: 4px; transition: background 0.15s;">📋 Copy Link</button>
                     <button id="waLinkBtn" style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-bottom: 6px; padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; background: #25D366; color: white; border: none; border-radius: 4px; transition: opacity 0.15s;">💬 WhatsApp</button>
-                    <button id="viewTrackingShortcutBtn" style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; background: #111827; color: white; border: none; border-radius: 4px; transition: opacity 0.15s;">📡 View Activity</button>
+                    <button id="viewTrackingShortcutBtn" style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-bottom: 8px; padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; background: #111827; color: white; border: none; border-radius: 4px; transition: opacity 0.15s;">📡 View Activity</button>
+                    <div style="border-top: 1px dashed #d1d5db; padding-top: 8px; margin-top: 2px;">
+                      <div style="margin-bottom: 5px; font-size: 10px; font-weight: 700; color: #6b7280; letter-spacing: 0.4px; text-transform: uppercase;">Debug: Compare Portals</div>
+                      <button id="copyOldLedgerDebugBtn" style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-bottom: 5px; padding: 6px 8px; font-size: 11px; font-weight: 600; cursor: pointer; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 4px;">🕰️ Copy Old Ledger Link</button>
+                      <button id="copyNewPortalDebugBtn" style="display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 6px 8px; font-size: 11px; font-weight: 600; cursor: pointer; background: #dbeafe; color: #1e40af; border: 1px solid #3b82f6; border-radius: 4px;">🚀 Copy New Portal Link</button>
+                    </div>
                   `;
                   
                   const rect = shareBtn.getBoundingClientRect();
                   let topPos = rect.bottom + 6;
                   let leftPos = rect.left;
-                  if (topPos + 160 > window.innerHeight) {
-                    topPos = Math.max(10, rect.top - 165);
+                  if (topPos + 245 > window.innerHeight) {
+                    topPos = Math.max(10, rect.top - 250);
                   }
-                  if (leftPos + 200 > window.innerWidth) {
-                    leftPos = Math.max(10, window.innerWidth - 210);
+                  if (leftPos + 235 > window.innerWidth) {
+                    leftPos = Math.max(10, window.innerWidth - 245);
                   }
                   shareOptions.style.top = topPos + 'px';
                   shareOptions.style.left = leftPos + 'px';
@@ -1234,30 +1239,59 @@ class LedgerView {
                   
                   const copyUrl = ledgerUrl + (ledgerUrl.includes("?") ? "&" : "?") + "src=manual_share";
                   const waUrl = ledgerUrl + (ledgerUrl.includes("?") ? "&" : "?") + "src=whatsapp";
+                  const portalBase = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+                    ? 'http://localhost:5174'
+                    : 'https://uca.faizal.uk';
+                  const oldLedgerUrl = token
+                    ? `${window.location.origin}/ledger/${token}?src=debug_old`
+                    : `${window.location.origin}/customer-ledger.html?id=${customerId}&src=debug_old`;
+                  const newPortalUrl = token
+                    ? `${portalBase}/l/${token}?src=debug_new`
+                    : `${portalBase}/?token=${encodeURIComponent(customerId)}&src=debug_new`;
+
+                  const copyText = async (text, msg) => {
+                    try {
+                      if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(text);
+                      } else {
+                        const ta = document.createElement('textarea');
+                        ta.value = text;
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.focus();
+                        ta.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(ta);
+                      }
+                      this.showNotification(msg, 'success');
+                    } catch (_) {
+                      this.showNotification('Failed to copy link', 'error');
+                    }
+                    if (document.body.contains(shareOptions)) document.body.removeChild(shareOptions);
+                  };
                   
                   const copyBtn = document.getElementById('copyLinkBtn');
                   if (copyBtn) {
                     copyBtn.onclick = async (ev) => {
                       ev.stopPropagation();
-                      try {
-                        if (navigator.clipboard && navigator.clipboard.writeText) {
-                          await navigator.clipboard.writeText(copyUrl);
-                        } else {
-                          const ta = document.createElement('textarea');
-                          ta.value = copyUrl;
-                          ta.style.position = 'fixed';
-                          ta.style.opacity = '0';
-                          document.body.appendChild(ta);
-                          ta.focus();
-                          ta.select();
-                          document.execCommand('copy');
-                          document.body.removeChild(ta);
-                        }
-                        this.showNotification('Ledger link copied to clipboard!', 'success');
-                      } catch (_) {
-                        this.showNotification('Failed to copy link', 'error');
-                      }
-                      if (document.body.contains(shareOptions)) document.body.removeChild(shareOptions);
+                      await copyText(copyUrl, 'Ledger link copied to clipboard!');
+                    };
+                  }
+
+                  const oldDebugBtn = document.getElementById('copyOldLedgerDebugBtn');
+                  if (oldDebugBtn) {
+                    oldDebugBtn.onclick = async (ev) => {
+                      ev.stopPropagation();
+                      await copyText(oldLedgerUrl, 'Old ledger link copied!');
+                    };
+                  }
+
+                  const newDebugBtn = document.getElementById('copyNewPortalDebugBtn');
+                  if (newDebugBtn) {
+                    newDebugBtn.onclick = async (ev) => {
+                      ev.stopPropagation();
+                      await copyText(newPortalUrl, 'New Customer Portal link copied!');
                     };
                   }
                   
@@ -2481,7 +2515,7 @@ class LedgerView {
 
       log.debug(`Updating Bill ${billId} date to ${isoDate}`);
       
-      const response = await fetch(`/api/billing/${billId}`, {
+      const response = await fetch(`/api/v1/invoices/${billId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ invoice_date: isoDate })
@@ -2534,7 +2568,7 @@ class LedgerView {
 
       log.debug(`Updating Payment ${paymentId} date to ${isoDate}`);
       
-      const response = await fetch(`/api/billing/payments/${paymentId}`, {
+      const response = await fetch(`/api/v1/payments/${paymentId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ created_at: isoDate })

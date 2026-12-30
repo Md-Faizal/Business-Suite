@@ -1,15 +1,22 @@
 //! `/api/v1/contacts` REST handlers wired to `erp_crm` validation and `Database`.
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use erp_crm::{validate_contact, validate_contact_update, ContactInput, ContactUpdate};
 use erp_shared_kernel::{ApiEnvelope, DomainError, DomainEvent};
+use serde::Deserialize;
 use serde_json::json;
 
 use crate::AppState;
+
+#[derive(Deserialize, Default)]
+struct ContactQuery {
+    search: Option<String>,
+    q: Option<String>,
+}
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -36,9 +43,33 @@ async fn update_all_activity(State(state): State<AppState>) -> Response {
     }
 }
 
-async fn list_contacts(State(state): State<AppState>) -> Response {
+async fn list_contacts(
+    State(state): State<AppState>,
+    Query(query): Query<ContactQuery>,
+) -> Response {
     match state.db.list_contacts() {
-        Ok(contacts) => (StatusCode::OK, Json(ApiEnvelope::ok(contacts))).into_response(),
+        Ok(mut contacts) => {
+            let term = query
+                .search
+                .as_deref()
+                .or(query.q.as_deref())
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty());
+            if let Some(needle) = term {
+                contacts.retain(|c| {
+                    c.name.to_ascii_lowercase().contains(&needle)
+                        || c.email
+                            .as_deref()
+                            .map(|e| e.to_ascii_lowercase().contains(&needle))
+                            .unwrap_or(false)
+                        || c.phone
+                            .as_deref()
+                            .map(|p| p.to_ascii_lowercase().contains(&needle))
+                            .unwrap_or(false)
+                });
+            }
+            (StatusCode::OK, Json(ApiEnvelope::ok(contacts))).into_response()
+        }
         Err(err) => domain_error_response(err),
     }
 }

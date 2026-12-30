@@ -31,9 +31,9 @@ function sendTelemetryBeacon(eventType, metadata = null) {
     const csrfToken = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/)?.[1] || '';
     if (navigator.sendBeacon) {
       const blob = new Blob([payload], { type: 'application/json' });
-      navigator.sendBeacon('/api/billing/public/track-event', blob);
+      navigator.sendBeacon('/api/v1/public/ledger/events', blob);
     } else {
-      fetch('/api/billing/public/track-event', {
+      fetch('/api/v1/public/ledger/events', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -218,7 +218,7 @@ async function fetchLedgerData(customerId) {
       }
     }
 
-    const response = await fetch(`/api/billing/public/ledger/${encodeURIComponent(customerId)}`);
+    const response = await fetch(`/api/v1/public/ledger/${encodeURIComponent(customerId)}`);
     if (!response.ok) {
       let errText = `Ledger unavailable (status: ${response.status})`;
       try {
@@ -231,7 +231,7 @@ async function fetchLedgerData(customerId) {
     }
 
     const result = await response.json();
-    if (!result || !result.success || !result.data) {
+    if (!result || (!result.ok && !result.success) || !result.data) {
       throw new Error(result?.error || 'Failed to fetch ledger data');
     }
 
@@ -1036,7 +1036,7 @@ function initAdditionalHandlers() {
         else if (timeFilter === 'customYear') params.set('customYear', document.getElementById('customYearPicker')?.value || '');
         const searchVal = document.getElementById('searchInput')?.value?.trim();
         if (searchVal) params.set('search', searchVal);
-        const response = await fetch(`/api/billing/public/ledger/${encodeURIComponent(token)}/export-pdf?${params.toString()}`);
+        const response = await fetch(`/api/v1/public/ledger/${encodeURIComponent(token)}/pdf?${params.toString()}`);
         if (!response.ok) {
           let errMsg = `Failed to export PDF (HTTP ${response.status})`;
           try { const errData = await response.json(); if (errData?.error) errMsg = errData.error; } catch (_) {}

@@ -46,7 +46,11 @@ pub struct SupplierPaymentInput {
 }
 
 pub fn public_router() -> Router<AppState> {
-    Router::new().route("/auth/refresh", post(refresh_token))
+    Router::new()
+        .route("/auth/refresh", post(refresh_token))
+        .route("/public/ledger/:token", get(public_get_ledger))
+        .route("/public/ledger/:token/pdf", get(public_get_ledger_pdf))
+        .route("/public/ledger/events", post(public_track_ledger_event))
 }
 
 pub fn protected_router() -> Router<AppState> {
@@ -205,4 +209,251 @@ async fn create_supplier_payment(
         Ok(rec) => (StatusCode::CREATED, Json(ApiEnvelope::ok(rec))).into_response(),
         Err(e) => db_err(e),
     }
+}
+
+async fn public_get_ledger(State(s): State<AppState>, Path(token): Path<String>) -> Response {
+    let trimmed = token.trim();
+    if trimmed.is_empty() {
+        return bad_req("Ledger token is required");
+    }
+    let contacts = match s.db.list_contacts() {
+        Ok(c) => c,
+        Err(e) => return db_err(e),
+    };
+    let contact = contacts.into_iter().find(|c| {
+        c.ledger_token
+            .as_deref()
+            .map(|t| t.eq_ignore_ascii_case(trimmed))
+            .unwrap_or(false)
+            || trimmed.parse::<i64>().ok() == Some(c.id)
+    });
+    let Some(c) = contact else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Customer ledger") })),
+        )
+            .into_response();
+    };
+
+    let invoices = s.db.list_invoices().unwrap_or_default();
+    let payments = s.db.list_payments().unwrap_or_default();
+    let mut items_map = s.db.list_all_invoice_items_map().unwrap_or_default();
+
+    let cust_invoices: Vec<serde_json::Value> = invoices
+        .iter()
+        .filter(|inv| inv.customer_id == c.id)
+        .map(|inv| {
+            let items = items_map.remove(&inv.id).unwrap_or_default();
+            json!({
+                "id": inv.id,
+                "invoice_no": inv.invoice_no,
+                "invoice_date": inv.invoice_date,
+                "bill_date": inv.invoice_date,
+                "due_date": inv.due_date,
+                "total_amount": inv.total_amount,
+                "total_discount": inv.total_discount,
+                "total_gst": inv.total_gst,
+                "round_off": inv.round_off,
+                "grand_total": inv.grand_total,
+                "total": inv.grand_total,
+                "notes": inv.notes,
+                "created_at": inv.created_at,
+                "items": items,
+            })
+        })
+        .collect();
+
+    let cust_payments: Vec<serde_json::Value> = payments
+        .iter()
+        .filter(|p| p.customer_id == c.id)
+        .map(|p| {
+            json!({
+                "id": p.id,
+                "type": p.payment_type,
+                "amount": p.amount,
+                "credit_amount": p.credit_amount,
+                "reason": p.reason,
+                "payment_medium": p.payment_medium,
+                "reference_number": p.reference_number,
+                "payment_date": p.payment_date,
+                "invoice_id": p.invoice_id,
+                "notes": p.notes,
+                "created_at": p.created_at,
+            })
+        })
+        .collect();
+
+    let total_billed: f64 = invoices
+        .iter()
+        .filter(|inv| inv.customer_id == c.id)
+        .map(|inv| inv.grand_total)
+        .sum();
+    let total_paid: f64 = payments
+        .iter()
+        .filter(|p| p.customer_id == c.id)
+        .map(|p| {
+            if p.payment_type.eq_ignore_ascii_case("CREDIT_NOTE") {
+                if p.credit_amount > 0.0 { p.credit_amount } else { p.amount }
+            } else {
+                p.amount
+            }
+        })
+        .sum();
+    let balance_due = c.opening_balance + total_billed - total_paid;
+
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({
+            "customer": {
+                "id": c.id,
+                "name": c.name,
+                "phone": c.phone,
+                "email": c.email,
+                "address": c.address,
+                "gstin": c.gstin,
+                "opening_balance": c.opening_balance,
+                "ledger_token": c.ledger_token,
+            },
+            "summary": {
+                "opening_balance": c.opening_balance,
+                "total_billed": total_billed,
+                "total_paid": total_paid,
+                "balance_due": balance_due,
+            },
+            "invoices": cust_invoices.clone(),
+            "payments": cust_payments,
+            // Legacy compatibility aliases for customer-ledger.html
+            "bills": cust_invoices,
+        }))),
+    )
+        .into_response()
+}
+
+async fn public_get_ledger_pdf(
+    State(s): State<AppState>,
+    Path(token): Path<String>,
+) -> Response {
+    use erp_documents::core_documents::pdf::{
+        render_ledger_pdf, LedgerBillInput, LedgerCustomerInput, LedgerPaymentInput,
+        LedgerPdfRequest,
+    };
+    use std::collections::HashMap;
+
+    let trimmed = token.trim();
+    let contacts = match s.db.list_contacts() {
+        Ok(c) => c,
+        Err(e) => return db_err(e),
+    };
+    let Some(contact) = contacts.into_iter().find(|c| {
+        c.ledger_token
+            .as_deref()
+            .map(|t| t.eq_ignore_ascii_case(trimmed))
+            .unwrap_or(false)
+            || trimmed.parse::<i64>().ok() == Some(c.id)
+    }) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": DomainError::not_found("Customer ledger") })),
+        )
+            .into_response();
+    };
+
+    let invoices = s.db.list_invoices().unwrap_or_default();
+    let payments = s.db.list_payments().unwrap_or_default();
+
+    let bills = invoices
+        .iter()
+        .filter(|inv| inv.customer_id == contact.id)
+        .map(|inv| LedgerBillInput {
+            id: inv.id.to_string(),
+            invoice_no: inv.invoice_no.clone(),
+            date: inv.invoice_date.clone().unwrap_or_else(|| inv.created_at.clone()),
+            due_date: inv.due_date.clone(),
+            amount: inv.grand_total,
+        })
+        .collect();
+
+    let ledger_payments = payments
+        .iter()
+        .filter(|p| p.customer_id == contact.id)
+        .map(|p| LedgerPaymentInput {
+            id: p.id.to_string(),
+            reference_no: p.reference_number.clone().unwrap_or_default(),
+            date: p.payment_date.clone().unwrap_or_else(|| p.created_at.clone()),
+            amount: if p.payment_type.eq_ignore_ascii_case("CREDIT_NOTE") {
+                if p.credit_amount > 0.0 { p.credit_amount } else { p.amount }
+            } else {
+                p.amount
+            },
+            is_credit_note: p.payment_type.eq_ignore_ascii_case("CREDIT_NOTE"),
+            payment_medium: p.payment_medium.clone(),
+        })
+        .collect();
+
+    let request = LedgerPdfRequest {
+        scope: "single".to_string(),
+        mode: "consolidated".to_string(),
+        period_label: String::new(),
+        period_from: None,
+        period_to: None,
+        generated_at: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs().to_string())
+            .unwrap_or_default(),
+        base_url: "https://uca.faizal.uk".to_string(),
+        time_filter: "all".to_string(),
+        custom_month: String::new(),
+        custom_year: String::new(),
+        search: String::new(),
+        current_date_days: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| (d.as_secs() / 86_400) as i64)
+            .unwrap_or(0),
+        app_settings: HashMap::new(),
+        customers: vec![LedgerCustomerInput {
+            id: contact.id.to_string(),
+            name: contact.name,
+            phone: contact.phone.unwrap_or_default(),
+            email: contact.email.unwrap_or_default(),
+            address: contact.address.unwrap_or_default(),
+            gstin: contact.gstin.unwrap_or_default(),
+            ledger_token: contact.ledger_token.unwrap_or_default(),
+            opening_balance: contact.opening_balance,
+            credit_limit: None,
+            bills,
+            payments: ledger_payments,
+        }],
+    };
+
+    match render_ledger_pdf(&request) {
+        Ok(pdf) => (
+            StatusCode::OK,
+            [
+                (axum::http::header::CONTENT_TYPE, "application/pdf"),
+                (axum::http::header::CACHE_CONTROL, "no-store"),
+                (axum::http::header::CONTENT_DISPOSITION, "inline"),
+            ],
+            pdf,
+        )
+            .into_response(),
+        Err(error) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": { "code": "PDF_RENDER_FAILED", "message": error } })),
+        )
+            .into_response(),
+    }
+}
+
+async fn public_track_ledger_event(Json(payload): Json<serde_json::Value>) -> Response {
+    let event_type = payload
+        .get("event_type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("view");
+    let token = payload.get("token").and_then(|v| v.as_str()).unwrap_or("");
+    tracing::info!(event_type, token_len = token.len(), "Public ledger event recorded");
+    (
+        StatusCode::OK,
+        Json(ApiEnvelope::ok(json!({ "recorded": true, "event_type": event_type }))),
+    )
+        .into_response()
 }
