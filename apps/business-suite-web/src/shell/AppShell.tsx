@@ -402,7 +402,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Tablet Subpage Pill Strip (768px–1023px, when tree sidebar is collapsed) */}
         <nav
           aria-label={`${activeApp.label} subpages`}
-          className="hidden md:flex lg:hidden shrink-0 items-center gap-1.5 overflow-x-auto px-1 pb-0.5"
+          className="no-scrollbar hidden md:flex lg:hidden shrink-0 items-center gap-1.5 overflow-x-auto px-1 pb-0.5"
         >
           {activeApp.subpages.map((sub) => {
             const active = currentPath === sub.path;
