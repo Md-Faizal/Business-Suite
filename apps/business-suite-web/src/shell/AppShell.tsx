@@ -35,6 +35,7 @@ interface AppShellProps {
 }
 
 const RAIL_ORDER_KEY = 'bs_rail_order_v1';
+const SUBSIDEBAR_OPEN_KEY = 'bs_subsidebar_open_v1';
 const DEFAULT_RAIL_IDS = APPS.slice(0, 6).map((a) => a.id);
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -46,12 +47,21 @@ export const AppShell: React.FC<AppShellProps> = ({
   onResetLayout,
   children,
 }) => {
-  const { mode, resolved, setMode, toggle, background } = useTheme();
+  const { mode, resolved, setMode, background } = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rightDrawer, setRightDrawer] = useState<RightDrawerTab>(null);
+  const [subSidebarOpen, setSubSidebarOpen] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem(SUBSIDEBAR_OPEN_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [dragRailId, setDragRailId] = useState<string | null>(null);
   const [railOrder, setRailOrder] = useState<string[]>(() => {
     try {
@@ -94,6 +104,18 @@ export const AppShell: React.FC<AppShellProps> = ({
   const activeApp =
     APPS.find((a) => currentPath.startsWith(`/${a.id}`)) || APPS[0];
 
+  const toggleSubSidebar = (next?: boolean) => {
+    setSubSidebarOpen((prev) => {
+      const value = typeof next === 'boolean' ? next : !prev;
+      try {
+        window.localStorage.setItem(SUBSIDEBAR_OPEN_KEY, String(value));
+      } catch {
+        // ignore
+      }
+      return value;
+    });
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -104,6 +126,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         setRightDrawer((prev) => (prev === 'ai' ? null : 'ai'));
       } else if (e.key === 'Escape') {
         setQuickCreateOpen(false);
+        setThemeMenuOpen(false);
         setProfileOpen(false);
         setRightDrawer(null);
         setMobileMenuOpen(false);
@@ -179,9 +202,21 @@ export const AppShell: React.FC<AppShellProps> = ({
                     setDragRailId(null);
                   }}
                   onDragEnd={() => setDragRailId(null)}
-                  title={editMode ? `Drag to reorder ${app.label}` : app.label}
+                  title={
+                    editMode
+                      ? `Drag to reorder ${app.label}`
+                      : isActive
+                        ? `${app.label} (click to ${subSidebarOpen ? 'collapse' : 'expand'} sidebar)`
+                        : app.label
+                  }
                   onClick={() => {
-                    if (!editMode) onNavigate(app.path);
+                    if (editMode) return;
+                    if (isActive) {
+                      toggleSubSidebar();
+                    } else {
+                      onNavigate(app.path);
+                      toggleSubSidebar(true);
+                    }
                   }}
                   className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
                     editMode ? 'bs-jiggle ring-1 ring-white/30' : ''
@@ -204,8 +239,19 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="relative flex flex-col items-center gap-2">
           <button
             type="button"
-            title="Settings"
-            onClick={() => onNavigate('/settings/billing')}
+            title={
+              activeApp.id === 'settings'
+                ? `Settings (click to ${subSidebarOpen ? 'collapse' : 'expand'} sidebar)`
+                : 'Settings'
+            }
+            onClick={() => {
+              if (activeApp.id === 'settings') {
+                toggleSubSidebar();
+              } else {
+                onNavigate('/settings/billing');
+                toggleSubSidebar(true);
+              }
+            }}
             className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
               activeApp.id === 'settings'
                 ? 'bg-[var(--bs-spice)] text-white'
@@ -331,7 +377,17 @@ export const AppShell: React.FC<AppShellProps> = ({
       </aside>
 
       {/* Secondary Collapsible Tree Sidebar (Desktop) */}
-      <aside className="relative z-10 hidden lg:flex w-[205px] shrink-0 flex-col pt-3 pr-1">
+      <aside
+        aria-hidden={!subSidebarOpen}
+        className={`relative z-10 hidden lg:block shrink-0 overflow-hidden transition-[width,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          subSidebarOpen ? 'w-[205px] opacity-100 mr-0' : 'w-0 opacity-0 -mr-3 pointer-events-none'
+        }`}
+      >
+        <div
+          className={`flex h-full w-[205px] flex-col pt-3 pr-1 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            subSidebarOpen ? 'translate-x-0' : '-translate-x-3'
+          }`}
+        >
         <div className="px-2">
           <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--bs-shell-muted,var(--bs-muted))]">
             Business Suite
@@ -375,6 +431,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
           <div className="mt-1 text-[var(--bs-muted)]">Powered by @business-suite/sdk</div>
         </div>
+        </div>
       </aside>
 
       {/* Main Column: Top Bar + Squircle Workspace */}
@@ -407,15 +464,83 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Theme quick toggle */}
-            <button
-              type="button"
-              onClick={toggle}
-              title={`Switch to ${resolved === 'dark' ? 'Light' : 'Dark'} mode`}
-              className="bs-card flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full text-[var(--bs-muted)] transition hover:text-[var(--bs-spice)] cursor-pointer"
-            >
-              {resolved === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+            {/* Theme switcher (Light / Dark / System) */}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setThemeMenuOpen((v) => !v);
+                  setQuickCreateOpen(false);
+                }}
+                title={
+                  mode === 'system'
+                    ? `Theme: System (${resolved === 'dark' ? 'Dark' : 'Light'})`
+                    : `Theme: ${mode === 'dark' ? 'Dark' : 'Light'}`
+                }
+                aria-expanded={themeMenuOpen}
+                aria-haspopup="menu"
+                className={`bs-card flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full transition cursor-pointer ${
+                  themeMenuOpen
+                    ? 'text-[var(--bs-spice)] ring-1 ring-[var(--bs-spice)]'
+                    : 'text-[var(--bs-muted)] hover:text-[var(--bs-spice)]'
+                }`}
+              >
+                {mode === 'system' ? (
+                  <Monitor className="h-4 w-4" />
+                ) : mode === 'dark' ? (
+                  <Moon className="h-4 w-4" />
+                ) : (
+                  <Sun className="h-4 w-4" />
+                )}
+              </button>
+
+              {themeMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setThemeMenuOpen(false)}
+                  />
+                  <div
+                    role="menu"
+                    className="bs-card squircle-sm absolute right-0 top-12 z-50 w-40 p-1.5 bs-animate-in shadow-2xl"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {(
+                      [
+                        ['light', 'Light', Sun],
+                        ['dark', 'Dark', Moon],
+                        ['system', 'System', Monitor],
+                      ] as const
+                    ).map(([val, label, Icon]) => {
+                      const active = mode === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => {
+                            setMode(val);
+                            setThemeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition cursor-pointer ${
+                            active
+                              ? 'bg-[var(--bs-spice-soft)] text-[var(--bs-spice)]'
+                              : 'text-[var(--bs-ink)] hover:bg-[var(--bs-surface)]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <Icon className="h-3.5 w-3.5" />
+                            {label}
+                          </span>
+                          {active && <Check className="h-3.5 w-3.5" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
 
             {/* Notifications */}
             <button
