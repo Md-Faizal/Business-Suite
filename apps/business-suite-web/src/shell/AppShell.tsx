@@ -122,7 +122,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   onClick={() => onNavigate(app.path)}
                   className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
                     isActive
-                      ? 'bg-[var(--bs-spice)] text-white shadow-md'
+                      ? 'bg-[var(--bs-spice)] text-[var(--bs-on-accent,#ffffff)] shadow-md'
                       : 'text-white/65 hover:bg-[var(--bs-rail-hover)] hover:text-white'
                   }`}
                 >
@@ -245,16 +245,16 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Secondary Collapsible Tree Sidebar (Desktop) */}
       <aside className="relative z-10 hidden lg:flex w-[205px] shrink-0 flex-col pt-3 pr-1">
         <div className="px-2">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--bs-muted)]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--bs-shell-muted,var(--bs-muted))]">
             Business Suite
           </div>
-          <div className="mt-0.5 text-lg font-extrabold tracking-tight text-[var(--bs-ink)]">
+          <div className="mt-0.5 text-lg font-extrabold tracking-tight text-[var(--bs-shell-ink,var(--bs-ink))]">
             {activeApp.label}
           </div>
         </div>
 
         <nav className="mt-4 flex-1 overflow-y-auto px-1">
-          <div className="relative space-y-0.5 border-l border-[var(--bs-border)] ml-3 pl-3">
+          <div className="relative space-y-0.5 border-l border-[var(--bs-shell-border,var(--bs-border))] ml-3 pl-3">
             {activeApp.subpages.map((sub) => {
               const active = currentPath === sub.path;
               return (
@@ -265,7 +265,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   className={`group relative flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition cursor-pointer ${
                     active
                       ? 'bg-[var(--bs-card)] text-[var(--bs-spice)] shadow-sm ring-1 ring-[var(--bs-border)]'
-                      : 'text-[var(--bs-muted)] hover:bg-[var(--bs-surface)] hover:text-[var(--bs-ink)]'
+                      : 'text-[var(--bs-shell-muted,var(--bs-muted))] hover:bg-[var(--bs-shell-hover,var(--bs-surface))] hover:text-[var(--bs-shell-ink,var(--bs-ink))]'
                   }`}
                 >
                   <span className="truncate">{sub.label}</span>
@@ -365,7 +365,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 title="Quick Create"
                 onClick={() => setQuickCreateOpen((v) => !v)}
                 style={{ background: 'var(--bs-hero-grad)' }}
-                className="flex h-10 w-10 items-center justify-center rounded-full text-white shadow-md transition hover:scale-105 cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--bs-on-hero,#ffffff)] shadow-md transition hover:scale-105 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
               </button>

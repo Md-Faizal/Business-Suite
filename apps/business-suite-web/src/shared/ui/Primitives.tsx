@@ -9,7 +9,7 @@ export const SquircleCard: React.FC<{
     variant === 'obsidian'
       ? 'text-[#f7f3ee] border border-white/10'
       : variant === 'spice'
-      ? 'text-white'
+      ? 'text-[var(--bs-on-hero,#ffffff)]'
       : variant === 'surface'
       ? 'bs-surface'
       : 'bs-card';
@@ -36,7 +36,7 @@ export const PillBadge: React.FC<{
   children: React.ReactNode;
 }> = ({ tone = 'surface', className = '', children }) => {
   const styles: Record<string, string> = {
-    spice: 'bg-[var(--bs-spice)] text-white',
+    spice: 'bg-[var(--bs-spice)] text-[var(--bs-on-accent,#ffffff)]',
     sand: 'bg-[var(--bs-sand-soft)] text-[var(--bs-ink)] border border-[var(--bs-sand)]/40',
     ink: 'bg-[var(--bs-ink)] text-[var(--bs-card)]',
     surface: 'bg-[var(--bs-surface)] text-[var(--bs-ink)]',

@@ -91,25 +91,34 @@ export const PREMADE_THEMES: ThemePalette[] = [
   },
 ];
 
-export const PREMADE_BACKGROUNDS = [
+export const PREMADE_BACKGROUNDS: Array<{
+  id: string;
+  label: string;
+  tone: 'light' | 'dark';
+  value: string;
+}> = [
   {
     id: 'dune-dusk',
     label: 'Dune Dusk',
+    tone: 'dark',
     value: 'radial-gradient(circle at 18% 20%, rgba(224,90,30,0.28), transparent 46%), radial-gradient(circle at 82% 80%, rgba(245,158,11,0.22), transparent 46%), linear-gradient(135deg, #1b120d 0%, #3a1f12 50%, #120d0a 100%)',
   },
   {
     id: 'desert-mist',
     label: 'Desert Mist',
+    tone: 'light',
     value: 'radial-gradient(circle at 12% 15%, rgba(224,90,30,0.16), transparent 42%), radial-gradient(circle at 88% 85%, rgba(200,165,125,0.28), transparent 48%), linear-gradient(135deg, #faf7f2 0%, #efe6da 100%)',
   },
   {
     id: 'violet-nebula',
     label: 'Violet Nebula',
+    tone: 'dark',
     value: 'radial-gradient(circle at 20% 25%, rgba(91,63,224,0.34), transparent 48%), radial-gradient(circle at 82% 72%, rgba(214,243,106,0.22), transparent 45%), linear-gradient(135deg, #0e0b1f 0%, #1e1642 60%, #090714 100%)',
   },
   {
     id: 'ocean-glass',
     label: 'Ocean Glass',
+    tone: 'dark',
     value: 'radial-gradient(circle at 15% 20%, rgba(37,99,235,0.30), transparent 45%), radial-gradient(circle at 85% 80%, rgba(6,182,212,0.22), transparent 45%), linear-gradient(135deg, #071120 0%, #10243d 55%, #060b14 100%)',
   },
 ];
@@ -177,6 +186,31 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+/**
+ * Compute WCAG relative luminance (0 = pure black, 1 = pure white).
+ */
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Automatically pick high-contrast text color (dark ink or crisp white)
+ * for any background hex color.
+ */
+export function pickContrastInk(hex: string): '#141210' | '#ffffff' {
+  return relativeLuminance(hex) > 0.45 ? '#141210' : '#ffffff';
+}
+
+function shiftBrightness(hex: string, delta: number): string {
+  const [r, g, b] = hexToRgb(hex);
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+  return `rgb(${clamp(r + delta)}, ${clamp(g + delta)}, ${clamp(b + delta)})`;
+}
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mode, setModeState] = useState<ThemeMode>(() => {
     const saved = typeof window !== 'undefined' ? window.localStorage.getItem(MODE_KEY) : null;
@@ -225,18 +259,68 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = resolved;
+
+    const canvasHex = resolved === 'dark' ? activeTheme.darkBg : activeTheme.lightBg;
+    const isCanvasDark = relativeLuminance(canvasHex) < 0.42;
+
+    // Auto-detect text contrast over primary accent & hero gradient
+    const onAccent = pickContrastInk(activeTheme.accent);
+    const onHero = pickContrastInk(activeTheme.accent);
+
+    // Auto-detect text contrast for sidebar/chrome sitting directly on the backdrop
+    let backdropIsDark = isCanvasDark;
+    if (background.type === 'gradient') {
+      const matched = PREMADE_BACKGROUNDS.find((b) => b.value === background.value);
+      if (matched) backdropIsDark = matched.tone === 'dark';
+    } else if (background.type === 'image') {
+      backdropIsDark = background.dim >= 25 || isCanvasDark;
+    }
+
     root.style.setProperty('--bs-spice', activeTheme.accent);
     root.style.setProperty('--bs-spice-2', activeTheme.accent2);
     root.style.setProperty('--bs-sand', activeTheme.sand);
+    root.style.setProperty('--bs-on-accent', onAccent);
+    root.style.setProperty('--bs-on-hero', onHero);
     root.style.setProperty('--bs-hero-grad', activeTheme.heroGrad);
-    root.style.setProperty('--bs-spice-soft', hexToRgba(activeTheme.accent, resolved === 'dark' ? 0.18 : 0.12));
-    root.style.setProperty('--bs-sand-soft', hexToRgba(activeTheme.sand, resolved === 'dark' ? 0.16 : 0.22));
-    root.style.setProperty('--bs-bg', resolved === 'dark' ? activeTheme.darkBg : activeTheme.lightBg);
+    root.style.setProperty('--bs-spice-soft', hexToRgba(activeTheme.accent, isCanvasDark ? 0.18 : 0.12));
+    root.style.setProperty('--bs-sand-soft', hexToRgba(activeTheme.sand, isCanvasDark ? 0.16 : 0.22));
+    root.style.setProperty('--bs-bg', canvasHex);
+
+    // Adapt card, surface, border & text directly to the active canvas luminance
+    if (isCanvasDark) {
+      root.style.setProperty('--bs-card', shiftBrightness(canvasHex, 14));
+      root.style.setProperty('--bs-surface', shiftBrightness(canvasHex, 24));
+      root.style.setProperty('--bs-border', shiftBrightness(canvasHex, 40));
+      root.style.setProperty('--bs-ink', '#f7f3ee');
+      root.style.setProperty('--bs-muted', '#b5a89b');
+      root.style.setProperty('--bs-subtle', '#82766a');
+    } else {
+      root.style.setProperty('--bs-card', '#ffffff');
+      root.style.setProperty('--bs-surface', shiftBrightness(canvasHex, -12));
+      root.style.setProperty('--bs-border', shiftBrightness(canvasHex, -26));
+      root.style.setProperty('--bs-ink', '#171310');
+      root.style.setProperty('--bs-muted', '#5f554b');
+      root.style.setProperty('--bs-subtle', '#8a7e72');
+    }
+
+    // Shell text sitting directly over custom gradient/photo backdrop
+    if (backdropIsDark) {
+      root.style.setProperty('--bs-shell-ink', '#f7f3ee');
+      root.style.setProperty('--bs-shell-muted', 'rgba(247, 243, 238, 0.72)');
+      root.style.setProperty('--bs-shell-hover', 'rgba(255, 255, 255, 0.12)');
+      root.style.setProperty('--bs-shell-border', 'rgba(255, 255, 255, 0.18)');
+    } else {
+      root.style.setProperty('--bs-shell-ink', '#171310');
+      root.style.setProperty('--bs-shell-muted', 'rgba(23, 19, 16, 0.68)');
+      root.style.setProperty('--bs-shell-hover', 'rgba(23, 19, 16, 0.07)');
+      root.style.setProperty('--bs-shell-border', 'rgba(23, 19, 16, 0.16)');
+    }
+
     // Harmonize floating rail & obsidian cards subtly with the active theme
     root.style.setProperty('--bs-rail', mixWithBlack(activeTheme.darkBg, 1.35));
     root.style.setProperty(
       '--bs-rail-grad',
-      `linear-gradient(180deg, ${hexToRgba(activeTheme.accent, 0.16)} 0%, ${mixWithBlack(activeTheme.darkBg, 1.25)} 34%, ${activeTheme.darkBg} 100%)`
+      `linear-gradient(180deg, ${hexToRgba(activeTheme.accent, 0.18)} 0%, ${mixWithBlack(activeTheme.darkBg, 1.25)} 34%, ${activeTheme.darkBg} 100%)`
     );
     root.style.setProperty(
       '--bs-avatar-grad',
@@ -244,15 +328,15 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
     root.style.setProperty(
       '--bs-expand-grad',
-      resolved === 'dark'
-        ? `linear-gradient(155deg, ${hexToRgba(activeTheme.accent, 0.22)} 0%, #171310 52%, ${hexToRgba(activeTheme.accent2, 0.10)} 100%)`
+      isCanvasDark
+        ? `linear-gradient(155deg, ${hexToRgba(activeTheme.accent, 0.22)} 0%, ${shiftBrightness(canvasHex, 14)} 52%, ${hexToRgba(activeTheme.accent2, 0.10)} 100%)`
         : `linear-gradient(155deg, ${hexToRgba(activeTheme.accent, 0.12)} 0%, #ffffff 48%, ${hexToRgba(activeTheme.sand, 0.18)} 100%)`
     );
     root.style.setProperty(
       '--bs-hatch',
-      `repeating-linear-gradient(-55deg, ${hexToRgba(activeTheme.accent, resolved === 'dark' ? 0.45 : 0.35)} 0px, ${hexToRgba(activeTheme.accent, resolved === 'dark' ? 0.45 : 0.35)} 3px, transparent 3px, transparent 7px)`
+      `repeating-linear-gradient(-55deg, ${hexToRgba(activeTheme.accent, isCanvasDark ? 0.45 : 0.35)} 0px, ${hexToRgba(activeTheme.accent, isCanvasDark ? 0.45 : 0.35)} 3px, transparent 3px, transparent 7px)`
     );
-  }, [resolved, activeTheme]);
+  }, [resolved, activeTheme, background]);
 
   const setMode = (next: ThemeMode) => {
     setModeState(next);

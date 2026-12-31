@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Check, ImagePlus, Monitor, Moon, Palette, Plus, Sun, Trash2 } from 'lucide-react';
 import {
+  pickContrastInk,
   PREMADE_BACKGROUNDS,
   PREMADE_THEMES,
   useTheme,
@@ -29,6 +30,7 @@ export const ThemeSettings: React.FC = () => {
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const previewGrad = `linear-gradient(145deg, ${accent} 0%, ${accent2} 100%)`;
+  const previewInk = pickContrastInk(accent);
 
   const handleSaveCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,8 +180,8 @@ export const ThemeSettings: React.FC = () => {
             </p>
           </div>
           <div
-            style={{ background: previewGrad }}
-            className="hidden sm:flex h-9 w-28 items-center justify-center rounded-full text-[11px] font-bold text-white shadow"
+            style={{ background: previewGrad, color: previewInk }}
+            className="hidden sm:flex h-9 w-28 items-center justify-center rounded-full text-[11px] font-bold shadow"
           >
             Live Gradient
           </div>
@@ -234,8 +236,8 @@ export const ThemeSettings: React.FC = () => {
           <div className="md:col-span-4 flex items-end justify-end">
             <button
               type="submit"
-              style={{ background: previewGrad }}
-              className="inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold text-white shadow cursor-pointer transition hover:opacity-95"
+              style={{ background: previewGrad, color: previewInk }}
+              className="inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold shadow cursor-pointer transition hover:opacity-95"
             >
               <Plus className="h-3.5 w-3.5" />
               Save & Apply Theme
