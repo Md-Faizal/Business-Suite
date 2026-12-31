@@ -260,6 +260,31 @@ export function pickContrastInk(hex: string): '#141210' | '#ffffff' {
   return relativeLuminance(hex) > 0.45 ? '#141210' : '#ffffff';
 }
 
+function mixHex(hexA: string, hexB: string, ratioB: number): string {
+  const [r1, g1, b1] = hexToRgb(hexA);
+  const [r2, g2, b2] = hexToRgb(hexB);
+  const r = Math.round(r1 + (r2 - r1) * ratioB);
+  const g = Math.round(g1 + (g2 - g1) * ratioB);
+  const b = Math.round(b1 + (b2 - b1) * ratioB);
+  return `#${[r, g, b].map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Ensures the active accent color remains clearly legible against the current
+ * light or dark canvas (e.g. Pure Mono's #18181b accent flips to crisp light
+ * silver/white in Dark mode so selectors, active text, and icons never disappear).
+ */
+function adaptAccentForCanvas(accentHex: string, isCanvasDark: boolean): string {
+  const lum = relativeLuminance(accentHex);
+  if (isCanvasDark && lum < 0.14) {
+    return mixHex(accentHex, '#f4f4f5', 0.88);
+  }
+  if (!isCanvasDark && lum > 0.72) {
+    return mixHex(accentHex, '#18181b', 0.58);
+  }
+  return accentHex;
+}
+
 function shiftBrightness(hex: string, delta: number): string {
   const [r, g, b] = hexToRgb(hex);
   const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
@@ -341,7 +366,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const canvasHex = resolved === 'dark' ? activeTheme.darkBg : activeTheme.lightBg;
     const isCanvasDark = relativeLuminance(canvasHex) < 0.42;
 
-    const onAccent = pickContrastInk(activeTheme.accent);
+    const effectiveAccent = adaptAccentForCanvas(activeTheme.accent, isCanvasDark);
+    const onAccent = pickContrastInk(effectiveAccent);
     const onHero = pickContrastInk(activeTheme.accent);
 
     let backdropIsDark = isCanvasDark;
@@ -352,13 +378,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       backdropIsDark = background.dim >= 25 || isCanvasDark;
     }
 
-    root.style.setProperty('--bs-spice', activeTheme.accent);
+    root.style.setProperty('--bs-spice', effectiveAccent);
     root.style.setProperty('--bs-spice-2', activeTheme.accent2);
     root.style.setProperty('--bs-sand', activeTheme.sand);
     root.style.setProperty('--bs-on-accent', onAccent);
     root.style.setProperty('--bs-on-hero', onHero);
     root.style.setProperty('--bs-hero-grad', activeTheme.heroGrad);
-    root.style.setProperty('--bs-spice-soft', hexToRgba(activeTheme.accent, isCanvasDark ? 0.18 : 0.12));
+    root.style.setProperty('--bs-spice-soft', hexToRgba(effectiveAccent, isCanvasDark ? 0.18 : 0.12));
     root.style.setProperty('--bs-sand-soft', hexToRgba(activeTheme.sand, isCanvasDark ? 0.16 : 0.22));
     root.style.setProperty('--bs-bg', canvasHex);
 
