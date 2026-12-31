@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Hammer } from 'lucide-react';
 import type { LedgerCustomerRow } from '@business-suite/sdk';
+import { PillBadge, SquircleCard, ThemeProvider } from '@business-suite/ui';
 import { sdk } from '@/shared/api/sdk';
-import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 import { AppShell } from '@/shell/AppShell';
 import { APPS } from '@/shell/navigation';
 import { BillingDashboard } from '@/features/billing/BillingDashboard';
 import { ThemeSettings } from '@/features/settings/ThemeSettings';
-import { PillBadge, SquircleCard } from '@/shared/ui/Primitives';
 
 const AppInner: React.FC = () => {
   const [path, setPath] = useState<string>(() => {

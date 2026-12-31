@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Bot,
@@ -18,8 +18,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { AnimatedSegmentedSlider } from '@business-suite/ui';
-import { useTheme } from '@/shared/theme/ThemeProvider';
+import { AnimatedSegmentedSlider, useTheme } from '@business-suite/ui';
 import { APPS, QUICK_CREATE_ITEMS } from './navigation';
 import { CommandPalette } from './CommandPalette';
 
@@ -48,7 +47,16 @@ export const AppShell: React.FC<AppShellProps> = ({
   onResetLayout,
   children,
 }) => {
-  const { mode, resolved, setMode, background, subpageNavLayout } = useTheme();
+  const {
+    mode,
+    resolved,
+    setMode,
+    background,
+    subpageNavLayout,
+    dockAutoHideOnScroll,
+  } = useTheme();
+  const [dockScrollHidden, setDockScrollHidden] = useState(false);
+  const lastScrollTopRef = useRef(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
@@ -115,6 +123,28 @@ export const AppShell: React.FC<AppShellProps> = ({
       }
       return value;
     });
+  };
+
+  useEffect(() => {
+    setDockScrollHidden(false);
+    lastScrollTopRef.current = 0;
+  }, [currentPath, dockAutoHideOnScroll, subpageNavLayout]);
+
+  const handleMainScroll = (e: React.UIEvent<HTMLElement>) => {
+    if (subpageNavLayout !== 'dock' || !dockAutoHideOnScroll) {
+      if (dockScrollHidden) setDockScrollHidden(false);
+      return;
+    }
+    const current = e.currentTarget.scrollTop;
+    const delta = current - lastScrollTopRef.current;
+    if (current <= 24) {
+      setDockScrollHidden(false);
+    } else if (delta > 6 && current > 40) {
+      setDockScrollHidden(true);
+    } else if (delta < -6) {
+      setDockScrollHidden(false);
+    }
+    lastScrollTopRef.current = current;
   };
 
   useEffect(() => {
@@ -665,8 +695,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Scrollable Main Squircle Workspace */}
         <div className="relative flex min-h-0 flex-1 flex-col">
           <main
+            onScroll={handleMainScroll}
             className={`bs-card squircle min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 pb-24 ${
-              subpageNavLayout === 'dock' && subSidebarOpen ? 'md:pb-24' : 'md:pb-6'
+              subpageNavLayout === 'dock' && subSidebarOpen && !dockScrollHidden
+                ? 'md:pb-24'
+                : 'md:pb-6'
             }`}
           >
             {children}
@@ -675,9 +708,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           {/* Bottom Floating Subpage Dock (Desktop & Tablet when enabled in Settings) */}
           {subpageNavLayout === 'dock' && (
             <div
-              aria-hidden={!subSidebarOpen}
+              aria-hidden={!subSidebarOpen || dockScrollHidden}
               className={`pointer-events-none absolute inset-x-4 bottom-4 z-30 hidden md:flex justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                subSidebarOpen
+                subSidebarOpen && !dockScrollHidden
                   ? 'translate-y-0 opacity-100 scale-100'
                   : 'translate-y-6 opacity-0 scale-95'
               }`}
@@ -700,7 +733,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                       ? currentPath
                       : activeApp.subpages[0]?.path || ''
                   }
-                  onChange={onNavigate}
+                  onChange={(path) => {
+                    setDockScrollHidden(false);
+                    onNavigate(path);
+                  }}
                   itemClassName="px-3.5 py-2 text-xs"
                   indicatorClassName="bg-[var(--bs-spice)] shadow-md"
                   activeTextClassName="text-[var(--bs-on-accent,#ffffff)] font-semibold"

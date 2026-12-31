@@ -1,13 +1,14 @@
 import React, { useRef, useState } from 'react';
 import { Check, ImagePlus, Monitor, Moon, Palette, PanelBottom, PanelLeft, Plus, Sun, Trash2 } from 'lucide-react';
-import { AnimatedSegmentedSlider } from '@business-suite/ui';
 import {
+  AnimatedSegmentedSlider,
   pickContrastInk,
+  PillBadge,
   PREMADE_BACKGROUNDS,
   PREMADE_THEMES,
+  SquircleCard,
   useTheme,
-} from '@/shared/theme/ThemeProvider';
-import { PillBadge, SquircleCard } from '@/shared/ui/Primitives';
+} from '@business-suite/ui';
 
 export const ThemeSettings: React.FC = () => {
   const {
@@ -17,11 +18,13 @@ export const ThemeSettings: React.FC = () => {
     customThemes,
     background,
     subpageNavLayout,
+    dockAutoHideOnScroll,
     selectTheme,
     saveCustomTheme,
     deleteCustomTheme,
     setBackground,
     setSubpageNavLayout,
+    setDockAutoHideOnScroll,
   } = useTheme();
 
   const [name, setName] = useState('My Custom Theme');
@@ -185,6 +188,33 @@ export const ThemeSettings: React.FC = () => {
             );
           })}
         </div>
+        {subpageNavLayout === 'dock' && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--bs-border)] bg-[var(--bs-card)] px-4 py-3">
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-[var(--bs-ink)]">
+                Auto-hide dock on scroll
+              </div>
+              <div className="text-[11px] text-[var(--bs-muted)]">
+                Smoothly hides the floating dock while scrolling down and reveals it when scrolling up.
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={dockAutoHideOnScroll}
+              onClick={() => setDockAutoHideOnScroll(!dockAutoHideOnScroll)}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                dockAutoHideOnScroll ? 'bg-[var(--bs-spice)]' : 'bg-[var(--bs-border)]'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                  dockAutoHideOnScroll ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        )}
       </SquircleCard>
 
       {/* Premade + Saved Custom Themes */}

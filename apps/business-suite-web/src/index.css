@@ -1,68 +1,9 @@
 @import "tailwindcss";
+@source "../../../packages/business-suite-ui/src";
+@import "../../../packages/business-suite-ui/src/tokens.css";
 
 @theme {
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
-}
-
-/* Dune Color System: Caladan Day (Light) */
-:root,
-[data-theme="light"] {
-  --bs-bg: #f5f3ef;
-  --bs-rail: #161311;
-  --bs-rail-hover: rgba(255, 255, 255, 0.1);
-  --bs-surface: #ece7df;
-  --bs-card: #ffffff;
-  --bs-border: #ded6ca;
-  --bs-ink: #171310;
-  --bs-muted: #6e6257;
-  --bs-subtle: #9a8d80;
-  --bs-spice: #e05a1e;
-  --bs-spice-2: #f59e0b;
-  --bs-spice-soft: rgba(224, 90, 30, 0.12);
-  --bs-sand: #c8a57d;
-  --bs-sand-soft: rgba(200, 165, 125, 0.22);
-  --bs-hero-grad: linear-gradient(145deg, #e05a1e 0%, #c94814 55%, #8f310c 100%);
-  --bs-expand-grad: linear-gradient(155deg, #fff1e6 0%, #ffffff 48%, #f8efe2 100%);
-  --bs-shadow-card: 0 0 0 1px var(--bs-border), 0 6px 20px rgba(23, 19, 16, 0.05);
-  --bs-shadow-rail: 0 12px 30px rgba(22, 19, 17, 0.28);
-  --bs-hatch: repeating-linear-gradient(
-    -55deg,
-    rgba(224, 90, 30, 0.35) 0px,
-    rgba(224, 90, 30, 0.35) 3px,
-    transparent 3px,
-    transparent 7px
-  );
-  color-scheme: light;
-}
-
-/* Dune Color System: Arrakis Night (Dark) */
-[data-theme="dark"] {
-  --bs-bg: #090807;
-  --bs-rail: #12100e;
-  --bs-rail-hover: rgba(255, 255, 255, 0.08);
-  --bs-surface: #1a1613;
-  --bs-card: #151210;
-  --bs-border: #2b241f;
-  --bs-ink: #f7f3ee;
-  --bs-muted: #9e8f80;
-  --bs-subtle: #6f6256;
-  --bs-spice: #f07432;
-  --bs-spice-2: #fbbf24;
-  --bs-spice-soft: rgba(240, 116, 50, 0.16);
-  --bs-sand: #d4b48c;
-  --bs-sand-soft: rgba(212, 180, 140, 0.15);
-  --bs-hero-grad: linear-gradient(145deg, #f07432 0%, #c94e16 55%, #6e2609 100%);
-  --bs-expand-grad: linear-gradient(155deg, #2a180d 0%, #171310 50%, #221c16 100%);
-  --bs-shadow-card: 0 0 0 1px var(--bs-border), 0 10px 28px rgba(0, 0, 0, 0.35);
-  --bs-shadow-rail: 0 12px 32px rgba(0, 0, 0, 0.55);
-  --bs-hatch: repeating-linear-gradient(
-    -55deg,
-    rgba(240, 116, 50, 0.42) 0px,
-    rgba(240, 116, 50, 0.42) 3px,
-    transparent 3px,
-    transparent 7px
-  );
-  color-scheme: dark;
 }
 
 * {
@@ -79,102 +20,6 @@ body,
   color: var(--bs-ink);
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
-}
-
-.squircle {
-  border-radius: 20px;
-}
-
-@supports (corner-shape: squircle) {
-  .squircle {
-    border-radius: 28px;
-    corner-shape: squircle;
-  }
-}
-
-.squircle-sm {
-  border-radius: 14px;
-}
-
-@supports (corner-shape: squircle) {
-  .squircle-sm {
-    border-radius: 18px;
-    corner-shape: squircle;
-  }
-}
-
-.bs-card {
-  background: var(--bs-card);
-  box-shadow: var(--bs-shadow-card);
-}
-
-.bs-surface {
-  background: var(--bs-surface);
-}
-
-.bs-hatch-bar {
-  background-image: var(--bs-hatch);
-  background-color: var(--bs-spice-soft);
-}
-
-.bs-expand-row {
-  background: var(--bs-expand-grad);
-  box-shadow: 0 0 0 1px var(--bs-spice), 0 8px 24px rgba(224, 90, 30, 0.12);
-}
-
-@keyframes bsFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.bs-animate-in {
-  animation: bsFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* macOS / iOS-style jiggle edit mode */
-@keyframes bsJiggle {
-  0%   { transform: rotate(-1.1deg); }
-  50%  { transform: rotate(1.1deg); }
-  100% { transform: rotate(-1.1deg); }
-}
-
-@keyframes bsJiggleTile {
-  0%   { transform: rotate(-0.35deg) translateY(0px); }
-  50%  { transform: rotate(0.35deg) translateY(-1px); }
-  100% { transform: rotate(-0.35deg) translateY(0px); }
-}
-
-.bs-jiggle {
-  animation: bsJiggle 0.24s ease-in-out infinite;
-  cursor: grab !important;
-}
-
-.bs-jiggle:active {
-  animation: none;
-  cursor: grabbing !important;
-  transform: scale(1.06);
-}
-
-.bs-jiggle-tile {
-  animation: bsJiggleTile 0.34s ease-in-out infinite;
-  cursor: grab;
-  position: relative;
-}
-
-.bs-jiggle-tile:nth-child(2n) {
-  animation-delay: -0.14s;
-}
-
-.bs-jiggle-tile:active {
-  animation: none;
-  cursor: grabbing;
-  opacity: 0.82;
 }
 
 /* Subtle custom scrollbars */
@@ -194,13 +39,4 @@ body,
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--bs-sand);
-}
-
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
 }

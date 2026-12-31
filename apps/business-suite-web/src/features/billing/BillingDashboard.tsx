@@ -13,7 +13,7 @@ import {
   Star,
 } from 'lucide-react';
 import type { LedgerCustomerRow } from '@business-suite/sdk';
-import { PillBadge, SegmentedTabs, SquircleCard } from '@/shared/ui/Primitives';
+import { PillBadge, SegmentedTabs, SquircleCard } from '@business-suite/ui';
 import { formatCompactINR, formatINR, initials, splitINR } from '@/shared/ui/format';
 
 interface BillingDashboardProps {

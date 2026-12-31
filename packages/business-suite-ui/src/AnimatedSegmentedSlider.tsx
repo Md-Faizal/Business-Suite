@@ -22,6 +22,7 @@ export interface AnimatedSegmentedSliderProps {
 /**
  * AnimatedSegmentedSlider — inspired by @nexus/ui's dock selector slider.
  * Renders a smooth, spring-eased active pill that tracks the selected option
+ * using offsetLeft/offsetWidth (immune to parent scale/transform animations)
  * and supports pointer drag-to-slide with nearest-option snap on release.
  */
 export function AnimatedSegmentedSlider({
@@ -50,49 +51,57 @@ export function AnimatedSegmentedSlider({
   );
   const didDragRef = useRef(false);
 
+  const optionsKey = options.map((o) => `${o.id}:${o.label}`).join('|');
+
   const measureActive = useCallback(() => {
-    const container = containerRef.current;
     const activeEl = itemRefs.current[value];
-    if (!container || !activeEl) return;
-    const cRect = container.getBoundingClientRect();
-    const aRect = activeEl.getBoundingClientRect();
-    setIndicator({
-      left: aRect.left - cRect.left + container.scrollLeft,
-      width: aRect.width,
-    });
+    if (!activeEl) return;
+    const nextLeft = activeEl.offsetLeft;
+    const nextWidth = activeEl.offsetWidth;
+    if (nextWidth > 0) {
+      setIndicator((prev) =>
+        prev.left === nextLeft && prev.width === nextWidth
+          ? prev
+          : { left: nextLeft, width: nextWidth }
+      );
+    }
   }, [value]);
 
   useLayoutEffect(() => {
     measureActive();
-  }, [measureActive, options]);
+  }, [measureActive, optionsKey]);
 
   useEffect(() => {
     measureActive();
+    const raf = window.requestAnimationFrame(measureActive);
+    const t = window.setTimeout(measureActive, 80);
     window.addEventListener('resize', measureActive);
+
     const container = containerRef.current;
+    const activeEl = itemRefs.current[value];
     let observer: ResizeObserver | null = null;
-    if (container && typeof ResizeObserver !== 'undefined') {
+    if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(measureActive);
-      observer.observe(container);
+      if (container) observer.observe(container);
+      if (activeEl) observer.observe(activeEl);
     }
+
     return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(t);
       window.removeEventListener('resize', measureActive);
       observer?.disconnect();
     };
-  }, [measureActive]);
+  }, [measureActive, optionsKey, value]);
 
   const findNearestOption = useCallback(
     (centerX: number) => {
-      const container = containerRef.current;
-      if (!container) return value;
-      const cRect = container.getBoundingClientRect();
       let bestId = value;
       let bestDist = Infinity;
       for (const opt of options) {
         const el = itemRefs.current[opt.id];
         if (!el) continue;
-        const r = el.getBoundingClientRect();
-        const elCenter = r.left - cRect.left + container.scrollLeft + r.width / 2;
+        const elCenter = el.offsetLeft + el.offsetWidth / 2;
         const dist = Math.abs(centerX - elCenter);
         if (dist < bestDist) {
           bestDist = dist;
@@ -158,7 +167,7 @@ export function AnimatedSegmentedSlider({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      className={`relative flex items-center select-none touch-none ${className}`}
+      className={`relative inline-flex items-center select-none touch-none ${className}`}
     >
       {indicator.width > 0 && (
         <div

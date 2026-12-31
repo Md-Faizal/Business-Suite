@@ -176,6 +176,7 @@ interface ThemeContextValue {
   customThemes: ThemePalette[];
   background: BackgroundConfig;
   subpageNavLayout: SubpageNavLayout;
+  dockAutoHideOnScroll: boolean;
   setMode: (next: ThemeMode) => void;
   toggle: () => void;
   selectTheme: (id: string) => void;
@@ -183,6 +184,7 @@ interface ThemeContextValue {
   deleteCustomTheme: (id: string) => void;
   setBackground: (bg: BackgroundConfig) => void;
   setSubpageNavLayout: (next: SubpageNavLayout) => void;
+  setDockAutoHideOnScroll: (next: boolean) => void;
 }
 
 const MODE_KEY = 'bs_theme_mode';
@@ -190,6 +192,7 @@ const THEME_ID_KEY = 'bs_theme_palette_id';
 const CUSTOM_THEMES_KEY = 'bs_custom_themes';
 const BG_KEY = 'bs_custom_background';
 const SUBPAGE_NAV_KEY = 'bs_subpage_nav_layout';
+const DOCK_AUTOHIDE_KEY = 'bs_dock_auto_hide_scroll';
 
 const ThemeContext = createContext<ThemeContextValue>({
   mode: 'system',
@@ -199,6 +202,7 @@ const ThemeContext = createContext<ThemeContextValue>({
   customThemes: [],
   background: { type: 'none', value: '', blur: 0, dim: 0 },
   subpageNavLayout: 'sidebar',
+  dockAutoHideOnScroll: false,
   setMode: () => {},
   toggle: () => {},
   selectTheme: () => {},
@@ -206,6 +210,7 @@ const ThemeContext = createContext<ThemeContextValue>({
   deleteCustomTheme: () => {},
   setBackground: () => {},
   setSubpageNavLayout: () => {},
+  setDockAutoHideOnScroll: () => {},
 });
 
 function getSystemTheme(): 'light' | 'dark' {
@@ -225,10 +230,7 @@ function hexToRgb(hex: string): [number, number, number] {
 
 function mixWithBlack(hex: string, factor: number): string {
   const [r, g, b] = hexToRgb(hex);
-  const mr = Math.round(r * factor);
-  const mg = Math.round(g * factor);
-  const mb = Math.round(b * factor);
-  return `rgb(${mr}, ${mg}, ${mb})`;
+  return `rgb(${Math.round(r * factor)}, ${Math.round(g * factor)}, ${Math.round(b * factor)})`;
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -236,9 +238,6 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-/**
- * Compute WCAG relative luminance (0 = pure black, 1 = pure white).
- */
 function relativeLuminance(hex: string): number {
   const [r, g, b] = hexToRgb(hex).map((v) => {
     const s = v / 255;
@@ -247,10 +246,6 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/**
- * Automatically pick high-contrast text color (dark ink or crisp white)
- * for any background hex color.
- */
 export function pickContrastInk(hex: string): '#141210' | '#ffffff' {
   return relativeLuminance(hex) > 0.45 ? '#141210' : '#ffffff';
 }
@@ -300,6 +295,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return saved === 'dock' ? 'dock' : 'sidebar';
   });
 
+  const [dockAutoHideOnScroll, setDockAutoHideOnScrollState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem(DOCK_AUTOHIDE_KEY) === 'true';
+  });
+
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
     if (!mq) return;
@@ -319,11 +319,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const canvasHex = resolved === 'dark' ? activeTheme.darkBg : activeTheme.lightBg;
     const isCanvasDark = relativeLuminance(canvasHex) < 0.42;
 
-    // Auto-detect text contrast over primary accent & hero gradient
     const onAccent = pickContrastInk(activeTheme.accent);
     const onHero = pickContrastInk(activeTheme.accent);
 
-    // Auto-detect text contrast for sidebar/chrome sitting directly on the backdrop
     let backdropIsDark = isCanvasDark;
     if (background.type === 'gradient') {
       const matched = PREMADE_BACKGROUNDS.find((b) => b.value === background.value);
@@ -342,7 +340,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     root.style.setProperty('--bs-sand-soft', hexToRgba(activeTheme.sand, isCanvasDark ? 0.16 : 0.22));
     root.style.setProperty('--bs-bg', canvasHex);
 
-    // Adapt card, surface, border & text directly to the active canvas luminance
     if (isCanvasDark) {
       root.style.setProperty('--bs-card', shiftBrightness(canvasHex, 14));
       root.style.setProperty('--bs-surface', shiftBrightness(canvasHex, 24));
@@ -359,7 +356,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       root.style.setProperty('--bs-subtle', '#8a7e72');
     }
 
-    // Shell text sitting directly over custom gradient/photo backdrop
     if (backdropIsDark) {
       root.style.setProperty('--bs-shell-ink', '#f7f3ee');
       root.style.setProperty('--bs-shell-muted', 'rgba(247, 243, 238, 0.72)');
@@ -372,7 +368,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       root.style.setProperty('--bs-shell-border', 'rgba(23, 19, 16, 0.16)');
     }
 
-    // Harmonize floating rail & obsidian cards cleanly with the active theme (solid opaque base, no top sliver)
     const railBase = mixWithBlack(activeTheme.darkBg, 1.35);
     root.style.setProperty('--bs-rail', railBase);
     root.style.setProperty(
@@ -441,6 +436,15 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
+  const setDockAutoHideOnScroll = (next: boolean) => {
+    setDockAutoHideOnScrollState(next);
+    try {
+      window.localStorage.setItem(DOCK_AUTOHIDE_KEY, String(next));
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <ThemeContext.Provider
       value={{
@@ -451,6 +455,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         customThemes,
         background,
         subpageNavLayout,
+        dockAutoHideOnScroll,
         setMode,
         toggle,
         selectTheme,
@@ -458,6 +463,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         deleteCustomTheme,
         setBackground,
         setSubpageNavLayout,
+        setDockAutoHideOnScroll,
       }}
     >
       {children}
