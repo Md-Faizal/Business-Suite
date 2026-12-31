@@ -47,7 +47,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onResetLayout,
   children,
 }) => {
-  const { mode, resolved, setMode, background } = useTheme();
+  const { mode, resolved, setMode, background, subpageNavLayout } = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
@@ -206,7 +206,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     editMode
                       ? `Drag to reorder ${app.label}`
                       : isActive
-                        ? `${app.label} (click to ${subSidebarOpen ? 'collapse' : 'expand'} sidebar)`
+                        ? `${app.label} (click to ${subSidebarOpen ? 'hide' : 'show'} ${subpageNavLayout === 'dock' ? 'subpage dock' : 'sidebar'})`
                         : app.label
                   }
                   onClick={() => {
@@ -241,7 +241,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             type="button"
             title={
               activeApp.id === 'settings'
-                ? `Settings (click to ${subSidebarOpen ? 'collapse' : 'expand'} sidebar)`
+                ? `Settings (click to ${subSidebarOpen ? 'hide' : 'show'} ${subpageNavLayout === 'dock' ? 'subpage dock' : 'sidebar'})`
                 : 'Settings'
             }
             onClick={() => {
@@ -378,14 +378,16 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Secondary Collapsible Tree Sidebar (Desktop) */}
       <aside
-        aria-hidden={!subSidebarOpen}
+        aria-hidden={!subSidebarOpen || subpageNavLayout !== 'sidebar'}
         className={`relative z-10 hidden lg:block shrink-0 overflow-hidden transition-[width,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          subSidebarOpen ? 'w-[205px] opacity-100 mr-0' : 'w-0 opacity-0 -mr-3 pointer-events-none'
+          subSidebarOpen && subpageNavLayout === 'sidebar'
+            ? 'w-[205px] opacity-100 mr-0'
+            : 'w-0 opacity-0 -mr-3 pointer-events-none'
         }`}
       >
         <div
           className={`flex h-full w-[205px] flex-col pt-3 pr-1 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            subSidebarOpen ? 'translate-x-0' : '-translate-x-3'
+            subSidebarOpen && subpageNavLayout === 'sidebar' ? 'translate-x-0' : '-translate-x-3'
           }`}
         >
         <div className="px-2">
@@ -607,28 +609,30 @@ export const AppShell: React.FC<AppShellProps> = ({
         </header>
 
         {/* Tablet Subpage Pill Strip (768px–1023px, when tree sidebar is collapsed) */}
-        <nav
-          aria-label={`${activeApp.label} subpages`}
-          className="no-scrollbar hidden md:flex lg:hidden shrink-0 items-center gap-1.5 overflow-x-auto px-1 pb-0.5"
-        >
-          {activeApp.subpages.map((sub) => {
-            const active = currentPath === sub.path;
-            return (
-              <button
-                key={sub.id}
-                type="button"
-                onClick={() => onNavigate(sub.path)}
-                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                  active
-                    ? 'bg-[var(--bs-spice)] text-[var(--bs-on-accent,#ffffff)] shadow-sm'
-                    : 'bs-card text-[var(--bs-muted)] hover:text-[var(--bs-ink)]'
-                }`}
-              >
-                {sub.label}
-              </button>
-            );
-          })}
-        </nav>
+        {subpageNavLayout === 'sidebar' && (
+          <nav
+            aria-label={`${activeApp.label} subpages`}
+            className="no-scrollbar hidden md:flex lg:hidden shrink-0 items-center gap-1.5 overflow-x-auto px-1 pb-0.5"
+          >
+            {activeApp.subpages.map((sub) => {
+              const active = currentPath === sub.path;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => onNavigate(sub.path)}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    active
+                      ? 'bg-[var(--bs-spice)] text-[var(--bs-on-accent,#ffffff)] shadow-sm'
+                      : 'bs-card text-[var(--bs-muted)] hover:text-[var(--bs-ink)]'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
         {/* Floating Edit Mode Banner */}
         {editMode && (
@@ -658,9 +662,53 @@ export const AppShell: React.FC<AppShellProps> = ({
         )}
 
         {/* Scrollable Main Squircle Workspace */}
-        <main className="bs-card squircle min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 pb-24 md:pb-6">
-          {children}
-        </main>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <main
+            className={`bs-card squircle min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 pb-24 ${
+              subpageNavLayout === 'dock' && subSidebarOpen ? 'md:pb-24' : 'md:pb-6'
+            }`}
+          >
+            {children}
+          </main>
+
+          {/* Bottom Floating Subpage Dock (Desktop & Tablet when enabled in Settings) */}
+          {subpageNavLayout === 'dock' && (
+            <div
+              aria-hidden={!subSidebarOpen}
+              className={`pointer-events-none absolute inset-x-4 bottom-4 z-30 hidden md:flex justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                subSidebarOpen
+                  ? 'translate-y-0 opacity-100 scale-100'
+                  : 'translate-y-6 opacity-0 scale-95'
+              }`}
+            >
+              <nav
+                aria-label={`${activeApp.label} subpages dock`}
+                className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[var(--bs-border)] bg-[var(--bs-card)]/90 px-2 py-1.5 shadow-2xl backdrop-blur-md"
+              >
+                <span className="hidden lg:inline-flex shrink-0 items-center px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--bs-muted)] border-r border-[var(--bs-border)] mr-0.5">
+                  {activeApp.label}
+                </span>
+                {activeApp.subpages.map((sub) => {
+                  const active = currentPath === sub.path;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => onNavigate(sub.path)}
+                      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                        active
+                          ? 'bg-[var(--bs-spice)] text-[var(--bs-on-accent,#ffffff)] shadow-md'
+                          : 'text-[var(--bs-muted)] hover:bg-[var(--bs-surface)] hover:text-[var(--bs-ink)]'
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Permanent Right Slide-Over Drawer: AI Assistant / Chat / Notifications */}

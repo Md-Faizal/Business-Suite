@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
+export type SubpageNavLayout = 'sidebar' | 'dock';
 
 export interface ThemePalette {
   id: string;
@@ -174,18 +175,21 @@ interface ThemeContextValue {
   activeTheme: ThemePalette;
   customThemes: ThemePalette[];
   background: BackgroundConfig;
+  subpageNavLayout: SubpageNavLayout;
   setMode: (next: ThemeMode) => void;
   toggle: () => void;
   selectTheme: (id: string) => void;
   saveCustomTheme: (palette: Omit<ThemePalette, 'id' | 'custom'>) => void;
   deleteCustomTheme: (id: string) => void;
   setBackground: (bg: BackgroundConfig) => void;
+  setSubpageNavLayout: (next: SubpageNavLayout) => void;
 }
 
 const MODE_KEY = 'bs_theme_mode';
 const THEME_ID_KEY = 'bs_theme_palette_id';
 const CUSTOM_THEMES_KEY = 'bs_custom_themes';
 const BG_KEY = 'bs_custom_background';
+const SUBPAGE_NAV_KEY = 'bs_subpage_nav_layout';
 
 const ThemeContext = createContext<ThemeContextValue>({
   mode: 'system',
@@ -194,12 +198,14 @@ const ThemeContext = createContext<ThemeContextValue>({
   activeTheme: PREMADE_THEMES[0],
   customThemes: [],
   background: { type: 'none', value: '', blur: 0, dim: 0 },
+  subpageNavLayout: 'sidebar',
   setMode: () => {},
   toggle: () => {},
   selectTheme: () => {},
   saveCustomTheme: () => {},
   deleteCustomTheme: () => {},
   setBackground: () => {},
+  setSubpageNavLayout: () => {},
 });
 
 function getSystemTheme(): 'light' | 'dark' {
@@ -286,6 +292,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {
       return { type: 'none', value: '', blur: 0, dim: 0 };
     }
+  });
+
+  const [subpageNavLayout, setSubpageNavLayoutState] = useState<SubpageNavLayout>(() => {
+    if (typeof window === 'undefined') return 'sidebar';
+    const saved = window.localStorage.getItem(SUBPAGE_NAV_KEY);
+    return saved === 'dock' ? 'dock' : 'sidebar';
   });
 
   useEffect(() => {
@@ -420,6 +432,15 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
+  const setSubpageNavLayout = (next: SubpageNavLayout) => {
+    setSubpageNavLayoutState(next);
+    try {
+      window.localStorage.setItem(SUBPAGE_NAV_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <ThemeContext.Provider
       value={{
@@ -429,12 +450,14 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         activeTheme,
         customThemes,
         background,
+        subpageNavLayout,
         setMode,
         toggle,
         selectTheme,
         saveCustomTheme,
         deleteCustomTheme,
         setBackground,
+        setSubpageNavLayout,
       }}
     >
       {children}

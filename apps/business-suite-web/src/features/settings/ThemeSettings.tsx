@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Check, ImagePlus, Monitor, Moon, Palette, Plus, Sun, Trash2 } from 'lucide-react';
+import { Check, ImagePlus, Monitor, Moon, Palette, PanelBottom, PanelLeft, Plus, Sun, Trash2 } from 'lucide-react';
 import {
   pickContrastInk,
   PREMADE_BACKGROUNDS,
@@ -15,10 +15,12 @@ export const ThemeSettings: React.FC = () => {
     activeThemeId,
     customThemes,
     background,
+    subpageNavLayout,
     selectTheme,
     saveCustomTheme,
     deleteCustomTheme,
     setBackground,
+    setSubpageNavLayout,
   } = useTheme();
 
   const [name, setName] = useState('My Custom Theme');
@@ -103,6 +105,93 @@ export const ThemeSettings: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* Navigation Layout: Side Menu vs Bottom Floating Dock */}
+      <SquircleCard variant="surface" className="p-5 space-y-3">
+        <div>
+          <h2 className="text-sm font-extrabold text-[var(--bs-ink)]">Subpage Navigation Style</h2>
+          <p className="text-[11px] text-[var(--bs-muted)]">
+            Choose whether each app&rsquo;s subpages appear in the left collapsible side menu or in a bottom floating dock.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(
+            [
+              {
+                id: 'sidebar',
+                label: 'Side Menu',
+                desc: 'Collapsible vertical tree sidebar beside the workspace',
+                Icon: PanelLeft,
+              },
+              {
+                id: 'dock',
+                label: 'Bottom Floating Dock',
+                desc: 'Centered floating pill dock at the bottom for maximum width',
+                Icon: PanelBottom,
+              },
+            ] as const
+          ).map(({ id, label, desc, Icon }) => {
+            const active = subpageNavLayout === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setSubpageNavLayout(id)}
+                className={`group flex flex-col gap-3 rounded-2xl p-3.5 text-left transition cursor-pointer ${
+                  active
+                    ? 'bs-card ring-2 ring-[var(--bs-spice)]'
+                    : 'bs-card hover:ring-1 hover:ring-[var(--bs-border)]'
+                }`}
+              >
+                {/* Mini layout preview */}
+                <div className="flex h-20 w-full gap-1.5 rounded-xl bg-[var(--bs-surface)] p-2 border border-[var(--bs-border)]">
+                  <div className="w-2.5 shrink-0 rounded-md bg-[var(--bs-rail)]" />
+                  {id === 'sidebar' ? (
+                    <>
+                      <div className="flex w-12 shrink-0 flex-col gap-1 rounded-md bg-[var(--bs-card)] p-1 border border-[var(--bs-border)]">
+                        <div className="h-2 rounded-sm bg-[var(--bs-spice)]" />
+                        <div className="h-1.5 rounded-sm bg-[var(--bs-border)]" />
+                        <div className="h-1.5 rounded-sm bg-[var(--bs-border)]" />
+                        <div className="h-1.5 rounded-sm bg-[var(--bs-border)]" />
+                      </div>
+                      <div className="flex-1 rounded-md bg-[var(--bs-card)] border border-[var(--bs-border)]" />
+                    </>
+                  ) : (
+                    <div className="relative flex-1 rounded-md bg-[var(--bs-card)] border border-[var(--bs-border)]">
+                      <div className="absolute bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-[var(--bs-surface)] px-2 py-1 border border-[var(--bs-border)] shadow-sm">
+                        <div className="h-2 w-4 rounded-full bg-[var(--bs-spice)]" />
+                        <div className="h-2 w-3 rounded-full bg-[var(--bs-border)]" />
+                        <div className="h-2 w-3 rounded-full bg-[var(--bs-border)]" />
+                        <div className="h-2 w-3 rounded-full bg-[var(--bs-border)]" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <Icon
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        active ? 'text-[var(--bs-spice)]' : 'text-[var(--bs-muted)]'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-[var(--bs-ink)]">{label}</div>
+                      <div className="text-[11px] text-[var(--bs-muted)]">{desc}</div>
+                    </div>
+                  </div>
+                  {active && (
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--bs-spice)] text-[var(--bs-on-accent,#ffffff)] shadow-sm">
+                      <Check className="h-3 w-3" />
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </SquircleCard>
 
       {/* Premade + Saved Custom Themes */}
       <section className="space-y-3">
