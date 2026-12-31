@@ -1,0 +1,512 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Bell,
+  Bot,
+  ChevronRight,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Monitor,
+  Moon,
+  Plus,
+  Search,
+  Sparkles,
+  Sun,
+  User,
+  X,
+} from 'lucide-react';
+import { useTheme } from '@/shared/theme/ThemeProvider';
+import { APPS, QUICK_CREATE_ITEMS } from './navigation';
+import { CommandPalette } from './CommandPalette';
+
+type RightDrawerTab = 'ai' | 'chat' | 'notifications' | null;
+
+interface AppShellProps {
+  currentPath: string;
+  onNavigate: (path: string) => void;
+  connectionStatus: 'live' | 'offline';
+  children: React.ReactNode;
+}
+
+export const AppShell: React.FC<AppShellProps> = ({
+  currentPath,
+  onNavigate,
+  connectionStatus,
+  children,
+}) => {
+  const { mode, resolved, setMode, toggle } = useTheme();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [rightDrawer, setRightDrawer] = useState<RightDrawerTab>(null);
+
+  const activeApp =
+    APPS.find((a) => currentPath.startsWith(`/${a.id}`)) || APPS[0];
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setRightDrawer((prev) => (prev === 'ai' ? null : 'ai'));
+      } else if (e.key === 'Escape') {
+        setQuickCreateOpen(false);
+        setProfileOpen(false);
+        setRightDrawer(null);
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  return (
+    <div className="flex h-full w-full overflow-hidden bg-[var(--bs-bg)] p-2 sm:p-3 gap-3">
+      {/* Left Floating Obsidian Icon Rail (Desktop / Tablet) */}
+      <aside
+        style={{ boxShadow: 'var(--bs-shadow-rail)' }}
+        className="hidden md:flex w-[58px] shrink-0 flex-col items-center justify-between rounded-[26px] bg-[var(--bs-rail)] py-4 text-white"
+      >
+        <div className="flex flex-col items-center gap-3">
+          {/* Dune Spice Brand Mark */}
+          <button
+            type="button"
+            onClick={() => onNavigate('/billing/dashboard')}
+            title="Business Suite"
+            style={{ background: 'var(--bs-hero-grad)' }}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-extrabold tracking-tight text-white shadow-lg cursor-pointer transition hover:scale-105"
+          >
+            BS
+          </button>
+
+          <nav className="mt-2 flex flex-col items-center gap-2">
+            {APPS.slice(0, 6).map((app) => {
+              const Icon = app.icon;
+              const isActive = app.id === activeApp.id;
+              return (
+                <button
+                  key={app.id}
+                  type="button"
+                  title={app.label}
+                  onClick={() => onNavigate(app.path)}
+                  className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
+                    isActive
+                      ? 'bg-[var(--bs-spice)] text-white shadow-md'
+                      : 'text-white/65 hover:bg-[var(--bs-rail-hover)] hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom Rail: Settings + Profile / Theme Popover */}
+        <div className="relative flex flex-col items-center gap-2">
+          <button
+            type="button"
+            title="Settings"
+            onClick={() => onNavigate('/settings/billing')}
+            className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
+              activeApp.id === 'settings'
+                ? 'bg-[var(--bs-spice)] text-white'
+                : 'text-white/65 hover:bg-[var(--bs-rail-hover)] hover:text-white'
+            }`}
+          >
+            {React.createElement(APPS[6].icon, { className: 'h-[18px] w-[18px]' })}
+          </button>
+
+          <button
+            type="button"
+            title="Account & Theme"
+            onClick={() => setProfileOpen((v) => !v)}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-gradient-to-br from-[#e05a1e] via-[#c8a57d] to-[#3a281d] text-xs font-bold text-white cursor-pointer transition hover:scale-105"
+          >
+            MF
+          </button>
+
+          {profileOpen && (
+            <div
+              className="bs-card squircle-sm absolute bottom-0 left-[68px] z-50 w-60 p-3 text-[var(--bs-ink)] bs-animate-in"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2.5 border-b border-[var(--bs-border)] pb-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bs-spice)] text-xs font-bold text-white">
+                  MF
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-bold">Mohammad Faizal</div>
+                  <div className="truncate text-[11px] text-[var(--bs-muted)]">Owner · UCA</div>
+                </div>
+              </div>
+
+              <div className="mt-3">
+                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--bs-muted)]">
+                  Appearance
+                </div>
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--bs-surface)] p-1">
+                  {(
+                    [
+                      ['light', 'Light', Sun],
+                      ['dark', 'Dark', Moon],
+                      ['system', 'Auto', Monitor],
+                    ] as const
+                  ).map(([val, label, Icon]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setMode(val)}
+                      className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                        mode === val
+                          ? 'bg-[var(--bs-card)] text-[var(--bs-spice)] shadow-sm'
+                          : 'text-[var(--bs-muted)] hover:text-[var(--bs-ink)]'
+                      }`}
+                    >
+                      <Icon className="h-3 w-3" />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-2 space-y-0.5 border-t border-[var(--bs-border)] pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigate('/settings/profile');
+                    setProfileOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium hover:bg-[var(--bs-surface)] cursor-pointer"
+                >
+                  <User className="h-3.5 w-3.5 text-[var(--bs-muted)]" />
+                  Profile & Security
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Secondary Collapsible Tree Sidebar (Desktop) */}
+      <aside className="hidden lg:flex w-[205px] shrink-0 flex-col pt-3 pr-1">
+        <div className="px-2">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--bs-muted)]">
+            Business Suite
+          </div>
+          <div className="mt-0.5 text-lg font-extrabold tracking-tight text-[var(--bs-ink)]">
+            {activeApp.label}
+          </div>
+        </div>
+
+        <nav className="mt-4 flex-1 overflow-y-auto px-1">
+          <div className="relative space-y-0.5 border-l border-[var(--bs-border)] ml-3 pl-3">
+            {activeApp.subpages.map((sub) => {
+              const active = currentPath === sub.path;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => onNavigate(sub.path)}
+                  className={`group relative flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition cursor-pointer ${
+                    active
+                      ? 'bg-[var(--bs-card)] text-[var(--bs-spice)] shadow-sm ring-1 ring-[var(--bs-border)]'
+                      : 'text-[var(--bs-muted)] hover:bg-[var(--bs-surface)] hover:text-[var(--bs-ink)]'
+                  }`}
+                >
+                  <span className="truncate">{sub.label}</span>
+                  {active && <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        <div className="mt-3 rounded-2xl border border-[var(--bs-border)] bg-[var(--bs-surface)]/70 p-3 text-[11px]">
+          <div className="flex items-center gap-2 font-semibold text-[var(--bs-ink)]">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                connectionStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500'
+              }`}
+            />
+            {connectionStatus === 'live' ? 'Rust Core Connected' : 'Offline / Sample Mode'}
+          </div>
+          <div className="mt-1 text-[var(--bs-muted)]">Powered by @business-suite/sdk</div>
+        </div>
+      </aside>
+
+      {/* Main Column: Top Bar + Squircle Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <header className="flex h-12 shrink-0 items-center justify-between gap-2 px-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-full bs-card md:hidden cursor-pointer"
+              aria-label="Open menu"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="bs-card flex h-10 w-full max-w-[360px] items-center justify-between gap-3 rounded-full px-4 text-xs text-[var(--bs-muted)] transition hover:border-[var(--bs-spice)] cursor-pointer"
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Search className="h-3.5 w-3.5 shrink-0 text-[var(--bs-spice)]" />
+                <span className="truncate">Try searching &ldquo;invoices, orders, ledger&rdquo;</span>
+              </span>
+              <kbd className="hidden sm:inline-flex rounded-md bg-[var(--bs-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--bs-muted)]">
+                Ctrl K
+              </kbd>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Theme quick toggle */}
+            <button
+              type="button"
+              onClick={toggle}
+              title={`Switch to ${resolved === 'dark' ? 'Light' : 'Dark'} mode`}
+              className="bs-card flex h-10 w-10 items-center justify-center rounded-full text-[var(--bs-muted)] transition hover:text-[var(--bs-spice)] cursor-pointer"
+            >
+              {resolved === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            {/* Notifications */}
+            <button
+              type="button"
+              title="Notifications & Activity"
+              onClick={() => setRightDrawer((d) => (d === 'notifications' ? null : 'notifications'))}
+              className={`relative bs-card flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
+                rightDrawer === 'notifications'
+                  ? 'text-[var(--bs-spice)] ring-1 ring-[var(--bs-spice)]'
+                  : 'text-[var(--bs-muted)] hover:text-[var(--bs-ink)]'
+              }`}
+            >
+              <Bell className="h-4 w-4" />
+              <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[var(--bs-spice)]" />
+            </button>
+
+            {/* AI / Chat Drawer Trigger */}
+            <button
+              type="button"
+              title="AI Assistant & Chat (Ctrl+J)"
+              onClick={() => setRightDrawer((d) => (d === 'ai' ? null : 'ai'))}
+              className={`bs-card flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition cursor-pointer ${
+                rightDrawer === 'ai' || rightDrawer === 'chat'
+                  ? 'bg-[var(--bs-spice-soft)] text-[var(--bs-spice)] ring-1 ring-[var(--bs-spice)]'
+                  : 'text-[var(--bs-ink)] hover:text-[var(--bs-spice)]'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[var(--bs-spice)]" />
+              <span className="hidden sm:inline">Assistant</span>
+            </button>
+
+            {/* Spice-Orange Quick Create (+) */}
+            <div className="relative">
+              <button
+                type="button"
+                title="Quick Create"
+                onClick={() => setQuickCreateOpen((v) => !v)}
+                style={{ background: 'var(--bs-hero-grad)' }}
+                className="flex h-10 w-10 items-center justify-center rounded-full text-white shadow-md transition hover:scale-105 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+
+              {quickCreateOpen && (
+                <div className="bs-card squircle-sm absolute right-0 top-12 z-50 w-56 p-1.5 bs-animate-in">
+                  {QUICK_CREATE_ITEMS.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => {
+                        onNavigate(item.path);
+                        setQuickCreateOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--bs-ink)] hover:bg-[var(--bs-spice-soft)] cursor-pointer"
+                    >
+                      <span>{item.label}</span>
+                      <span className="text-[10px] font-medium text-[var(--bs-muted)]">{item.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Scrollable Main Squircle Workspace */}
+        <main className="bs-card squircle min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 pb-20 md:pb-6">
+          {children}
+        </main>
+      </div>
+
+      {/* Permanent Right Slide-Over Drawer: AI Assistant / Chat / Notifications */}
+      {rightDrawer && (
+        <aside className="bs-card squircle fixed inset-y-3 right-3 z-40 flex w-[340px] max-w-[calc(100vw-24px)] flex-col overflow-hidden bs-animate-in xl:static xl:inset-auto xl:z-auto">
+          <div className="flex items-center justify-between border-b border-[var(--bs-border)] px-4 py-3">
+            <div className="flex items-center gap-1 rounded-full bg-[var(--bs-surface)] p-1">
+              {(
+                [
+                  ['ai', 'AI', Bot],
+                  ['chat', 'Chat', MessageSquare],
+                  ['notifications', 'Alerts', Bell],
+                ] as const
+              ).map(([tab, label, Icon]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setRightDrawer(tab)}
+                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                    rightDrawer === tab
+                      ? 'bg-[var(--bs-card)] text-[var(--bs-spice)] shadow-sm'
+                      : 'text-[var(--bs-muted)] hover:text-[var(--bs-ink)]'
+                  }`}
+                >
+                  <Icon className="h-3 w-3" />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setRightDrawer(null)}
+              className="rounded-lg p-1 text-[var(--bs-muted)] hover:bg-[var(--bs-surface)] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 text-xs">
+            {rightDrawer === 'ai' && (
+              <div className="space-y-3">
+                <div
+                  style={{ background: 'var(--bs-hero-grad)' }}
+                  className="squircle-sm p-4 text-white"
+                >
+                  <div className="text-xs font-bold">Business Suite Assistant</div>
+                  <p className="mt-1 text-[11px] text-white/85">
+                    Always available beside your invoices, orders, and ledger without losing form state.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[var(--bs-surface)] p-3 text-[var(--bs-muted)]">
+                  Ask things like &ldquo;Who has the highest overdue balance?&rdquo; or &ldquo;Summarize this month&rsquo;s sales.&rdquo;
+                </div>
+              </div>
+            )}
+            {rightDrawer === 'chat' && (
+              <div className="space-y-3 text-[var(--bs-muted)]">
+                <div className="rounded-2xl bg-[var(--bs-surface)] p-4 text-center">
+                  Team & dispatch chat slot — ready to connect to realtime SSE / WebSocket.
+                </div>
+              </div>
+            )}
+            {rightDrawer === 'notifications' && (
+              <div className="space-y-2.5">
+                <div className="rounded-2xl border border-[var(--bs-border)] p-3">
+                  <div className="font-semibold text-[var(--bs-ink)]">Shell Ready</div>
+                  <div className="mt-0.5 text-[var(--bs-muted)]">
+                    Dune Light/Dark theme, Command Palette (Ctrl+K), and @business-suite/sdk are live.
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-[var(--bs-border)] p-3">
+                  <div className="font-semibold text-[var(--bs-ink)]">Activity Stream</div>
+                  <div className="mt-0.5 text-[var(--bs-muted)]">
+                    Portal read receipts, Razorpay settlements, and overdue alerts will appear here.
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* Mobile Slide-Over Menu */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex bg-black/50 backdrop-blur-sm md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="bs-card h-full w-72 overflow-y-auto p-4 bs-animate-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div className="font-extrabold text-[var(--bs-ink)]">Business Suite</div>
+              <button type="button" onClick={() => setMobileMenuOpen(false)}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {APPS.map((app) => (
+              <div key={app.id} className="mb-3">
+                <div className="mb-1 px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--bs-muted)]">
+                  {app.label}
+                </div>
+                {app.subpages.map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => {
+                      onNavigate(sub.path);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`block w-full rounded-xl px-3 py-2 text-left text-xs font-semibold ${
+                      currentPath === sub.path
+                        ? 'bg-[var(--bs-spice-soft)] text-[var(--bs-spice)]'
+                        : 'text-[var(--bs-ink)]'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Floating Bottom Dock */}
+      <nav
+        style={{ boxShadow: 'var(--bs-shadow-rail)' }}
+        className="fixed bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full bg-[var(--bs-rail)] px-2.5 py-1.5 text-white md:hidden"
+      >
+        {APPS.slice(0, 5).map((app) => {
+          const Icon = app.icon;
+          const active = app.id === activeApp.id;
+          return (
+            <button
+              key={app.id}
+              type="button"
+              onClick={() => onNavigate(app.path)}
+              className={`flex h-9 w-9 items-center justify-center rounded-full transition ${
+                active ? 'bg-[var(--bs-spice)] text-white' : 'text-white/65'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+            </button>
+          );
+        })}
+      </nav>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={onNavigate}
+      />
+    </div>
+  );
+};

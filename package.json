@@ -14,6 +14,8 @@
     "dev:local": "concurrently \"npm run backend\" \"npm run dev\"",
     "dev:portal": "npm --prefix apps/customer-portal run dev",
     "build:portal": "npm --prefix apps/customer-portal run build",
+    "dev:web": "npm --prefix apps/business-suite-web run dev",
+    "build:web": "npm --prefix apps/business-suite-web run build",
     "test:rust": "cargo test --manifest-path packages/suite-core/Cargo.toml",
     "diagnose": "node services/api/main/diagnose-connectivity.js",
     "migrate:ledger:preview": "node services/api/core/db/migrate-ledger.js --dry-run",
