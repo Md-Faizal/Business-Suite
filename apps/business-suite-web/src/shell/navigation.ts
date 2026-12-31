@@ -113,6 +113,7 @@ export const APPS: AppDef[] = [
     path: '/settings/billing',
     icon: Settings,
     subpages: [
+      { id: 'appearance', label: 'Appearance & Themes', path: '/settings/appearance' },
       { id: 'billing', label: 'Billing & Invoices', path: '/settings/billing' },
       { id: 'email', label: 'Email Reminders', path: '/settings/email' },
       { id: 'profile', label: 'Profile & Security', path: '/settings/profile' },

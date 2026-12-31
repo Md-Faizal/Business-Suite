@@ -6,6 +6,7 @@ import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 import { AppShell } from '@/shell/AppShell';
 import { APPS } from '@/shell/navigation';
 import { BillingDashboard } from '@/features/billing/BillingDashboard';
+import { ThemeSettings } from '@/features/settings/ThemeSettings';
 import { PillBadge, SquircleCard } from '@/shared/ui/Primitives';
 
 const AppInner: React.FC = () => {
@@ -74,6 +75,8 @@ const AppInner: React.FC = () => {
           isLive={connectionStatus === 'live'}
           onNavigate={navigate}
         />
+      ) : path === '/settings/appearance' ? (
+        <ThemeSettings />
       ) : (
         <div className="flex h-full min-h-[360px] flex-col items-center justify-center p-6 text-center bs-animate-in">
           <SquircleCard variant="surface" className="max-w-md p-8">

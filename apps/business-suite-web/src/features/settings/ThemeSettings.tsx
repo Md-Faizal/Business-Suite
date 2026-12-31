@@ -1,0 +1,334 @@
+import React, { useRef, useState } from 'react';
+import { Check, ImagePlus, Monitor, Moon, Palette, Plus, Sun, Trash2 } from 'lucide-react';
+import {
+  PREMADE_BACKGROUNDS,
+  PREMADE_THEMES,
+  useTheme,
+} from '@/shared/theme/ThemeProvider';
+import { PillBadge, SquircleCard } from '@/shared/ui/Primitives';
+
+export const ThemeSettings: React.FC = () => {
+  const {
+    mode,
+    setMode,
+    activeThemeId,
+    customThemes,
+    background,
+    selectTheme,
+    saveCustomTheme,
+    deleteCustomTheme,
+    setBackground,
+  } = useTheme();
+
+  const [name, setName] = useState('My Custom Theme');
+  const [accent, setAccent] = useState('#e05a1e');
+  const [accent2, setAccent2] = useState('#f59e0b');
+  const [sand, setSand] = useState('#c8a57d');
+  const [lightBg, setLightBg] = useState('#f5f3ef');
+  const [darkBg, setDarkBg] = useState('#090807');
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const previewGrad = `linear-gradient(145deg, ${accent} 0%, ${accent2} 100%)`;
+
+  const handleSaveCustom = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    saveCustomTheme({
+      name: name.trim(),
+      description: 'Custom saved palette',
+      accent,
+      accent2,
+      sand,
+      lightBg,
+      darkBg,
+      heroGrad: previewGrad,
+    });
+    setName('My Custom Theme');
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setBackground({
+          type: 'image',
+          value: reader.result,
+          blur: 6,
+          dim: 35,
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const allThemes = [...PREMADE_THEMES, ...customThemes];
+
+  return (
+    <div className="space-y-6 bs-animate-in">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--bs-ink)]">
+            Appearance & Themes
+          </h1>
+          <p className="mt-0.5 text-xs text-[var(--bs-muted)]">
+            Pick a premade palette, switch Light/Dark, build your own gradient theme, or set a custom background.
+          </p>
+        </div>
+
+        <div className="inline-flex items-center gap-1 rounded-full bg-[var(--bs-surface)] p-1 border border-[var(--bs-border)]">
+          {(
+            [
+              ['light', 'Light', Sun],
+              ['dark', 'Dark', Moon],
+              ['system', 'Auto', Monitor],
+            ] as const
+          ).map(([val, label, Icon]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setMode(val)}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                mode === val
+                  ? 'bg-[var(--bs-ink)] text-[var(--bs-card)] shadow-sm'
+                  : 'text-[var(--bs-muted)] hover:text-[var(--bs-ink)]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Premade + Saved Custom Themes */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--bs-muted)]">
+          <Palette className="h-3.5 w-3.5 text-[var(--bs-spice)]" />
+          Premade & Saved Themes
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {allThemes.map((t) => {
+            const active = t.id === activeThemeId;
+            return (
+              <div
+                key={t.id}
+                onClick={() => selectTheme(t.id)}
+                className={`squircle-sm p-3.5 cursor-pointer transition-all ${
+                  active
+                    ? 'bs-card ring-2 ring-[var(--bs-spice)]'
+                    : 'bs-card hover:ring-1 hover:ring-[var(--bs-border)]'
+                }`}
+              >
+                <div
+                  style={{ background: t.heroGrad }}
+                  className="relative h-20 w-full rounded-xl p-2.5 flex items-end justify-between"
+                >
+                  <div className="flex items-center gap-1">
+                    <span className="h-4 w-4 rounded-full border border-white/50" style={{ background: t.accent }} />
+                    <span className="h-4 w-4 rounded-full border border-white/50" style={{ background: t.accent2 }} />
+                    <span className="h-4 w-4 rounded-full border border-white/50" style={{ background: t.sand }} />
+                  </div>
+                  {active && (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-black shadow">
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-extrabold text-[var(--bs-ink)]">
+                        {t.name}
+                      </span>
+                      {t.custom && <PillBadge tone="sand">Custom</PillBadge>}
+                    </div>
+                    <div className="truncate text-[11px] text-[var(--bs-muted)]">{t.description}</div>
+                  </div>
+                  {t.custom && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteCustomTheme(t.id);
+                      }}
+                      className="rounded-lg p-1.5 text-[var(--bs-muted)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                      title="Delete custom theme"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Custom Theme Builder */}
+      <SquircleCard variant="surface" className="p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-extrabold text-[var(--bs-ink)]">Create Custom Theme</h2>
+            <p className="text-[11px] text-[var(--bs-muted)]">
+              Mix your own accent, gradient, sand, and light/dark canvas colors.
+            </p>
+          </div>
+          <div
+            style={{ background: previewGrad }}
+            className="hidden sm:flex h-9 w-28 items-center justify-center rounded-full text-[11px] font-bold text-white shadow"
+          >
+            Live Gradient
+          </div>
+        </div>
+
+        <form onSubmit={handleSaveCustom} className="grid grid-cols-1 gap-4 md:grid-cols-6">
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-[11px] font-bold text-[var(--bs-muted)]">Theme Name</label>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="bs-card w-full rounded-xl px-3 py-2 text-xs text-[var(--bs-ink)] outline-none"
+              placeholder="e.g. Solar Flare"
+            />
+          </div>
+
+          {(
+            [
+              ['Primary Accent', accent, setAccent],
+              ['Gradient End', accent2, setAccent2],
+              ['Warm Sand', sand, setSand],
+              ['Light Canvas', lightBg, setLightBg],
+            ] as const
+          ).map(([label, val, setter]) => (
+            <div key={label}>
+              <label className="mb-1 block text-[11px] font-bold text-[var(--bs-muted)]">{label}</label>
+              <label className="bs-card flex items-center gap-2 rounded-xl px-2.5 py-1.5 cursor-pointer">
+                <input
+                  type="color"
+                  value={val}
+                  onChange={(e) => setter(e.target.value)}
+                  className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
+                />
+                <span className="font-mono text-[11px] font-semibold text-[var(--bs-ink)]">{val}</span>
+              </label>
+            </div>
+          ))}
+
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-[11px] font-bold text-[var(--bs-muted)]">Dark Canvas</label>
+            <label className="bs-card flex items-center gap-2 rounded-xl px-2.5 py-1.5 cursor-pointer">
+              <input
+                type="color"
+                value={darkBg}
+                onChange={(e) => setDarkBg(e.target.value)}
+                className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
+              />
+              <span className="font-mono text-[11px] font-semibold text-[var(--bs-ink)]">{darkBg}</span>
+            </label>
+          </div>
+
+          <div className="md:col-span-4 flex items-end justify-end">
+            <button
+              type="submit"
+              style={{ background: previewGrad }}
+              className="inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold text-white shadow cursor-pointer transition hover:opacity-95"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Save & Apply Theme
+            </button>
+          </div>
+        </form>
+      </SquircleCard>
+
+      {/* Custom Backgrounds */}
+      <SquircleCard variant="surface" className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold text-[var(--bs-ink)]">Custom Background</h2>
+            <p className="text-[11px] text-[var(--bs-muted)]">
+              Choose a premade atmospheric gradient or upload your own wallpaper image.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="bs-card inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--bs-ink)] cursor-pointer hover:text-[var(--bs-spice)]"
+            >
+              <ImagePlus className="h-3.5 w-3.5" />
+              Upload Image
+            </button>
+            {background.type !== 'none' && (
+              <button
+                type="button"
+                onClick={() => setBackground({ type: 'none', value: '', blur: 0, dim: 0 })}
+                className="rounded-full border border-[var(--bs-border)] px-3 py-1.5 text-xs font-semibold text-[var(--bs-muted)] hover:text-rose-500 cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {PREMADE_BACKGROUNDS.map((bg) => {
+            const active = background.type === 'gradient' && background.value === bg.value;
+            return (
+              <button
+                key={bg.id}
+                type="button"
+                onClick={() => setBackground({ type: 'gradient', value: bg.value, blur: 0, dim: 0 })}
+                className={`overflow-hidden rounded-xl border text-left transition cursor-pointer ${
+                  active ? 'border-[var(--bs-spice)] ring-2 ring-[var(--bs-spice)]' : 'border-[var(--bs-border)]'
+                }`}
+              >
+                <div style={{ background: bg.value }} className="h-16 w-full" />
+                <div className="bg-[var(--bs-card)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--bs-ink)]">
+                  {bg.label}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {background.type === 'image' && (
+          <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
+            <label className="text-xs font-semibold text-[var(--bs-ink)]">
+              Blur ({background.blur}px)
+              <input
+                type="range"
+                min={0}
+                max={24}
+                value={background.blur}
+                onChange={(e) => setBackground({ ...background, blur: Number(e.target.value) })}
+                className="mt-1 w-full accent-[var(--bs-spice)]"
+              />
+            </label>
+            <label className="text-xs font-semibold text-[var(--bs-ink)]">
+              Dim Overlay ({background.dim}%)
+              <input
+                type="range"
+                min={0}
+                max={80}
+                value={background.dim}
+                onChange={(e) => setBackground({ ...background, dim: Number(e.target.value) })}
+                className="mt-1 w-full accent-[var(--bs-spice)]"
+              />
+            </label>
+          </div>
+        )}
+      </SquircleCard>
+    </div>
+  );
+};

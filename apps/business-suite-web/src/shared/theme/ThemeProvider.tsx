@@ -2,20 +2,151 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+export interface ThemePalette {
+  id: string;
+  name: string;
+  description: string;
+  accent: string;
+  accent2: string;
+  sand: string;
+  lightBg: string;
+  darkBg: string;
+  heroGrad: string;
+  custom?: boolean;
+}
+
+export interface BackgroundConfig {
+  type: 'none' | 'gradient' | 'image';
+  value: string;
+  blur: number;
+  dim: number;
+}
+
+export const PREMADE_THEMES: ThemePalette[] = [
+  {
+    id: 'dune',
+    name: 'Dune Spice',
+    description: 'Obsidian, warm sand & spice orange',
+    accent: '#e05a1e',
+    accent2: '#f59e0b',
+    sand: '#c8a57d',
+    lightBg: '#f5f3ef',
+    darkBg: '#090807',
+    heroGrad: 'linear-gradient(145deg, #e05a1e 0%, #c94814 55%, #8f310c 100%)',
+  },
+  {
+    id: 'violet-lime',
+    name: 'Codename Violet',
+    description: 'Electric violet & lime highlights',
+    accent: '#5b3fe0',
+    accent2: '#d6f36a',
+    sand: '#9a96b3',
+    lightBg: '#dedcec',
+    darkBg: '#0e0b1f',
+    heroGrad: 'linear-gradient(145deg, #5b3fe0 0%, #4328b8 58%, #281575 100%)',
+  },
+  {
+    id: 'arrakis-ember',
+    name: 'Arrakis Ember',
+    description: 'Crimson terracotta & molten gold',
+    accent: '#dc2626',
+    accent2: '#fb923c',
+    sand: '#d6a488',
+    lightBg: '#f7f1ee',
+    darkBg: '#0d0707',
+    heroGrad: 'linear-gradient(145deg, #dc2626 0%, #b91c1c 55%, #7f1d1d 100%)',
+  },
+  {
+    id: 'emerald-sage',
+    name: 'Caladan Sage',
+    description: 'Deep emerald & misty botanical tones',
+    accent: '#059669',
+    accent2: '#34d399',
+    sand: '#94b4a8',
+    lightBg: '#eef5f2',
+    darkBg: '#070f0c',
+    heroGrad: 'linear-gradient(145deg, #059669 0%, #047857 55%, #064e3b 100%)',
+  },
+  {
+    id: 'ocean-slate',
+    name: 'Oceanic Slate',
+    description: 'Crisp indigo, cyan & cool slate',
+    accent: '#2563eb',
+    accent2: '#06b6d4',
+    sand: '#8da4c2',
+    lightBg: '#eff3f8',
+    darkBg: '#080c14',
+    heroGrad: 'linear-gradient(145deg, #2563eb 0%, #1d4ed8 55%, #1e3a8a 100%)',
+  },
+  {
+    id: 'rose-dusk',
+    name: 'Rose Dusk',
+    description: 'Velvet plum, rose quartz & champagne',
+    accent: '#e11d48',
+    accent2: '#f472b6',
+    sand: '#c9a7b2',
+    lightBg: '#f8f0f3',
+    darkBg: '#12080d',
+    heroGrad: 'linear-gradient(145deg, #e11d48 0%, #be123c 55%, #881337 100%)',
+  },
+];
+
+export const PREMADE_BACKGROUNDS = [
+  {
+    id: 'dune-dusk',
+    label: 'Dune Dusk',
+    value: 'radial-gradient(circle at 18% 20%, rgba(224,90,30,0.28), transparent 46%), radial-gradient(circle at 82% 80%, rgba(245,158,11,0.22), transparent 46%), linear-gradient(135deg, #1b120d 0%, #3a1f12 50%, #120d0a 100%)',
+  },
+  {
+    id: 'desert-mist',
+    label: 'Desert Mist',
+    value: 'radial-gradient(circle at 12% 15%, rgba(224,90,30,0.16), transparent 42%), radial-gradient(circle at 88% 85%, rgba(200,165,125,0.28), transparent 48%), linear-gradient(135deg, #faf7f2 0%, #efe6da 100%)',
+  },
+  {
+    id: 'violet-nebula',
+    label: 'Violet Nebula',
+    value: 'radial-gradient(circle at 20% 25%, rgba(91,63,224,0.34), transparent 48%), radial-gradient(circle at 82% 72%, rgba(214,243,106,0.22), transparent 45%), linear-gradient(135deg, #0e0b1f 0%, #1e1642 60%, #090714 100%)',
+  },
+  {
+    id: 'ocean-glass',
+    label: 'Ocean Glass',
+    value: 'radial-gradient(circle at 15% 20%, rgba(37,99,235,0.30), transparent 45%), radial-gradient(circle at 85% 80%, rgba(6,182,212,0.22), transparent 45%), linear-gradient(135deg, #071120 0%, #10243d 55%, #060b14 100%)',
+  },
+];
+
 interface ThemeContextValue {
   mode: ThemeMode;
   resolved: 'light' | 'dark';
+  activeThemeId: string;
+  activeTheme: ThemePalette;
+  customThemes: ThemePalette[];
+  background: BackgroundConfig;
   setMode: (next: ThemeMode) => void;
   toggle: () => void;
+  selectTheme: (id: string) => void;
+  saveCustomTheme: (palette: Omit<ThemePalette, 'id' | 'custom'>) => void;
+  deleteCustomTheme: (id: string) => void;
+  setBackground: (bg: BackgroundConfig) => void;
 }
 
-const STORAGE_KEY = 'bs_theme_mode';
+const MODE_KEY = 'bs_theme_mode';
+const THEME_ID_KEY = 'bs_theme_palette_id';
+const CUSTOM_THEMES_KEY = 'bs_custom_themes';
+const BG_KEY = 'bs_custom_background';
 
 const ThemeContext = createContext<ThemeContextValue>({
   mode: 'system',
   resolved: 'light',
+  activeThemeId: 'dune',
+  activeTheme: PREMADE_THEMES[0],
+  customThemes: [],
+  background: { type: 'none', value: '', blur: 0, dim: 0 },
   setMode: () => {},
   toggle: () => {},
+  selectTheme: () => {},
+  saveCustomTheme: () => {},
+  deleteCustomTheme: () => {},
+  setBackground: () => {},
 });
 
 function getSystemTheme(): 'light' | 'dark' {
@@ -23,14 +154,47 @@ function getSystemTheme(): 'light' | 'dark' {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 6) return `rgba(224, 90, 30, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mode, setModeState] = useState<ThemeMode>(() => {
-    if (typeof window === 'undefined') return 'system';
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+    const saved = typeof window !== 'undefined' ? window.localStorage.getItem(MODE_KEY) : null;
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light';
   });
 
   const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>(getSystemTheme);
+
+  const [customThemes, setCustomThemes] = useState<ThemePalette[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = window.localStorage.getItem(CUSTOM_THEMES_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [activeThemeId, setActiveThemeId] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'dune';
+    return window.localStorage.getItem(THEME_ID_KEY) || 'dune';
+  });
+
+  const [background, setBackgroundState] = useState<BackgroundConfig>(() => {
+    if (typeof window === 'undefined') return { type: 'none', value: '', blur: 0, dim: 0 };
+    try {
+      const raw = window.localStorage.getItem(BG_KEY);
+      return raw ? JSON.parse(raw) : { type: 'none', value: '', blur: 0, dim: 0 };
+    } catch {
+      return { type: 'none', value: '', blur: 0, dim: 0 };
+    }
+  });
 
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -41,20 +205,85 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const resolved: 'light' | 'dark' = mode === 'system' ? systemTheme : mode;
+  const allThemes = [...PREMADE_THEMES, ...customThemes];
+  const activeTheme = allThemes.find((t) => t.id === activeThemeId) || PREMADE_THEMES[0];
 
   useEffect(() => {
-    document.documentElement.dataset.theme = resolved;
-  }, [resolved]);
+    const root = document.documentElement;
+    root.dataset.theme = resolved;
+    root.style.setProperty('--bs-spice', activeTheme.accent);
+    root.style.setProperty('--bs-spice-2', activeTheme.accent2);
+    root.style.setProperty('--bs-sand', activeTheme.sand);
+    root.style.setProperty('--bs-hero-grad', activeTheme.heroGrad);
+    root.style.setProperty('--bs-spice-soft', hexToRgba(activeTheme.accent, resolved === 'dark' ? 0.18 : 0.12));
+    root.style.setProperty('--bs-sand-soft', hexToRgba(activeTheme.sand, resolved === 'dark' ? 0.16 : 0.22));
+    root.style.setProperty('--bs-bg', resolved === 'dark' ? activeTheme.darkBg : activeTheme.lightBg);
+    root.style.setProperty(
+      '--bs-expand-grad',
+      resolved === 'dark'
+        ? `linear-gradient(155deg, ${hexToRgba(activeTheme.accent, 0.22)} 0%, #171310 52%, ${hexToRgba(activeTheme.accent2, 0.10)} 100%)`
+        : `linear-gradient(155deg, ${hexToRgba(activeTheme.accent, 0.12)} 0%, #ffffff 48%, ${hexToRgba(activeTheme.sand, 0.18)} 100%)`
+    );
+    root.style.setProperty(
+      '--bs-hatch',
+      `repeating-linear-gradient(-55deg, ${hexToRgba(activeTheme.accent, resolved === 'dark' ? 0.45 : 0.35)} 0px, ${hexToRgba(activeTheme.accent, resolved === 'dark' ? 0.45 : 0.35)} 3px, transparent 3px, transparent 7px)`
+    );
+  }, [resolved, activeTheme]);
 
   const setMode = (next: ThemeMode) => {
     setModeState(next);
-    window.localStorage.setItem(STORAGE_KEY, next);
+    window.localStorage.setItem(MODE_KEY, next);
   };
 
   const toggle = () => setMode(resolved === 'dark' ? 'light' : 'dark');
 
+  const selectTheme = (id: string) => {
+    setActiveThemeId(id);
+    window.localStorage.setItem(THEME_ID_KEY, id);
+  };
+
+  const saveCustomTheme = (palette: Omit<ThemePalette, 'id' | 'custom'>) => {
+    const id = `custom_${Date.now()}`;
+    const created: ThemePalette = { ...palette, id, custom: true };
+    const next = [created, ...customThemes];
+    setCustomThemes(next);
+    window.localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(next));
+    selectTheme(id);
+  };
+
+  const deleteCustomTheme = (id: string) => {
+    const next = customThemes.filter((t) => t.id !== id);
+    setCustomThemes(next);
+    window.localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(next));
+    if (activeThemeId === id) selectTheme('dune');
+  };
+
+  const setBackground = (bg: BackgroundConfig) => {
+    setBackgroundState(bg);
+    try {
+      window.localStorage.setItem(BG_KEY, JSON.stringify(bg));
+    } catch {
+      // Ignore quota errors for very large uploaded images
+    }
+  };
+
   return (
-    <ThemeContext.Provider value={{ mode, resolved, setMode, toggle }}>
+    <ThemeContext.Provider
+      value={{
+        mode,
+        resolved,
+        activeThemeId,
+        activeTheme,
+        customThemes,
+        background,
+        setMode,
+        toggle,
+        selectTheme,
+        saveCustomTheme,
+        deleteCustomTheme,
+        setBackground,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );
