@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Hammer } from 'lucide-react';
 import type { LedgerCustomerRow } from '@business-suite/sdk';
-import { PillBadge, SquircleCard, ThemeProvider } from '@business-suite/ui';
+import { PillBadge, SquircleCard, ThemeProvider, WorkspaceProvider } from '@business-suite/ui';
 import { sdk } from '@/shared/api/sdk';
 import { AppShell } from '@/shell/AppShell';
 import { APPS } from '@/shell/navigation';
 import { BillingDashboard } from '@/features/billing/BillingDashboard';
 import { ThemeSettings } from '@/features/settings/ThemeSettings';
+import { WorkspaceSettings } from '@/features/settings/WorkspaceSettings';
 
 const AppInner: React.FC = () => {
   const [path, setPath] = useState<string>(() => {
@@ -88,6 +89,8 @@ const AppInner: React.FC = () => {
         />
       ) : path === '/settings/appearance' ? (
         <ThemeSettings />
+      ) : path === '/settings/workspace' || path === '/settings/billing' ? (
+        <WorkspaceSettings />
       ) : (
         <div className="flex h-full min-h-[360px] flex-col items-center justify-center p-6 text-center bs-animate-in">
           <SquircleCard variant="surface" className="max-w-md p-8">
@@ -123,6 +126,8 @@ const AppInner: React.FC = () => {
 
 export const App: React.FC = () => (
   <ThemeProvider>
-    <AppInner />
+    <WorkspaceProvider>
+      <AppInner />
+    </WorkspaceProvider>
   </ThemeProvider>
 );

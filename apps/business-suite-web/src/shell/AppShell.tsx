@@ -5,6 +5,7 @@ import {
   Check,
   ChevronRight,
   LayoutGrid,
+  Lock,
   LogOut,
   Menu,
   MessageSquare,
@@ -18,7 +19,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { AnimatedSegmentedSlider, useTheme } from '@business-suite/ui';
+import { AnimatedSegmentedSlider, useTheme, useWorkspace } from '@business-suite/ui';
 import { APPS, QUICK_CREATE_ITEMS } from './navigation';
 import { CommandPalette } from './CommandPalette';
 
@@ -57,6 +58,14 @@ export const AppShell: React.FC<AppShellProps> = ({
     dockShowAtTop,
     dockShowAtBottom,
   } = useTheme();
+  const {
+    workspace,
+    ownerInitials,
+    fiscalYears,
+    activeFiscalYear,
+    isActiveFiscalYearLocked,
+    setActiveFiscalYear,
+  } = useWorkspace();
   const [dockScrollHidden, setDockScrollHidden] = useState(false);
   const lastScrollTopRef = useRef(0);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -224,15 +233,25 @@ export const AppShell: React.FC<AppShellProps> = ({
         className="relative z-40 hidden md:flex w-[58px] shrink-0 flex-col items-center justify-between rounded-[26px] py-4 text-white"
       >
         <div className="flex flex-col items-center gap-3">
-          {/* Dune Spice Brand Mark */}
+          {/* Organization Brand Logo (default UCA seal or uploaded logo) */}
           <button
             type="button"
             onClick={() => onNavigate('/billing/dashboard')}
-            title="Business Suite"
+            title={workspace.orgName || workspace.appName}
             style={{ background: 'var(--bs-hero-grad)' }}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-extrabold tracking-tight text-white shadow-lg cursor-pointer transition hover:scale-105"
+            className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full text-sm font-extrabold tracking-tight text-white shadow-lg cursor-pointer transition hover:scale-105"
           >
-            BS
+            {workspace.logoDataUrl ? (
+              <img
+                src={workspace.logoDataUrl}
+                alt={workspace.orgName || workspace.appName}
+                className={`h-full w-full ${
+                  workspace.isDefaultLogo ? 'p-1 object-contain brightness-0 invert' : 'object-cover'
+                }`}
+              />
+            ) : (
+              workspace.orgShortCode.slice(0, 2).toUpperCase() || ownerInitials
+            )}
           </button>
 
           <nav className="mt-2 flex flex-col items-center gap-2">
@@ -319,7 +338,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             style={{ background: 'var(--bs-avatar-grad, var(--bs-hero-grad))' }}
             className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 text-xs font-bold text-white cursor-pointer transition hover:scale-105 shadow-md"
           >
-            MF
+            {ownerInitials}
           </button>
 
           {profileOpen && (
@@ -337,11 +356,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                   style={{ background: 'var(--bs-avatar-grad, var(--bs-hero-grad))' }}
                   className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold text-white"
                 >
-                  MF
+                  {ownerInitials}
                 </div>
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-bold">Mohammad Faizal</div>
-                  <div className="truncate text-[11px] text-[var(--bs-muted)]">Owner · UCA</div>
+                  <div className="truncate text-xs font-bold">{workspace.ownerName || 'Administrator'}</div>
+                  <div className="truncate text-[11px] text-[var(--bs-muted)]">
+                    {workspace.ownerRole || 'Owner'}
+                    {workspace.orgName ? ` · ${workspace.orgName}` : ''}
+                  </div>
                 </div>
               </div>
 
@@ -443,7 +465,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         >
         <div className="px-2">
           <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--bs-shell-muted,var(--bs-muted))]">
-            Business Suite
+            {workspace.appName || 'Business Suite'}
           </div>
           <div className="mt-0.5 text-lg font-extrabold tracking-tight text-[var(--bs-shell-ink,var(--bs-ink))]">
             {activeApp.label}
@@ -517,6 +539,38 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Active Fiscal Year Switcher */}
+            {activeFiscalYear && (
+              <div className="hidden sm:flex items-center">
+                <label
+                  title={
+                    isActiveFiscalYearLocked
+                      ? `${activeFiscalYear.label} is locked (click Settings to unlock with warning)`
+                      : `Active Fiscal Year: ${activeFiscalYear.label}`
+                  }
+                  className={`bs-card inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold transition ${
+                    isActiveFiscalYearLocked
+                      ? 'text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/40'
+                      : 'text-[var(--bs-ink)]'
+                  }`}
+                >
+                  {isActiveFiscalYearLocked && <Lock className="h-3 w-3 shrink-0" />}
+                  <select
+                    aria-label="Active fiscal year"
+                    value={activeFiscalYear.id}
+                    onChange={(e) => setActiveFiscalYear(e.target.value)}
+                    className="bg-transparent outline-none cursor-pointer pr-0.5 font-bold"
+                  >
+                    {fiscalYears.map((fy) => (
+                      <option key={fy.id} value={fy.id} className="bg-[var(--bs-card)] text-[var(--bs-ink)]">
+                        {fy.label}{fy.status === 'locked' ? ' (Locked)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+
             {/* Theme switcher (Light / Dark / System) */}
             <div className="relative shrink-0">
               <button
@@ -723,6 +777,23 @@ export const AppShell: React.FC<AppShellProps> = ({
                 : 'md:pb-6'
             }`}
           >
+            {isActiveFiscalYearLocked && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-[var(--bs-ink)]">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    <strong>{activeFiscalYear.label}</strong> is locked ({activeFiscalYear.startDate} to {activeFiscalYear.endDate}). Records are read-only until unlocked with a warning.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/settings/workspace')}
+                  className="shrink-0 rounded-full bg-amber-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-amber-700 cursor-pointer"
+                >
+                  Unlock in Settings
+                </button>
+              </div>
+            )}
             {children}
           </main>
 
@@ -762,7 +833,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       >
                         <div className="mb-1.5 flex items-center justify-between px-2">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--bs-muted)]">
-                            Business Suite
+                            {workspace.appName || 'Business Suite'}
                           </span>
                           <span className="text-[10px] font-medium text-[var(--bs-muted)]">
                             Switch App

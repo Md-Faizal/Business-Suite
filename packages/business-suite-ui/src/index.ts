@@ -15,3 +15,11 @@ export {
   type ThemeMode,
   type ThemePalette,
 } from './ThemeProvider';
+export {
+  computeFiscalYearForDate,
+  DEFAULT_LOGO_URL,
+  useWorkspace,
+  WorkspaceProvider,
+  type FiscalYearRecord,
+  type WorkspaceConfig,
+} from './WorkspaceProvider';
