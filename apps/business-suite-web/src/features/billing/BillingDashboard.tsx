@@ -263,7 +263,7 @@ export const BillingDashboard: React.FC<BillingDashboardProps> = ({
       </div>
 
       {/* Proportional Customer Share Strip */}
-      <div className="flex flex-wrap items-center gap-2 rounded-full bg-[var(--bs-surface)] p-1.5 border border-[var(--bs-border)]">
+      <div className="flex flex-col gap-2 rounded-2xl sm:flex-row sm:items-center sm:rounded-full bg-[var(--bs-surface)] p-1.5 border border-[var(--bs-border)]">
         <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
           {stats.list.slice(0, 4).map((c, idx) => {
             const share =
@@ -274,7 +274,7 @@ export const BillingDashboard: React.FC<BillingDashboardProps> = ({
                 type="button"
                 onClick={() => setExpandedId(c.id)}
                 style={{ flexGrow: Math.max(12, Math.round(share)) }}
-                className="bs-card flex min-w-[120px] items-center justify-between gap-2 rounded-full px-2.5 py-1 text-left transition hover:ring-1 hover:ring-[var(--bs-spice)] cursor-pointer"
+                className="bs-card flex min-w-[115px] flex-1 sm:flex-initial items-center justify-between gap-2 rounded-full px-2.5 py-1 text-left transition hover:ring-1 hover:ring-[var(--bs-spice)] cursor-pointer"
               >
                 <span className="flex items-center gap-1.5 min-w-0">
                   <span

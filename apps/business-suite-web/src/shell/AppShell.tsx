@@ -94,9 +94,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       <aside
         style={{
           background: 'var(--bs-rail-grad, var(--bs-rail))',
+          backgroundColor: 'var(--bs-rail)',
           boxShadow: 'var(--bs-shadow-rail)',
         }}
-        className="relative z-10 hidden md:flex w-[58px] shrink-0 flex-col items-center justify-between rounded-[26px] py-4 text-white border border-white/10"
+        className="relative z-40 hidden md:flex w-[58px] shrink-0 flex-col items-center justify-between rounded-[26px] py-4 text-white"
       >
         <div className="flex flex-col items-center gap-3">
           {/* Dune Spice Brand Mark */}
@@ -159,10 +160,15 @@ export const AppShell: React.FC<AppShellProps> = ({
           </button>
 
           {profileOpen && (
-            <div
-              className="bs-card squircle-sm absolute bottom-0 left-[68px] z-50 w-60 p-3 text-[var(--bs-ink)] bs-animate-in"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setProfileOpen(false)}
+              />
+              <div
+                className="bs-card squircle-sm fixed bottom-4 left-[76px] z-50 w-64 p-3 text-[var(--bs-ink)] bs-animate-in shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
               <div className="flex items-center gap-2.5 border-b border-[var(--bs-border)] pb-3">
                 <div
                   style={{ background: 'var(--bs-avatar-grad, var(--bs-hero-grad))' }}
@@ -238,6 +244,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 </button>
               </div>
             </div>
+            </>
           )}
         </div>
       </aside>
@@ -393,7 +400,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </header>
 
         {/* Scrollable Main Squircle Workspace */}
-        <main className="bs-card squircle min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 pb-20 md:pb-6">
+        <main className="bs-card squircle min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 pb-24 md:pb-6">
           {children}
         </main>
       </div>
@@ -526,9 +533,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       <nav
         style={{
           background: 'var(--bs-rail-grad, var(--bs-rail))',
+          backgroundColor: 'var(--bs-rail)',
           boxShadow: 'var(--bs-shadow-rail)',
         }}
-        className="fixed bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full px-2.5 py-1.5 text-white border border-white/10 md:hidden"
+        className="fixed bottom-[max(12px,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-1 rounded-full px-2.5 py-1.5 text-white md:hidden"
       >
         {APPS.slice(0, 5).map((app) => {
           const Icon = app.icon;

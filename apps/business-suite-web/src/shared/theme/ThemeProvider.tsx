@@ -316,11 +316,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       root.style.setProperty('--bs-shell-border', 'rgba(23, 19, 16, 0.16)');
     }
 
-    // Harmonize floating rail & obsidian cards subtly with the active theme
-    root.style.setProperty('--bs-rail', mixWithBlack(activeTheme.darkBg, 1.35));
+    // Harmonize floating rail & obsidian cards cleanly with the active theme (solid opaque base, no top sliver)
+    const railBase = mixWithBlack(activeTheme.darkBg, 1.35);
+    root.style.setProperty('--bs-rail', railBase);
     root.style.setProperty(
       '--bs-rail-grad',
-      `linear-gradient(180deg, ${hexToRgba(activeTheme.accent, 0.18)} 0%, ${mixWithBlack(activeTheme.darkBg, 1.25)} 34%, ${activeTheme.darkBg} 100%)`
+      `linear-gradient(180deg, ${hexToRgba(activeTheme.accent, 0.22)} 0%, ${mixWithBlack(activeTheme.darkBg, 1.25)} 36%, ${activeTheme.darkBg} 100%), ${railBase}`
     );
     root.style.setProperty(
       '--bs-avatar-grad',
