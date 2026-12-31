@@ -399,6 +399,30 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
         </header>
 
+        {/* Tablet Subpage Pill Strip (768px–1023px, when tree sidebar is collapsed) */}
+        <nav
+          aria-label={`${activeApp.label} subpages`}
+          className="hidden md:flex lg:hidden shrink-0 items-center gap-1.5 overflow-x-auto px-1 pb-0.5"
+        >
+          {activeApp.subpages.map((sub) => {
+            const active = currentPath === sub.path;
+            return (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => onNavigate(sub.path)}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  active
+                    ? 'bg-[var(--bs-spice)] text-[var(--bs-on-accent,#ffffff)] shadow-sm'
+                    : 'bs-card text-[var(--bs-muted)] hover:text-[var(--bs-ink)]'
+                }`}
+              >
+                {sub.label}
+              </button>
+            );
+          })}
+        </nav>
+
         {/* Scrollable Main Squircle Workspace */}
         <main className="bs-card squircle min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 pb-24 md:pb-6">
           {children}
