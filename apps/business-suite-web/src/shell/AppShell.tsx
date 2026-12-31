@@ -4,6 +4,7 @@ import {
   Bot,
   Check,
   ChevronRight,
+  ChevronUp,
   LayoutGrid,
   LogOut,
   Menu,
@@ -64,6 +65,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [dockAppMenuOpen, setDockAppMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rightDrawer, setRightDrawer] = useState<RightDrawerTab>(null);
   const [subSidebarOpen, setSubSidebarOpen] = useState<boolean>(() => {
@@ -152,6 +154,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   useEffect(() => {
     lastScrollTopRef.current = mainRef.current?.scrollTop ?? 0;
+    setDockAppMenuOpen(false);
     syncDockVisibilityFromScroll(mainRef.current, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPath, dockAutoHideOnScroll, dockShowAtTop, dockShowAtBottom, subpageNavLayout]);
@@ -176,6 +179,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         setQuickCreateOpen(false);
         setThemeMenuOpen(false);
         setProfileOpen(false);
+        setDockAppMenuOpen(false);
         setRightDrawer(null);
         setMobileMenuOpen(false);
       }
@@ -725,43 +729,158 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* Bottom Floating Subpage Dock (Desktop & Tablet when enabled in Settings) */}
           {subpageNavLayout === 'dock' && (
-            <div
-              aria-hidden={!subSidebarOpen || dockScrollHidden}
-              className={`pointer-events-none absolute inset-x-4 bottom-4 z-30 hidden md:flex justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                subSidebarOpen && !dockScrollHidden
-                  ? 'translate-y-0 opacity-100 scale-100'
-                  : 'translate-y-6 opacity-0 scale-95'
-              }`}
-            >
-              <nav
-                aria-label={`${activeApp.label} subpages dock`}
-                className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-[var(--bs-border)] bg-[var(--bs-card)]/90 px-2 py-1.5 shadow-2xl backdrop-blur-md"
-              >
-                <span className="hidden lg:inline-flex shrink-0 items-center px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--bs-muted)] border-r border-[var(--bs-border)] mr-0.5">
-                  {activeApp.label}
-                </span>
-                <AnimatedSegmentedSlider
-                  ariaLabel={`${activeApp.label} subpages`}
-                  options={activeApp.subpages.map((sub) => ({
-                    id: sub.path,
-                    label: sub.label,
-                  }))}
-                  value={
-                    activeApp.subpages.some((s) => s.path === currentPath)
-                      ? currentPath
-                      : activeApp.subpages[0]?.path || ''
-                  }
-                  onChange={(path) => {
-                    setDockScrollHidden(false);
-                    onNavigate(path);
-                  }}
-                  itemClassName="px-3.5 py-2 text-xs"
-                  indicatorClassName="bg-[var(--bs-spice)] shadow-md"
-                  activeTextClassName="text-[var(--bs-on-accent,#ffffff)] font-semibold"
-                  inactiveTextClassName="text-[var(--bs-muted)] hover:text-[var(--bs-ink)]"
+            <>
+              {dockAppMenuOpen && (
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => setDockAppMenuOpen(false)}
                 />
-              </nav>
-            </div>
+              )}
+              <div
+                aria-hidden={!subSidebarOpen || dockScrollHidden}
+                className={`pointer-events-none absolute inset-x-4 bottom-4 z-30 hidden md:flex justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  subSidebarOpen && !dockScrollHidden
+                    ? 'translate-y-0 opacity-100 scale-100'
+                    : 'translate-y-6 opacity-0 scale-95'
+                }`}
+              >
+                <div className="relative pointer-events-auto inline-flex max-w-full items-center">
+                  {/* Upward-expanding main page switcher (same order as left sidebar rail) */}
+                  <div
+                    role="menu"
+                    aria-hidden={!dockAppMenuOpen || !subSidebarOpen || dockScrollHidden}
+                    className={`bs-card squircle-sm absolute bottom-[calc(100%+10px)] left-0 z-50 w-56 origin-bottom-left border border-[var(--bs-border)] bg-[var(--bs-card)]/95 p-1.5 shadow-2xl backdrop-blur-md transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      dockAppMenuOpen && subSidebarOpen && !dockScrollHidden
+                        ? 'translate-y-0 scale-100 opacity-100 pointer-events-auto'
+                        : 'translate-y-3 scale-95 opacity-0 pointer-events-none'
+                    }`}
+                  >
+                    <div className="px-2.5 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--bs-muted)]">
+                      Switch App
+                    </div>
+                    <div className="space-y-0.5">
+                      {orderedRailApps.map((app) => {
+                        const Icon = app.icon;
+                        const active = app.id === activeApp.id;
+                        return (
+                          <button
+                            key={app.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setDockAppMenuOpen(false);
+                              setDockScrollHidden(false);
+                              onNavigate(app.path);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer ${
+                              active
+                                ? 'bg-[var(--bs-spice-soft)] text-[var(--bs-spice)]'
+                                : 'text-[var(--bs-ink)] hover:bg-[var(--bs-surface)]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <Icon className="h-4 w-4 shrink-0" />
+                              <span className="truncate">{app.label}</span>
+                            </span>
+                            {active ? (
+                              <Check className="h-3.5 w-3.5 shrink-0" />
+                            ) : (
+                              <span className="text-[10px] font-medium text-[var(--bs-muted)]">
+                                {app.subpages.length}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {APPS[6] && (
+                      <div className="mt-1 border-t border-[var(--bs-border)] pt-1">
+                        {(() => {
+                          const settingsApp = APPS[6];
+                          const SettingsIcon = settingsApp.icon;
+                          const active = settingsApp.id === activeApp.id;
+                          return (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setDockAppMenuOpen(false);
+                                setDockScrollHidden(false);
+                                onNavigate('/settings/billing');
+                              }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer ${
+                                active
+                                  ? 'bg-[var(--bs-spice-soft)] text-[var(--bs-spice)]'
+                                  : 'text-[var(--bs-ink)] hover:bg-[var(--bs-surface)]'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <SettingsIcon className="h-4 w-4 shrink-0" />
+                                <span className="truncate">{settingsApp.label}</span>
+                              </span>
+                              {active ? (
+                                <Check className="h-3.5 w-3.5 shrink-0" />
+                              ) : (
+                                <span className="text-[10px] font-medium text-[var(--bs-muted)]">
+                                  {settingsApp.subpages.length}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })()}
+                      </div>
+                    )}
+                  </div>
+
+                  <nav
+                    aria-label={`${activeApp.label} subpages dock`}
+                    className="no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-[var(--bs-border)] bg-[var(--bs-card)]/90 px-2 py-1.5 shadow-2xl backdrop-blur-md"
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={dockAppMenuOpen}
+                      aria-haspopup="menu"
+                      title="Switch main app"
+                      onClick={() => setDockAppMenuOpen((v) => !v)}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider transition cursor-pointer border-r border-[var(--bs-border)] pr-3 mr-0.5 ${
+                        dockAppMenuOpen
+                          ? 'bg-[var(--bs-spice-soft)] text-[var(--bs-spice)]'
+                          : 'text-[var(--bs-muted)] hover:bg-[var(--bs-surface)] hover:text-[var(--bs-ink)]'
+                      }`}
+                    >
+                      <span>{activeApp.label}</span>
+                      <ChevronUp
+                        className={`h-3 w-3 shrink-0 transition-transform duration-200 ${
+                          dockAppMenuOpen ? 'rotate-180 text-[var(--bs-spice)]' : ''
+                        }`}
+                      />
+                    </button>
+                    <AnimatedSegmentedSlider
+                      ariaLabel={`${activeApp.label} subpages`}
+                      options={activeApp.subpages.map((sub) => ({
+                        id: sub.path,
+                        label: sub.label,
+                      }))}
+                      value={
+                        activeApp.subpages.some((s) => s.path === currentPath)
+                          ? currentPath
+                          : activeApp.subpages[0]?.path || ''
+                      }
+                      onChange={(path) => {
+                        setDockAppMenuOpen(false);
+                        setDockScrollHidden(false);
+                        onNavigate(path);
+                      }}
+                      itemClassName="px-3.5 py-2 text-xs"
+                      indicatorClassName="bg-[var(--bs-spice)] shadow-md"
+                      activeTextClassName="text-[var(--bs-on-accent,#ffffff)] font-semibold"
+                      inactiveTextClassName="text-[var(--bs-muted)] hover:text-[var(--bs-ink)]"
+                    />
+                  </nav>
+                </div>
+              </div>
+            </>
           )}
         </div>
       </div>
