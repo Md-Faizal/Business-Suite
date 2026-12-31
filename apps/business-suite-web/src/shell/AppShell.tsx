@@ -59,6 +59,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   } = useTheme();
   const [dockScrollHidden, setDockScrollHidden] = useState(false);
   const lastScrollTopRef = useRef(0);
+  const mainRef = useRef<HTMLElement | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
@@ -127,32 +128,39 @@ export const AppShell: React.FC<AppShellProps> = ({
     });
   };
 
-  useEffect(() => {
-    setDockScrollHidden(false);
-    lastScrollTopRef.current = 0;
-  }, [currentPath, dockAutoHideOnScroll, subpageNavLayout]);
-
-  const handleMainScroll = (e: React.UIEvent<HTMLElement>) => {
-    if (subpageNavLayout !== 'dock' || !dockAutoHideOnScroll) {
-      if (dockScrollHidden) setDockScrollHidden(false);
+  const syncDockVisibilityFromScroll = (el: HTMLElement | null, delta = 0) => {
+    if (subpageNavLayout !== 'dock' || !dockAutoHideOnScroll || !el) {
+      setDockScrollHidden(false);
       return;
     }
-    const el = e.currentTarget;
     const current = el.scrollTop;
-    const delta = current - lastScrollTopRef.current;
     const distanceFromBottom = el.scrollHeight - current - el.clientHeight;
+    const isScrollable = el.scrollHeight > el.clientHeight + 24;
     const atTop = current <= 24;
-    const atBottom = distanceFromBottom <= 32 && el.scrollHeight > el.clientHeight + 24;
+    const atBottom = isScrollable && distanceFromBottom <= 32;
 
     if (atTop) {
       setDockScrollHidden(!dockShowAtTop);
-    } else if (atBottom && dockShowAtBottom) {
-      setDockScrollHidden(false);
+    } else if (atBottom) {
+      setDockScrollHidden(!dockShowAtBottom);
     } else if (delta > 6 && current > 40) {
       setDockScrollHidden(true);
     } else if (delta < -6) {
       setDockScrollHidden(false);
     }
+  };
+
+  useEffect(() => {
+    lastScrollTopRef.current = mainRef.current?.scrollTop ?? 0;
+    syncDockVisibilityFromScroll(mainRef.current, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPath, dockAutoHideOnScroll, dockShowAtTop, dockShowAtBottom, subpageNavLayout]);
+
+  const handleMainScroll = (e: React.UIEvent<HTMLElement>) => {
+    const el = e.currentTarget;
+    const current = el.scrollTop;
+    const delta = current - lastScrollTopRef.current;
+    syncDockVisibilityFromScroll(el, delta);
     lastScrollTopRef.current = current;
   };
 
@@ -704,6 +712,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Scrollable Main Squircle Workspace */}
         <div className="relative flex min-h-0 flex-1 flex-col">
           <main
+            ref={mainRef}
             onScroll={handleMainScroll}
             className={`bs-card squircle min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 pb-24 ${
               subpageNavLayout === 'dock' && subSidebarOpen && !dockScrollHidden

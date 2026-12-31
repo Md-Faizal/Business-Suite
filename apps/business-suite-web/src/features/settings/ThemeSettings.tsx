@@ -242,7 +242,7 @@ export const ThemeSettings: React.FC = () => {
                   >
                     <span
                       className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
-                        dockShowAtTop ? 'translate-x-4.5' : 'translate-x-0.5'
+                        dockShowAtTop ? 'translate-x-[18px]' : 'translate-x-[2px]'
                       }`}
                     />
                   </button>
@@ -268,7 +268,7 @@ export const ThemeSettings: React.FC = () => {
                   >
                     <span
                       className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
-                        dockShowAtBottom ? 'translate-x-4.5' : 'translate-x-0.5'
+                        dockShowAtBottom ? 'translate-x-[18px]' : 'translate-x-[2px]'
                       }`}
                     />
                   </button>
