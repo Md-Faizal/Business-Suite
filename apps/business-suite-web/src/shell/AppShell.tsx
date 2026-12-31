@@ -298,12 +298,12 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Column: Top Bar + Squircle Workspace */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col gap-3">
-        <header className="flex h-12 shrink-0 items-center justify-between gap-2 px-1">
-          <div className="flex min-w-0 items-center gap-2">
+        <header className="flex h-11 sm:h-12 shrink-0 items-center justify-between gap-1.5 sm:gap-2 px-0.5 sm:px-1">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-full bs-card md:hidden cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bs-card md:hidden cursor-pointer"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
@@ -312,25 +312,26 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="bs-card flex h-10 w-full max-w-[360px] items-center justify-between gap-3 rounded-full px-4 text-xs text-[var(--bs-muted)] transition hover:border-[var(--bs-spice)] cursor-pointer"
+              className="bs-card flex h-9 sm:h-10 min-w-0 flex-1 max-w-[360px] items-center justify-between gap-2 rounded-full px-3 sm:px-4 text-xs text-[var(--bs-muted)] transition hover:border-[var(--bs-spice)] cursor-pointer overflow-hidden"
             >
-              <span className="flex items-center gap-2 truncate">
+              <span className="flex min-w-0 items-center gap-2 truncate">
                 <Search className="h-3.5 w-3.5 shrink-0 text-[var(--bs-spice)]" />
-                <span className="truncate">Try searching &ldquo;invoices, orders, ledger&rdquo;</span>
+                <span className="truncate sm:hidden">Search...</span>
+                <span className="hidden truncate sm:inline">Try searching &ldquo;invoices, orders, ledger&rdquo;</span>
               </span>
-              <kbd className="hidden sm:inline-flex rounded-md bg-[var(--bs-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--bs-muted)]">
+              <kbd className="hidden sm:inline-flex shrink-0 rounded-md bg-[var(--bs-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--bs-muted)]">
                 Ctrl K
               </kbd>
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Theme quick toggle */}
             <button
               type="button"
               onClick={toggle}
               title={`Switch to ${resolved === 'dark' ? 'Light' : 'Dark'} mode`}
-              className="bs-card flex h-10 w-10 items-center justify-center rounded-full text-[var(--bs-muted)] transition hover:text-[var(--bs-spice)] cursor-pointer"
+              className="bs-card flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full text-[var(--bs-muted)] transition hover:text-[var(--bs-spice)] cursor-pointer"
             >
               {resolved === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -340,14 +341,14 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               title="Notifications & Activity"
               onClick={() => setRightDrawer((d) => (d === 'notifications' ? null : 'notifications'))}
-              className={`relative bs-card flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
+              className={`relative bs-card flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full transition cursor-pointer ${
                 rightDrawer === 'notifications'
                   ? 'text-[var(--bs-spice)] ring-1 ring-[var(--bs-spice)]'
                   : 'text-[var(--bs-muted)] hover:text-[var(--bs-ink)]'
               }`}
             >
               <Bell className="h-4 w-4" />
-              <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[var(--bs-spice)]" />
+              <span className="absolute right-2 top-2 sm:right-2.5 sm:top-2.5 h-2 w-2 rounded-full bg-[var(--bs-spice)]" />
             </button>
 
             {/* AI / Chat Drawer Trigger */}
@@ -355,7 +356,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               title="AI Assistant & Chat (Ctrl+J)"
               onClick={() => setRightDrawer((d) => (d === 'ai' ? null : 'ai'))}
-              className={`bs-card flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition cursor-pointer ${
+              className={`bs-card flex h-9 w-9 sm:w-auto sm:h-10 shrink-0 items-center justify-center gap-1.5 rounded-full sm:px-3.5 text-xs font-semibold transition cursor-pointer ${
                 rightDrawer === 'ai' || rightDrawer === 'chat'
                   ? 'bg-[var(--bs-spice-soft)] text-[var(--bs-spice)] ring-1 ring-[var(--bs-spice)]'
                   : 'text-[var(--bs-ink)] hover:text-[var(--bs-spice)]'
@@ -366,13 +367,13 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
 
             {/* Spice-Orange Quick Create (+) */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 title="Quick Create"
                 onClick={() => setQuickCreateOpen((v) => !v)}
                 style={{ background: 'var(--bs-hero-grad)' }}
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--bs-on-hero,#ffffff)] shadow-md transition hover:scale-105 cursor-pointer"
+                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full text-[var(--bs-on-hero,#ffffff)] shadow-md transition hover:scale-105 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
               </button>
