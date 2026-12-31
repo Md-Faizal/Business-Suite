@@ -19,12 +19,16 @@ export const ThemeSettings: React.FC = () => {
     background,
     subpageNavLayout,
     dockAutoHideOnScroll,
+    dockShowAtTop,
+    dockShowAtBottom,
     selectTheme,
     saveCustomTheme,
     deleteCustomTheme,
     setBackground,
     setSubpageNavLayout,
     setDockAutoHideOnScroll,
+    setDockShowAtTop,
+    setDockShowAtBottom,
   } = useTheme();
 
   const [name, setName] = useState('My Custom Theme');
@@ -189,30 +193,88 @@ export const ThemeSettings: React.FC = () => {
           })}
         </div>
         {subpageNavLayout === 'dock' && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--bs-border)] bg-[var(--bs-card)] px-4 py-3">
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold text-[var(--bs-ink)]">
-                Auto-hide dock on scroll
+          <div className="rounded-2xl border border-[var(--bs-border)] bg-[var(--bs-card)] divide-y divide-[var(--bs-border)]">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-[var(--bs-ink)]">
+                  Auto-hide dock on scroll
+                </div>
+                <div className="text-[11px] text-[var(--bs-muted)]">
+                  Smoothly hides the floating dock while scrolling down and reveals it when scrolling up.
+                </div>
               </div>
-              <div className="text-[11px] text-[var(--bs-muted)]">
-                Smoothly hides the floating dock while scrolling down and reveals it when scrolling up.
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={dockAutoHideOnScroll}
-              onClick={() => setDockAutoHideOnScroll(!dockAutoHideOnScroll)}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                dockAutoHideOnScroll ? 'bg-[var(--bs-spice)]' : 'bg-[var(--bs-border)]'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                  dockAutoHideOnScroll ? 'translate-x-6' : 'translate-x-1'
+              <button
+                type="button"
+                role="switch"
+                aria-checked={dockAutoHideOnScroll}
+                onClick={() => setDockAutoHideOnScroll(!dockAutoHideOnScroll)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  dockAutoHideOnScroll ? 'bg-[var(--bs-spice)]' : 'bg-[var(--bs-border)]'
                 }`}
-              />
-            </button>
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                    dockAutoHideOnScroll ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {dockAutoHideOnScroll && (
+              <>
+                <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[var(--bs-ink)]">
+                      Always show at page top
+                    </div>
+                    <div className="text-[11px] text-[var(--bs-muted)]">
+                      Keep the dock visible whenever you&rsquo;re at the top of the page.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={dockShowAtTop}
+                    onClick={() => setDockShowAtTop(!dockShowAtTop)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      dockShowAtTop ? 'bg-[var(--bs-spice)]' : 'bg-[var(--bs-border)]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                        dockShowAtTop ? 'translate-x-4.5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[var(--bs-ink)]">
+                      Reveal at page bottom
+                    </div>
+                    <div className="text-[11px] text-[var(--bs-muted)]">
+                      Automatically slide the dock back in when you scroll to the bottom.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={dockShowAtBottom}
+                    onClick={() => setDockShowAtBottom(!dockShowAtBottom)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      dockShowAtBottom ? 'bg-[var(--bs-spice)]' : 'bg-[var(--bs-border)]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                        dockShowAtBottom ? 'translate-x-4.5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </SquircleCard>

@@ -54,6 +54,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     background,
     subpageNavLayout,
     dockAutoHideOnScroll,
+    dockShowAtTop,
+    dockShowAtBottom,
   } = useTheme();
   const [dockScrollHidden, setDockScrollHidden] = useState(false);
   const lastScrollTopRef = useRef(0);
@@ -135,9 +137,16 @@ export const AppShell: React.FC<AppShellProps> = ({
       if (dockScrollHidden) setDockScrollHidden(false);
       return;
     }
-    const current = e.currentTarget.scrollTop;
+    const el = e.currentTarget;
+    const current = el.scrollTop;
     const delta = current - lastScrollTopRef.current;
-    if (current <= 24) {
+    const distanceFromBottom = el.scrollHeight - current - el.clientHeight;
+    const atTop = current <= 24;
+    const atBottom = distanceFromBottom <= 32 && el.scrollHeight > el.clientHeight + 24;
+
+    if (atTop) {
+      setDockScrollHidden(!dockShowAtTop);
+    } else if (atBottom && dockShowAtBottom) {
       setDockScrollHidden(false);
     } else if (delta > 6 && current > 40) {
       setDockScrollHidden(true);

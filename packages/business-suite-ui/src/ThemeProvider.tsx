@@ -177,6 +177,8 @@ interface ThemeContextValue {
   background: BackgroundConfig;
   subpageNavLayout: SubpageNavLayout;
   dockAutoHideOnScroll: boolean;
+  dockShowAtTop: boolean;
+  dockShowAtBottom: boolean;
   setMode: (next: ThemeMode) => void;
   toggle: () => void;
   selectTheme: (id: string) => void;
@@ -185,6 +187,8 @@ interface ThemeContextValue {
   setBackground: (bg: BackgroundConfig) => void;
   setSubpageNavLayout: (next: SubpageNavLayout) => void;
   setDockAutoHideOnScroll: (next: boolean) => void;
+  setDockShowAtTop: (next: boolean) => void;
+  setDockShowAtBottom: (next: boolean) => void;
 }
 
 const MODE_KEY = 'bs_theme_mode';
@@ -193,6 +197,8 @@ const CUSTOM_THEMES_KEY = 'bs_custom_themes';
 const BG_KEY = 'bs_custom_background';
 const SUBPAGE_NAV_KEY = 'bs_subpage_nav_layout';
 const DOCK_AUTOHIDE_KEY = 'bs_dock_auto_hide_scroll';
+const DOCK_SHOW_TOP_KEY = 'bs_dock_show_at_top';
+const DOCK_SHOW_BOTTOM_KEY = 'bs_dock_show_at_bottom';
 
 const ThemeContext = createContext<ThemeContextValue>({
   mode: 'system',
@@ -203,6 +209,8 @@ const ThemeContext = createContext<ThemeContextValue>({
   background: { type: 'none', value: '', blur: 0, dim: 0 },
   subpageNavLayout: 'sidebar',
   dockAutoHideOnScroll: false,
+  dockShowAtTop: true,
+  dockShowAtBottom: true,
   setMode: () => {},
   toggle: () => {},
   selectTheme: () => {},
@@ -211,6 +219,8 @@ const ThemeContext = createContext<ThemeContextValue>({
   setBackground: () => {},
   setSubpageNavLayout: () => {},
   setDockAutoHideOnScroll: () => {},
+  setDockShowAtTop: () => {},
+  setDockShowAtBottom: () => {},
 });
 
 function getSystemTheme(): 'light' | 'dark' {
@@ -298,6 +308,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [dockAutoHideOnScroll, setDockAutoHideOnScrollState] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem(DOCK_AUTOHIDE_KEY) === 'true';
+  });
+
+  const [dockShowAtTop, setDockShowAtTopState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = window.localStorage.getItem(DOCK_SHOW_TOP_KEY);
+    return saved === null ? true : saved === 'true';
+  });
+
+  const [dockShowAtBottom, setDockShowAtBottomState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = window.localStorage.getItem(DOCK_SHOW_BOTTOM_KEY);
+    return saved === null ? true : saved === 'true';
   });
 
   useEffect(() => {
@@ -445,6 +467,24 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
+  const setDockShowAtTop = (next: boolean) => {
+    setDockShowAtTopState(next);
+    try {
+      window.localStorage.setItem(DOCK_SHOW_TOP_KEY, String(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const setDockShowAtBottom = (next: boolean) => {
+    setDockShowAtBottomState(next);
+    try {
+      window.localStorage.setItem(DOCK_SHOW_BOTTOM_KEY, String(next));
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <ThemeContext.Provider
       value={{
@@ -456,6 +496,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         background,
         subpageNavLayout,
         dockAutoHideOnScroll,
+        dockShowAtTop,
+        dockShowAtBottom,
         setMode,
         toggle,
         selectTheme,
@@ -464,6 +506,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setBackground,
         setSubpageNavLayout,
         setDockAutoHideOnScroll,
+        setDockShowAtTop,
+        setDockShowAtBottom,
       }}
     >
       {children}
