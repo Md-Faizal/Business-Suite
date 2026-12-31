@@ -2,13 +2,16 @@ import React, { useEffect, useState } from 'react';
 import {
   Bell,
   Bot,
+  Check,
   ChevronRight,
+  LayoutGrid,
   LogOut,
   Menu,
   MessageSquare,
   Monitor,
   Moon,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Sun,
@@ -25,13 +28,22 @@ interface AppShellProps {
   currentPath: string;
   onNavigate: (path: string) => void;
   connectionStatus: 'live' | 'offline';
+  editMode: boolean;
+  onToggleEditMode: (next: boolean) => void;
+  onResetLayout: () => void;
   children: React.ReactNode;
 }
+
+const RAIL_ORDER_KEY = 'bs_rail_order_v1';
+const DEFAULT_RAIL_IDS = APPS.slice(0, 6).map((a) => a.id);
 
 export const AppShell: React.FC<AppShellProps> = ({
   currentPath,
   onNavigate,
   connectionStatus,
+  editMode,
+  onToggleEditMode,
+  onResetLayout,
   children,
 }) => {
   const { mode, resolved, setMode, toggle, background } = useTheme();
@@ -40,6 +52,44 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rightDrawer, setRightDrawer] = useState<RightDrawerTab>(null);
+  const [dragRailId, setDragRailId] = useState<string | null>(null);
+  const [railOrder, setRailOrder] = useState<string[]>(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(RAIL_ORDER_KEY) || 'null');
+      if (Array.isArray(saved) && saved.length > 0) {
+        const valid = saved.filter((id: string) => DEFAULT_RAIL_IDS.includes(id));
+        const missing = DEFAULT_RAIL_IDS.filter((id) => !valid.includes(id));
+        return [...valid, ...missing];
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_RAIL_IDS;
+  });
+
+  const orderedRailApps = railOrder
+    .map((id) => APPS.find((a) => a.id === id))
+    .filter((a): a is NonNullable<typeof a> => Boolean(a));
+
+  const moveRailItem = (fromId: string, toId: string) => {
+    if (!fromId || fromId === toId) return;
+    setRailOrder((prev) => {
+      const next = [...prev];
+      const fromIdx = next.indexOf(fromId);
+      const toIdx = next.indexOf(toId);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      window.localStorage.setItem(RAIL_ORDER_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const resetAllLayouts = () => {
+    setRailOrder(DEFAULT_RAIL_IDS);
+    window.localStorage.removeItem(RAIL_ORDER_KEY);
+    onResetLayout();
+  };
 
   const activeApp =
     APPS.find((a) => currentPath.startsWith(`/${a.id}`)) || APPS[0];
@@ -112,16 +162,32 @@ export const AppShell: React.FC<AppShellProps> = ({
           </button>
 
           <nav className="mt-2 flex flex-col items-center gap-2">
-            {APPS.slice(0, 6).map((app) => {
+            {orderedRailApps.map((app) => {
               const Icon = app.icon;
               const isActive = app.id === activeApp.id;
               return (
                 <button
                   key={app.id}
                   type="button"
-                  title={app.label}
-                  onClick={() => onNavigate(app.path)}
+                  draggable={editMode}
+                  onDragStart={() => setDragRailId(app.id)}
+                  onDragOver={(e) => {
+                    if (editMode) e.preventDefault();
+                  }}
+                  onDrop={() => {
+                    if (editMode && dragRailId) moveRailItem(dragRailId, app.id);
+                    setDragRailId(null);
+                  }}
+                  onDragEnd={() => setDragRailId(null)}
+                  title={editMode ? `Drag to reorder ${app.label}` : app.label}
+                  onClick={() => {
+                    if (!editMode) onNavigate(app.path);
+                  }}
                   className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
+                    editMode ? 'bs-jiggle ring-1 ring-white/30' : ''
+                  } ${
+                    dragRailId === app.id ? 'opacity-50' : ''
+                  } ${
                     isActive
                       ? 'bg-[var(--bs-spice)] text-[var(--bs-on-accent,#ffffff)] shadow-md'
                       : 'text-white/65 hover:bg-[var(--bs-rail-hover)] hover:text-white'
@@ -212,6 +278,21 @@ export const AppShell: React.FC<AppShellProps> = ({
               </div>
 
               <div className="mt-2 space-y-0.5 border-t border-[var(--bs-border)] pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleEditMode(!editMode);
+                    setProfileOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold cursor-pointer transition ${
+                    editMode
+                      ? 'bg-[var(--bs-spice-soft)] text-[var(--bs-spice)]'
+                      : 'hover:bg-[var(--bs-surface)] text-[var(--bs-ink)]'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5 text-[var(--bs-spice)]" />
+                  {editMode ? 'Done Editing Layout' : 'Edit Layout'}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -423,6 +504,33 @@ export const AppShell: React.FC<AppShellProps> = ({
             );
           })}
         </nav>
+
+        {/* Floating Edit Mode Banner */}
+        {editMode && (
+          <div className="bs-card flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-full px-4 py-2 text-xs ring-1 ring-[var(--bs-spice)] bs-animate-in">
+            <span className="font-semibold text-[var(--bs-ink)]">
+              Edit Mode — drag side dock icons or dashboard tiles to reorder, or toggle tile width
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={resetAllLayouts}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--bs-border)] px-3 py-1 text-[11px] font-semibold text-[var(--bs-muted)] hover:text-[var(--bs-ink)] cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleEditMode(false)}
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--bs-spice)] px-3.5 py-1 text-[11px] font-bold text-[var(--bs-on-accent,#ffffff)] cursor-pointer"
+              >
+                <Check className="h-3 w-3" />
+                Done
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Scrollable Main Squircle Workspace */}
         <main className="bs-card squircle min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 lg:p-6 pb-24 md:pb-6">

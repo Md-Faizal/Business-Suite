@@ -3,9 +3,12 @@ import {
   ArrowUpRight,
   ChevronDown,
   ChevronUp,
+  Columns2,
   Download,
   ExternalLink,
   FilePlus2,
+  GripVertical,
+  Maximize2,
   SlidersHorizontal,
   Star,
 } from 'lucide-react';
@@ -18,8 +21,27 @@ interface BillingDashboardProps {
   invoicesCount: number;
   ordersCount: number;
   isLive: boolean;
+  editMode?: boolean;
   onNavigate: (path: string) => void;
 }
+
+type TileId = 'accounts' | 'distribution' | 'trend' | 'customers';
+
+interface DashboardLayoutState {
+  order: TileId[];
+  spans: Record<TileId, 'half' | 'full'>;
+}
+
+const LAYOUT_KEY = 'bs_dashboard_layout_v1';
+const DEFAULT_LAYOUT: DashboardLayoutState = {
+  order: ['accounts', 'distribution', 'trend', 'customers'],
+  spans: {
+    accounts: 'half',
+    distribution: 'half',
+    trend: 'half',
+    customers: 'half',
+  },
+};
 
 const AVATAR_TONES = [
   'linear-gradient(135deg, var(--bs-spice), var(--bs-spice-2))',
@@ -88,12 +110,58 @@ export const BillingDashboard: React.FC<BillingDashboardProps> = ({
   invoicesCount,
   ordersCount,
   isLive,
+  editMode = false,
   onNavigate,
 }) => {
   const rows = customers.length > 0 ? customers : FALLBACK_CUSTOMERS;
   const [expandedId, setExpandedId] = useState<number | null>(rows[1]?.id ?? rows[0]?.id ?? null);
   const [chartTab, setChartTab] = useState<'revenue' | 'collected' | 'orders'>('revenue');
   const [quarterOnly, setQuarterOnly] = useState(true);
+  const [dragTile, setDragTile] = useState<TileId | null>(null);
+  const [layout, setLayout] = useState<DashboardLayoutState>(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(LAYOUT_KEY) || 'null');
+      if (saved && Array.isArray(saved.order) && saved.spans) {
+        const valid = saved.order.filter((id: string) =>
+          DEFAULT_LAYOUT.order.includes(id as TileId)
+        ) as TileId[];
+        const missing = DEFAULT_LAYOUT.order.filter((id) => !valid.includes(id));
+        return {
+          order: [...valid, ...missing],
+          spans: { ...DEFAULT_LAYOUT.spans, ...saved.spans },
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_LAYOUT;
+  });
+
+  const persistLayout = (next: DashboardLayoutState) => {
+    setLayout(next);
+    window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
+  };
+
+  const moveTile = (from: TileId, to: TileId) => {
+    if (from === to) return;
+    const nextOrder = [...layout.order];
+    const fromIdx = nextOrder.indexOf(from);
+    const toIdx = nextOrder.indexOf(to);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const [moved] = nextOrder.splice(fromIdx, 1);
+    nextOrder.splice(toIdx, 0, moved);
+    persistLayout({ ...layout, order: nextOrder });
+  };
+
+  const toggleSpan = (id: TileId) => {
+    persistLayout({
+      ...layout,
+      spans: {
+        ...layout.spans,
+        [id]: layout.spans[id] === 'full' ? 'half' : 'full',
+      },
+    });
+  };
 
   const stats = useMemo(() => {
     const active = rows.filter((c) => !c.exclude_from_stats);
@@ -303,262 +371,323 @@ export const BillingDashboard: React.FC<BillingDashboardProps> = ({
         </button>
       </div>
 
-      {/* Main Bento Grid: Left Charts + Right Expandable Customer Table */}
+      {/* Tiling Bento Grid: Drag to reorder + Half/Full width in Edit Mode */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        {/* Left Column */}
-        <div className="xl:col-span-6 space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Channel / Customer Mini List */}
-            <SquircleCard variant="surface" className="p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-xs font-bold text-[var(--bs-ink)]">Top Accounts</span>
-                <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--bs-muted)]" />
-              </div>
-              <div className="space-y-2">
-                {stats.list.slice(0, 4).map((c, idx) => {
-                  const pct =
-                    stats.totalSales > 0
-                      ? (((c.total_bills ?? 0) / stats.totalSales) * 100).toFixed(0)
-                      : '0';
+        {layout.order.map((tileId) => {
+          const isFull = layout.spans[tileId] === 'full';
+          const spanClass = isFull ? 'xl:col-span-12' : 'xl:col-span-6';
+          const tileLabel: Record<TileId, string> = {
+            accounts: 'Top Accounts',
+            distribution: 'Monthly Distribution',
+            trend: 'Monthly Trend',
+            customers: 'Customers Ledger',
+          };
+
+          const renderTileBody = () => {
+            if (tileId === 'accounts') {
+              return (
+                <SquircleCard variant="surface" className="h-full p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-bold text-[var(--bs-ink)]">Top Accounts</span>
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--bs-muted)]" />
+                  </div>
+                  <div className="space-y-2">
+                    {stats.list.slice(0, 4).map((c, idx) => {
+                      const pct =
+                        stats.totalSales > 0
+                          ? (((c.total_bills ?? 0) / stats.totalSales) * 100).toFixed(0)
+                          : '0';
+                      return (
+                        <div
+                          key={c.id}
+                          className="bs-card flex items-center justify-between gap-2 rounded-xl px-3 py-2"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              style={{ background: AVATAR_TONES[idx % AVATAR_TONES.length] }}
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                            >
+                              {initials(c.name)}
+                            </span>
+                            <span className="truncate text-xs font-semibold text-[var(--bs-ink)]">
+                              {c.name}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs font-extrabold text-[var(--bs-ink)]">
+                              {formatCompactINR(c.total_bills ?? 0)}
+                            </span>
+                            <span className="rounded-full bg-[var(--bs-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--bs-muted)]">
+                              {pct}%
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </SquircleCard>
+              );
+            }
+
+            if (tileId === 'distribution') {
+              return (
+                <SquircleCard variant="surface" className="flex h-full flex-col justify-between p-4">
+                  <div className="text-xs font-bold text-[var(--bs-ink)]">Monthly Distribution</div>
+                  <div className="mt-4 flex h-44 items-end justify-between gap-2 px-1">
+                    {monthlyBars.slice(0, 5).map((b, idx) => (
+                      <div key={b.id} className="flex flex-1 flex-col items-center gap-1.5 h-full justify-end">
+                        <div
+                          style={{ height: `${b.heightPct}%` }}
+                          className={`w-full rounded-lg transition-all duration-300 ${
+                            idx === 3
+                              ? 'bs-hatch-bar border border-[var(--bs-spice)]/40'
+                              : idx === 1
+                              ? 'bg-[var(--bs-spice)]'
+                              : 'bs-card'
+                          }`}
+                        />
+                        <span className="text-[10px] font-semibold text-[var(--bs-muted)]">
+                          {b.label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </SquircleCard>
+              );
+            }
+
+            if (tileId === 'trend') {
+              return (
+                <SquircleCard variant="surface" className="h-full p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] font-semibold text-[var(--bs-muted)]">
+                        Platform Performance
+                      </div>
+                      <div className="text-sm font-extrabold text-[var(--bs-ink)]">
+                        Monthly Trend
+                      </div>
+                    </div>
+                    <SegmentedTabs
+                      value={chartTab}
+                      onChange={(v) => setChartTab(v as 'revenue' | 'collected' | 'orders')}
+                      options={[
+                        { id: 'revenue', label: 'Revenue' },
+                        { id: 'collected', label: 'Collected' },
+                        { id: 'orders', label: 'Orders' },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
+                    <SquircleCard variant="spice" className="sm:col-span-4 p-4 flex flex-col justify-between">
+                      <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">
+                        Monthly Avg
+                      </div>
+                      <div className="mt-3 space-y-2.5">
+                        <div>
+                          <div className="text-[10px] opacity-80">Revenue</div>
+                          <div className="text-sm font-extrabold">
+                            {formatCompactINR(stats.totalSales / 9)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] opacity-80">Collected</div>
+                          <div className="text-sm font-extrabold">
+                            {formatCompactINR(stats.totalCollected / 9)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] opacity-80">Recovery</div>
+                          <div className="text-sm font-extrabold">
+                            {stats.collectionRate.toFixed(1)}%
+                          </div>
+                        </div>
+                      </div>
+                    </SquircleCard>
+
+                    <div className="sm:col-span-8 flex h-40 items-end justify-between gap-2 rounded-2xl bg-[var(--bs-card)] p-3 border border-[var(--bs-border)]">
+                      {monthlyBars.map((b) => (
+                        <div
+                          key={b.id}
+                          className="flex flex-1 flex-col items-center justify-end gap-1 h-full"
+                        >
+                          <div
+                            style={{ height: `${b.heightPct}%` }}
+                            className={`w-full rounded-md transition-all duration-300 ${
+                              b.hatched
+                                ? 'bs-hatch-bar border border-[var(--bs-spice)]/30'
+                                : 'bg-[var(--bs-sand)]/55'
+                            }`}
+                          />
+                          <span className="text-[9px] font-semibold text-[var(--bs-muted)]">
+                            {b.label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </SquircleCard>
+              );
+            }
+
+            return (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-12 px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--bs-muted)]">
+                  <div className="col-span-5">Customer</div>
+                  <div className="col-span-3 text-right">Billed</div>
+                  <div className="col-span-3 text-right">Due</div>
+                  <div className="col-span-1" />
+                </div>
+
+                {stats.list.slice(0, 6).map((c, idx) => {
+                  const isOpen = expandedId === c.id;
+                  const due = c.amountDue ?? 0;
                   return (
                     <div
                       key={c.id}
-                      className="bs-card flex items-center justify-between gap-2 rounded-xl px-3 py-2"
+                      className={`squircle-sm transition-all duration-200 ${
+                        isOpen ? 'bs-expand-row p-4' : 'bs-card px-3.5 py-2.5'
+                      }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          style={{ background: AVATAR_TONES[idx % AVATAR_TONES.length] }}
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                        >
-                          {initials(c.name)}
-                        </span>
-                        <span className="truncate text-xs font-semibold text-[var(--bs-ink)]">
-                          {c.name}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-xs font-extrabold text-[var(--bs-ink)]">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedId(isOpen ? null : c.id)}
+                        className="grid w-full grid-cols-12 items-center gap-2 text-left cursor-pointer"
+                      >
+                        <div className="col-span-5 flex items-center gap-2.5 min-w-0">
+                          <span
+                            style={{ background: AVATAR_TONES[idx % AVATAR_TONES.length] }}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                          >
+                            {initials(c.name)}
+                          </span>
+                          <span className="truncate text-xs font-bold text-[var(--bs-ink)]">
+                            {c.name}
+                          </span>
+                        </div>
+                        <div className="col-span-3 text-right text-xs font-semibold text-[var(--bs-ink)]">
                           {formatCompactINR(c.total_bills ?? 0)}
-                        </span>
-                        <span className="rounded-full bg-[var(--bs-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--bs-muted)]">
-                          {pct}%
-                        </span>
-                      </div>
+                        </div>
+                        <div className="col-span-3 text-right">
+                          <PillBadge tone={due > 0.01 ? 'spice' : 'emerald'}>
+                            {due > 0.01 ? formatCompactINR(due) : 'Settled'}
+                          </PillBadge>
+                        </div>
+                        <div className="col-span-1 flex justify-end text-[var(--bs-muted)]">
+                          {isOpen ? (
+                            <ChevronUp className="h-4 w-4 text-[var(--bs-spice)]" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4" />
+                          )}
+                        </div>
+                      </button>
+
+                      {isOpen && (
+                        <div className="mt-4 space-y-3 border-t border-[var(--bs-border)]/70 pt-3 bs-animate-in">
+                          <div className="flex flex-wrap gap-1.5">
+                            <PillBadge tone="sand">Opening: {formatINR(c.opening_balance ?? 0, false)}</PillBadge>
+                            <PillBadge tone="surface">Paid: {formatINR(c.total_payments ?? 0, false)}</PillBadge>
+                            <PillBadge tone="surface">{c.bills?.length || 0} Bills</PillBadge>
+                            <PillBadge tone="surface">{c.payments?.length || 0} Payments</PillBadge>
+                          </div>
+
+                          <svg viewBox="0 0 320 56" className="h-14 w-full overflow-visible">
+                            <defs>
+                              <linearGradient id={`dune-spark-${c.id}`} x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stopColor="var(--bs-sand)" />
+                                <stop offset="55%" stopColor="var(--bs-spice)" />
+                                <stop offset="100%" stopColor="var(--bs-spice-2)" />
+                              </linearGradient>
+                            </defs>
+                            <path
+                              d="M0 40 L45 34 L90 42 L135 20 L180 28 L225 14 L270 22 L320 10"
+                              fill="none"
+                              stroke={`url(#dune-spark-${c.id})`}
+                              strokeWidth="2.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onNavigate('/billing/ledger')}
+                              className="rounded-full bg-[var(--bs-ink)] px-3 py-1.5 text-[11px] font-bold text-[var(--bs-card)] cursor-pointer hover:opacity-90"
+                            >
+                              Open Ledger
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onNavigate('/billing/new-bill')}
+                              className="rounded-full bg-[var(--bs-spice)] px-3 py-1.5 text-[11px] font-bold text-[var(--bs-on-accent,#ffffff)] cursor-pointer hover:opacity-90"
+                            >
+                              New Bill
+                            </button>
+                            <a
+                              href="https://uca.faizal.uk/"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full border border-[var(--bs-border)] bg-[var(--bs-card)] px-3 py-1.5 text-[11px] font-semibold text-[var(--bs-ink)] hover:border-[var(--bs-spice)]"
+                            >
+                              Portal
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
               </div>
-            </SquircleCard>
-
-            {/* Dune Spice Vertical Bar Snapshot */}
-            <SquircleCard variant="surface" className="flex flex-col justify-between p-4">
-              <div className="text-xs font-bold text-[var(--bs-ink)]">Monthly Distribution</div>
-              <div className="mt-4 flex h-36 items-end justify-between gap-2 px-1">
-                {monthlyBars.slice(0, 5).map((b, idx) => (
-                  <div key={b.id} className="flex flex-1 flex-col items-center gap-1.5 h-full justify-end">
-                    <div
-                      style={{ height: `${b.heightPct}%` }}
-                      className={`w-full rounded-lg transition-all duration-300 ${
-                        idx === 3
-                          ? 'bs-hatch-bar border border-[var(--bs-spice)]/40'
-                          : idx === 1
-                          ? 'bg-[var(--bs-spice)]'
-                          : 'bs-card'
-                      }`}
-                    />
-                    <span className="text-[10px] font-semibold text-[var(--bs-muted)]">
-                      {b.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </SquircleCard>
-          </div>
-
-          {/* Spice-Gradient Hero Average + Interactive Chart */}
-          <SquircleCard variant="surface" className="p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-[11px] font-semibold text-[var(--bs-muted)]">
-                  Platform Performance
-                </div>
-                <div className="text-sm font-extrabold text-[var(--bs-ink)]">
-                  Monthly Trend
-                </div>
-              </div>
-              <SegmentedTabs
-                value={chartTab}
-                onChange={(v) => setChartTab(v as 'revenue' | 'collected' | 'orders')}
-                options={[
-                  { id: 'revenue', label: 'Revenue' },
-                  { id: 'collected', label: 'Collected' },
-                  { id: 'orders', label: 'Orders' },
-                ]}
-              />
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
-              <SquircleCard variant="spice" className="sm:col-span-4 p-4 flex flex-col justify-between">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-white/75">
-                  Monthly Avg
-                </div>
-                <div className="mt-3 space-y-2.5">
-                  <div>
-                    <div className="text-[10px] text-white/75">Revenue</div>
-                    <div className="text-sm font-extrabold">
-                      {formatCompactINR(stats.totalSales / 9)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-white/75">Collected</div>
-                    <div className="text-sm font-extrabold">
-                      {formatCompactINR(stats.totalCollected / 9)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-white/75">Recovery</div>
-                    <div className="text-sm font-extrabold">
-                      {stats.collectionRate.toFixed(1)}%
-                    </div>
-                  </div>
-                </div>
-              </SquircleCard>
-
-              <div className="sm:col-span-8 flex h-40 items-end justify-between gap-2 rounded-2xl bg-[var(--bs-card)] p-3 border border-[var(--bs-border)]">
-                {monthlyBars.map((b) => (
-                  <div
-                    key={b.id}
-                    className="flex flex-1 flex-col items-center justify-end gap-1 h-full"
-                  >
-                    <div
-                      style={{ height: `${b.heightPct}%` }}
-                      className={`w-full rounded-md transition-all duration-300 ${
-                        b.hatched
-                          ? 'bs-hatch-bar border border-[var(--bs-spice)]/30'
-                          : 'bg-[var(--bs-sand)]/55'
-                      }`}
-                    />
-                    <span className="text-[9px] font-semibold text-[var(--bs-muted)]">
-                      {b.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </SquircleCard>
-        </div>
-
-        {/* Right Column: Expandable Customer Ledger Table (Dune Spice→Sand Gradient) */}
-        <div className="xl:col-span-6 space-y-2.5">
-          <div className="grid grid-cols-12 px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--bs-muted)]">
-            <div className="col-span-5">Customer</div>
-            <div className="col-span-3 text-right">Billed</div>
-            <div className="col-span-3 text-right">Due</div>
-            <div className="col-span-1" />
-          </div>
-
-          {stats.list.slice(0, 6).map((c, idx) => {
-            const isOpen = expandedId === c.id;
-            const due = c.amountDue ?? 0;
-            return (
-              <div
-                key={c.id}
-                className={`squircle-sm transition-all duration-200 ${
-                  isOpen ? 'bs-expand-row p-4' : 'bs-card px-3.5 py-2.5'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setExpandedId(isOpen ? null : c.id)}
-                  className="grid w-full grid-cols-12 items-center gap-2 text-left cursor-pointer"
-                >
-                  <div className="col-span-5 flex items-center gap-2.5 min-w-0">
-                    <span
-                      style={{ background: AVATAR_TONES[idx % AVATAR_TONES.length] }}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                    >
-                      {initials(c.name)}
-                    </span>
-                    <span className="truncate text-xs font-bold text-[var(--bs-ink)]">
-                      {c.name}
-                    </span>
-                  </div>
-                  <div className="col-span-3 text-right text-xs font-semibold text-[var(--bs-ink)]">
-                    {formatCompactINR(c.total_bills ?? 0)}
-                  </div>
-                  <div className="col-span-3 text-right">
-                    <PillBadge tone={due > 0.01 ? 'spice' : 'emerald'}>
-                      {due > 0.01 ? formatCompactINR(due) : 'Settled'}
-                    </PillBadge>
-                  </div>
-                  <div className="col-span-1 flex justify-end text-[var(--bs-muted)]">
-                    {isOpen ? (
-                      <ChevronUp className="h-4 w-4 text-[var(--bs-spice)]" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </div>
-                </button>
-
-                {isOpen && (
-                  <div className="mt-4 space-y-3 border-t border-[var(--bs-border)]/70 pt-3 bs-animate-in">
-                    <div className="flex flex-wrap gap-1.5">
-                      <PillBadge tone="sand">Opening: {formatINR(c.opening_balance ?? 0, false)}</PillBadge>
-                      <PillBadge tone="surface">Paid: {formatINR(c.total_payments ?? 0, false)}</PillBadge>
-                      <PillBadge tone="surface">{c.bills?.length || 0} Bills</PillBadge>
-                      <PillBadge tone="surface">{c.payments?.length || 0} Payments</PillBadge>
-                    </div>
-
-                    {/* Inline Dune Sparkline */}
-                    <svg viewBox="0 0 320 56" className="h-14 w-full overflow-visible">
-                      <defs>
-                        <linearGradient id={`dune-spark-${c.id}`} x1="0" y1="0" x2="1" y2="0">
-                          <stop offset="0%" stopColor="var(--bs-sand)" />
-                          <stop offset="55%" stopColor="var(--bs-spice)" />
-                          <stop offset="100%" stopColor="var(--bs-spice-2)" />
-                        </linearGradient>
-                      </defs>
-                      <path
-                        d="M0 40 L45 34 L90 42 L135 20 L180 28 L225 14 L270 22 L320 10"
-                        fill="none"
-                        stroke={`url(#dune-spark-${c.id})`}
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('/billing/ledger')}
-                        className="rounded-full bg-[var(--bs-ink)] px-3 py-1.5 text-[11px] font-bold text-[var(--bs-card)] cursor-pointer hover:opacity-90"
-                      >
-                        Open Ledger
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('/billing/new-bill')}
-                        className="rounded-full bg-[var(--bs-spice)] px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer hover:opacity-90"
-                      >
-                        New Bill
-                      </button>
-                      <a
-                        href="https://uca.faizal.uk/"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-[var(--bs-border)] bg-[var(--bs-card)] px-3 py-1.5 text-[11px] font-semibold text-[var(--bs-ink)] hover:border-[var(--bs-spice)]"
-                      >
-                        Portal
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
-                  </div>
-                )}
-              </div>
             );
-          })}
-        </div>
+          };
+
+          return (
+            <div
+              key={tileId}
+              draggable={editMode}
+              onDragStart={() => setDragTile(tileId)}
+              onDragOver={(e) => {
+                if (editMode) e.preventDefault();
+              }}
+              onDrop={() => {
+                if (editMode && dragTile) moveTile(dragTile, tileId);
+                setDragTile(null);
+              }}
+              onDragEnd={() => setDragTile(null)}
+              className={`${spanClass} ${editMode ? 'bs-jiggle-tile rounded-2xl ring-1 ring-dashed ring-[var(--bs-spice)]/60 p-1.5' : ''}`}
+            >
+              {editMode && (
+                <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--bs-spice)]">
+                    <GripVertical className="h-3.5 w-3.5" />
+                    {tileLabel[tileId]}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => toggleSpan(tileId)}
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--bs-surface)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--bs-ink)] border border-[var(--bs-border)] hover:border-[var(--bs-spice)] cursor-pointer"
+                  >
+                    {isFull ? (
+                      <>
+                        <Columns2 className="h-3 w-3" />
+                        Half Width
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="h-3 w-3" />
+                        Full Width
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+              {renderTileBody()}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

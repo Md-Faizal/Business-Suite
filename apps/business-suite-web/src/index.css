@@ -137,6 +137,46 @@ body,
   animation: bsFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* macOS / iOS-style jiggle edit mode */
+@keyframes bsJiggle {
+  0%   { transform: rotate(-1.1deg); }
+  50%  { transform: rotate(1.1deg); }
+  100% { transform: rotate(-1.1deg); }
+}
+
+@keyframes bsJiggleTile {
+  0%   { transform: rotate(-0.35deg) translateY(0px); }
+  50%  { transform: rotate(0.35deg) translateY(-1px); }
+  100% { transform: rotate(-0.35deg) translateY(0px); }
+}
+
+.bs-jiggle {
+  animation: bsJiggle 0.24s ease-in-out infinite;
+  cursor: grab !important;
+}
+
+.bs-jiggle:active {
+  animation: none;
+  cursor: grabbing !important;
+  transform: scale(1.06);
+}
+
+.bs-jiggle-tile {
+  animation: bsJiggleTile 0.34s ease-in-out infinite;
+  cursor: grab;
+  position: relative;
+}
+
+.bs-jiggle-tile:nth-child(2n) {
+  animation-delay: -0.14s;
+}
+
+.bs-jiggle-tile:active {
+  animation: none;
+  cursor: grabbing;
+  opacity: 0.82;
+}
+
 /* Subtle custom scrollbars */
 ::-webkit-scrollbar {
   width: 8px;

@@ -19,6 +19,13 @@ const AppInner: React.FC = () => {
   const [invoicesCount, setInvoicesCount] = useState(0);
   const [ordersCount, setOrdersCount] = useState(0);
   const [connectionStatus, setConnectionStatus] = useState<'live' | 'offline'>('offline');
+  const [editMode, setEditMode] = useState(false);
+  const [layoutResetKey, setLayoutResetKey] = useState(0);
+
+  const handleResetLayout = () => {
+    window.localStorage.removeItem('bs_dashboard_layout_v1');
+    setLayoutResetKey((k) => k + 1);
+  };
 
   const navigate = (nextPath: string) => {
     setPath(nextPath);
@@ -66,13 +73,18 @@ const AppInner: React.FC = () => {
       currentPath={path}
       onNavigate={navigate}
       connectionStatus={connectionStatus}
+      editMode={editMode}
+      onToggleEditMode={setEditMode}
+      onResetLayout={handleResetLayout}
     >
       {path === '/billing/dashboard' ? (
         <BillingDashboard
+          key={layoutResetKey}
           customers={customers}
           invoicesCount={invoicesCount}
           ordersCount={ordersCount}
           isLive={connectionStatus === 'live'}
+          editMode={editMode}
           onNavigate={navigate}
         />
       ) : path === '/settings/appearance' ? (
