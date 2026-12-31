@@ -18,6 +18,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { AnimatedSegmentedSlider } from '@business-suite/ui';
 import { useTheme } from '@/shared/theme/ThemeProvider';
 import { APPS, QUICK_CREATE_ITEMS } from './navigation';
 import { CommandPalette } from './CommandPalette';
@@ -683,28 +684,28 @@ export const AppShell: React.FC<AppShellProps> = ({
             >
               <nav
                 aria-label={`${activeApp.label} subpages dock`}
-                className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[var(--bs-border)] bg-[var(--bs-card)]/90 px-2 py-1.5 shadow-2xl backdrop-blur-md"
+                className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-[var(--bs-border)] bg-[var(--bs-card)]/90 px-2 py-1.5 shadow-2xl backdrop-blur-md"
               >
                 <span className="hidden lg:inline-flex shrink-0 items-center px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--bs-muted)] border-r border-[var(--bs-border)] mr-0.5">
                   {activeApp.label}
                 </span>
-                {activeApp.subpages.map((sub) => {
-                  const active = currentPath === sub.path;
-                  return (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      onClick={() => onNavigate(sub.path)}
-                      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
-                        active
-                          ? 'bg-[var(--bs-spice)] text-[var(--bs-on-accent,#ffffff)] shadow-md'
-                          : 'text-[var(--bs-muted)] hover:bg-[var(--bs-surface)] hover:text-[var(--bs-ink)]'
-                      }`}
-                    >
-                      {sub.label}
-                    </button>
-                  );
-                })}
+                <AnimatedSegmentedSlider
+                  ariaLabel={`${activeApp.label} subpages`}
+                  options={activeApp.subpages.map((sub) => ({
+                    id: sub.path,
+                    label: sub.label,
+                  }))}
+                  value={
+                    activeApp.subpages.some((s) => s.path === currentPath)
+                      ? currentPath
+                      : activeApp.subpages[0]?.path || ''
+                  }
+                  onChange={onNavigate}
+                  itemClassName="px-3.5 py-2 text-xs"
+                  indicatorClassName="bg-[var(--bs-spice)] shadow-md"
+                  activeTextClassName="text-[var(--bs-on-accent,#ffffff)] font-semibold"
+                  inactiveTextClassName="text-[var(--bs-muted)] hover:text-[var(--bs-ink)]"
+                />
               </nav>
             </div>
           )}

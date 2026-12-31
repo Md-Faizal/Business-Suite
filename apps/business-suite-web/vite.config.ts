@@ -10,8 +10,12 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': resolve(__dirname, 'src'),
+        '@business-suite/ui': resolve(__dirname, '../../packages/business-suite-ui/src/index.ts'),
+        react: resolve(__dirname, 'node_modules/react'),
+        'react-dom': resolve(__dirname, 'node_modules/react-dom'),
       },
     },
     server: {

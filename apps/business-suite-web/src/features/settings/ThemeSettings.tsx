@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Check, ImagePlus, Monitor, Moon, Palette, PanelBottom, PanelLeft, Plus, Sun, Trash2 } from 'lucide-react';
+import { AnimatedSegmentedSlider } from '@business-suite/ui';
 import {
   pickContrastInk,
   PREMADE_BACKGROUNDS,
@@ -81,28 +82,21 @@ export const ThemeSettings: React.FC = () => {
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-full bg-[var(--bs-surface)] p-1 border border-[var(--bs-border)]">
-          {(
-            [
-              ['light', 'Light', Sun],
-              ['dark', 'Dark', Moon],
-              ['system', 'Auto', Monitor],
-            ] as const
-          ).map(([val, label, Icon]) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => setMode(val)}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                mode === val
-                  ? 'bg-[var(--bs-ink)] text-[var(--bs-card)] shadow-sm'
-                  : 'text-[var(--bs-muted)] hover:text-[var(--bs-ink)]'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </button>
-          ))}
+        <div className="inline-flex items-center rounded-full bg-[var(--bs-surface)] p-1 border border-[var(--bs-border)]">
+          <AnimatedSegmentedSlider
+            ariaLabel="Appearance mode"
+            value={mode}
+            onChange={(val) => setMode(val as 'light' | 'dark' | 'system')}
+            options={[
+              { id: 'light', label: 'Light', icon: Sun },
+              { id: 'dark', label: 'Dark', icon: Moon },
+              { id: 'system', label: 'Auto', icon: Monitor },
+            ]}
+            itemClassName="px-3 py-1.5 text-xs"
+            indicatorClassName="bg-[var(--bs-ink)] shadow-sm"
+            activeTextClassName="text-[var(--bs-card)] font-semibold"
+            inactiveTextClassName="text-[var(--bs-muted)] hover:text-[var(--bs-ink)]"
+          />
         </div>
       </div>
 
