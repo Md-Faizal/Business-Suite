@@ -7,7 +7,7 @@ export const SquircleCard: React.FC<{
 }> = ({ variant = 'card', className = '', children }) => {
   const base =
     variant === 'obsidian'
-      ? 'bg-[#161311] text-[#f7f3ee] border border-white/10'
+      ? 'text-[#f7f3ee] border border-white/10'
       : variant === 'spice'
       ? 'text-white'
       : variant === 'surface'
@@ -16,7 +16,13 @@ export const SquircleCard: React.FC<{
 
   return (
     <div
-      style={variant === 'spice' ? { background: 'var(--bs-hero-grad)' } : undefined}
+      style={
+        variant === 'spice'
+          ? { background: 'var(--bs-hero-grad)' }
+          : variant === 'obsidian'
+          ? { background: 'var(--bs-rail-grad, var(--bs-rail))' }
+          : undefined
+      }
       className={`squircle-sm ${base} ${className}`}
     >
       {children}

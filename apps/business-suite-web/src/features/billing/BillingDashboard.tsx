@@ -22,10 +22,10 @@ interface BillingDashboardProps {
 }
 
 const AVATAR_TONES = [
-  'linear-gradient(135deg, #e05a1e, #b83c0c)',
-  'linear-gradient(135deg, #c8a57d, #8d6840)',
-  'linear-gradient(135deg, #f59e0b, #c26a08)',
-  'linear-gradient(135deg, #4f463d, #1c1713)',
+  'linear-gradient(135deg, var(--bs-spice), var(--bs-spice-2))',
+  'linear-gradient(135deg, var(--bs-sand), var(--bs-spice))',
+  'linear-gradient(135deg, var(--bs-spice-2), var(--bs-sand))',
+  'var(--bs-rail-grad, var(--bs-rail))',
 ];
 
 const FALLBACK_CUSTOMERS: LedgerCustomerRow[] = [

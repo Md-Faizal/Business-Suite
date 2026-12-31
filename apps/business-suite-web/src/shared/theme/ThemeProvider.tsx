@@ -154,12 +154,26 @@ function getSystemTheme(): 'light' | 'dark' {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-function hexToRgba(hex: string, alpha: number): string {
+function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '').trim();
-  if (clean.length !== 6) return `rgba(224, 90, 30, ${alpha})`;
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
+  if (clean.length !== 6) return [224, 90, 30];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function mixWithBlack(hex: string, factor: number): string {
+  const [r, g, b] = hexToRgb(hex);
+  const mr = Math.round(r * factor);
+  const mg = Math.round(g * factor);
+  const mb = Math.round(b * factor);
+  return `rgb(${mr}, ${mg}, ${mb})`;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const [r, g, b] = hexToRgb(hex);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
@@ -218,6 +232,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     root.style.setProperty('--bs-spice-soft', hexToRgba(activeTheme.accent, resolved === 'dark' ? 0.18 : 0.12));
     root.style.setProperty('--bs-sand-soft', hexToRgba(activeTheme.sand, resolved === 'dark' ? 0.16 : 0.22));
     root.style.setProperty('--bs-bg', resolved === 'dark' ? activeTheme.darkBg : activeTheme.lightBg);
+    // Harmonize floating rail & obsidian cards subtly with the active theme
+    root.style.setProperty('--bs-rail', mixWithBlack(activeTheme.darkBg, 1.35));
+    root.style.setProperty(
+      '--bs-rail-grad',
+      `linear-gradient(180deg, ${hexToRgba(activeTheme.accent, 0.16)} 0%, ${mixWithBlack(activeTheme.darkBg, 1.25)} 34%, ${activeTheme.darkBg} 100%)`
+    );
+    root.style.setProperty(
+      '--bs-avatar-grad',
+      `linear-gradient(135deg, ${activeTheme.accent} 0%, ${activeTheme.accent2} 100%)`
+    );
     root.style.setProperty(
       '--bs-expand-grad',
       resolved === 'dark'

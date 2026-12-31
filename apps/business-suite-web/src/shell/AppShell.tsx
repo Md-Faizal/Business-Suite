@@ -90,10 +90,13 @@ export const AppShell: React.FC<AppShellProps> = ({
           style={{ background: `rgba(0,0,0,${background.dim / 100})` }}
         />
       )}
-      {/* Left Floating Obsidian Icon Rail (Desktop / Tablet) */}
+      {/* Left Floating Theme-Harmonized Rail (Desktop / Tablet) */}
       <aside
-        style={{ boxShadow: 'var(--bs-shadow-rail)' }}
-        className="relative z-10 hidden md:flex w-[58px] shrink-0 flex-col items-center justify-between rounded-[26px] bg-[var(--bs-rail)] py-4 text-white"
+        style={{
+          background: 'var(--bs-rail-grad, var(--bs-rail))',
+          boxShadow: 'var(--bs-shadow-rail)',
+        }}
+        className="relative z-10 hidden md:flex w-[58px] shrink-0 flex-col items-center justify-between rounded-[26px] py-4 text-white border border-white/10"
       >
         <div className="flex flex-col items-center gap-3">
           {/* Dune Spice Brand Mark */}
@@ -149,7 +152,8 @@ export const AppShell: React.FC<AppShellProps> = ({
             type="button"
             title="Account & Theme"
             onClick={() => setProfileOpen((v) => !v)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-gradient-to-br from-[#e05a1e] via-[#c8a57d] to-[#3a281d] text-xs font-bold text-white cursor-pointer transition hover:scale-105"
+            style={{ background: 'var(--bs-avatar-grad, var(--bs-hero-grad))' }}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 text-xs font-bold text-white cursor-pointer transition hover:scale-105 shadow-md"
           >
             MF
           </button>
@@ -160,7 +164,10 @@ export const AppShell: React.FC<AppShellProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-2.5 border-b border-[var(--bs-border)] pb-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bs-spice)] text-xs font-bold text-white">
+                <div
+                  style={{ background: 'var(--bs-avatar-grad, var(--bs-hero-grad))' }}
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold text-white"
+                >
                   MF
                 </div>
                 <div className="min-w-0">
@@ -517,8 +524,11 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Mobile Floating Bottom Dock */}
       <nav
-        style={{ boxShadow: 'var(--bs-shadow-rail)' }}
-        className="fixed bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full bg-[var(--bs-rail)] px-2.5 py-1.5 text-white md:hidden"
+        style={{
+          background: 'var(--bs-rail-grad, var(--bs-rail))',
+          boxShadow: 'var(--bs-shadow-rail)',
+        }}
+        className="fixed bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full px-2.5 py-1.5 text-white border border-white/10 md:hidden"
       >
         {APPS.slice(0, 5).map((app) => {
           const Icon = app.icon;
