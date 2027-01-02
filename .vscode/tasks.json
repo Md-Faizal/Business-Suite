@@ -7,6 +7,14 @@
 	},
 	"tasks": [
 		{
+			"label": "✨ Start Business Suite Web (React + Vite, port 5175)",
+			"type": "shell",
+			"command": "npm run dev:web",
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Starts the new Business Suite React + Vite web app (@business-suite/web) on http://localhost:5175"
+		},
+		{
 			"label": "⚡ Start Business Suite UI (Local HMR → Live Prod API)",
 			"type": "shell",
 			"command": "npm run dev -- --host 127.0.0.1 --port 5173",
